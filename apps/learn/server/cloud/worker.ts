@@ -1,8 +1,9 @@
 // Cloudflare Pages(advanced mode) 진입점. 빌드: npm run build:cloud → dist/client/_worker.js
 // - /api/*, /robots.txt 만 이 워커로 온다(_routes.json). 나머지 화면 파일은 Pages가 바로 준다.
 // - Node 서버(server/index.ts)와 같은 Hono 앱을 쓴다. 다른 점은 음원(R2의 압축본, npm run audio:upload)과 설정을 읽는 곳뿐이다.
-// - 기록 캐시와 로그인 시도 제한은 Node 서버에서는 프로세스 하나에 살지만, 여기서는 인스턴스가 여러 개일 수 있다.
-//   오래된 캐시로 진행을 잘못 보여 주지 않게 앱을 요청마다 새로 만든다(기록 원본은 DB).
+// - 앱은 isolate 안에서 한 번만 만든다. 그래서 로그인·초대 시도 제한 메모리가 요청 사이에 남는다.
+//   게시본 캐시와 음원 목록은 모듈에서 따로 두고, 음원 목록은 요청마다 TTL 안에서 다시 읽는다.
+//   학습 기록은 요청마다 DB에서 다시 읽는다. 제한은 isolate마다 따로 센다.
 import { supabaseTeacherAuth } from "../accounts/auth.ts";
 import { createSupabaseRepo } from "../accounts/supabase-repo.ts";
 import { createLearnApp } from "../app.ts";
@@ -11,6 +12,7 @@ import type { ContentRepo } from "../content/repo.ts";
 import { createSnapshotCache, type SnapshotCache } from "../content/runtime.ts";
 import { createSupabaseContentRepo } from "../content/supabase-repo.ts";
 import { previewAudioIds } from "../preview/audio-ids.ts";
+import type { PreviewAudio } from "../preview/audio.ts";
 import { createR2AudioSource } from "./packed-audio.ts";
 import { createR2AudioStore, type R2AudioBucket } from "./r2-audio-store.ts";
 
@@ -34,6 +36,35 @@ export type CloudEnv = {
 
 const audioSource = createR2AudioSource(previewAudioIds());
 const snapshotCaches = new Map<string, SnapshotCache>();
+
+type ReadyApp = {
+  app: ReturnType<typeof createLearnApp>;
+  refreshAudio: () => Promise<void>;
+};
+
+/** 앱이 붙잡는 음원 객체는 그대로 두고, 목록이 새로워지면 안의 구현만 바꾼다. */
+function liveAudio(slot: { current: PreviewAudio }): PreviewAudio {
+  return {
+    refFor: (audioId) => slot.current.refFor(audioId),
+    read: (ref) => slot.current.read(ref),
+    meta: (audioId) => slot.current.meta(audioId),
+    listIds: () => slot.current.listIds(),
+    info: (audioId) => slot.current.info(audioId),
+    inventoryRef: (audioId) => slot.current.inventoryRef(audioId),
+  };
+}
+
+let appPromise: Promise<ReadyApp> | null = null;
+
+function getApp(env: CloudEnv): Promise<ReadyApp> {
+  if (!appPromise) {
+    appPromise = buildApp(env).catch((error: unknown) => {
+      appPromise = null;
+      throw error;
+    });
+  }
+  return appPromise;
+}
 
 function getWorkerSnapshotCache(dbUrl: string, repo: ContentRepo): SnapshotCache {
   let cache = snapshotCaches.get(dbUrl);
@@ -65,24 +96,30 @@ async function buildApp(env: CloudEnv) {
   const config = readLearnConfig({ ...vars, NODE_ENV: "production", LEARN_SCREEN_PREVIEW: "0" });
   config.devOrigins = extraOrigins(env.LEARN_EXTRA_ORIGINS);
   const db = config.accounts;
-  if (!db) return createLearnApp(config);
+  if (!db) return { app: createLearnApp(config), refreshAudio: async () => {} };
 
-  const audio = await audioSource(env.AUDIO, db.sessionSecret);
+  const slot = { current: await audioSource(env.AUDIO, db.sessionSecret) };
   const contentRepo = createSupabaseContentRepo({ url: db.dbUrl, secretKey: db.secretKey });
   const snapshotCache = getWorkerSnapshotCache(db.dbUrl, contentRepo);
 
-  return createLearnApp(config, {}, {
-    repo: createSupabaseRepo({ url: db.dbUrl, secretKey: db.secretKey }),
-    auth: supabaseTeacherAuth({ url: db.dbUrl, publishableKey: db.publishableKey }),
-    sessionSecret: db.sessionSecret,
-    audio,
-    contentRepo,
-    audioStore: createR2AudioStore(env.AUDIO),
-    snapshotCache,
-    inviteOrigin: config.inviteOrigin ?? config.origin ?? null,
-    secureCookies: (config.origin ?? "").startsWith("https://"),
-    ttsApiKey: config.ttsApiKey ?? null,
-  });
+  return {
+    app: createLearnApp(config, {}, {
+      repo: createSupabaseRepo({ url: db.dbUrl, secretKey: db.secretKey }),
+      auth: supabaseTeacherAuth({ url: db.dbUrl, publishableKey: db.publishableKey }),
+      sessionSecret: db.sessionSecret,
+      audio: liveAudio(slot),
+      contentRepo,
+      audioStore: createR2AudioStore(env.AUDIO),
+      snapshotCache,
+      inviteOrigin: config.inviteOrigin ?? config.origin ?? null,
+      secureCookies: (config.origin ?? "").startsWith("https://"),
+      ttsApiKey: config.ttsApiKey ?? null,
+      reloadEventCache: true,
+    }),
+    refreshAudio: async () => {
+      slot.current = await audioSource(env.AUDIO, db.sessionSecret);
+    },
+  };
 }
 
 export default {
@@ -91,7 +128,9 @@ export default {
 
     if (url.pathname.startsWith("/api/") || url.pathname === "/robots.txt") {
       try {
-        return await (await buildApp(env)).fetch(request);
+        const ready = await getApp(env);
+        await ready.refreshAudio();
+        return await ready.app.fetch(request);
       } catch {
         console.error("learn worker: configuration error");
         return documentHeaders(Response.json({ error: "internal" }, { status: 500 }));

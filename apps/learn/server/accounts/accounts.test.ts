@@ -333,4 +333,40 @@ describe("learner lifecycle", () => {
     expect((await k.postJson(b.app, `/api/teacher/learners/${b.id}/archive`, {})).status).toBe(401);
     expect((await remove(b.app, b.id)).status).toBe(401);
   });
+
+  it("limits invitation inspect and claim by client address, apart from teacher login", async () => {
+    const k = await kit();
+    const send = (path: string, body: unknown, ip = "203.0.113.10", forwarded = "1.1.1.1") =>
+      k.client(null).request(path, {
+        method: "POST",
+        headers: {
+          origin: TEST_ORIGIN,
+          "content-type": "application/json",
+          "cf-connecting-ip": ip,
+          "x-forwarded-for": forwarded,
+        },
+        body: JSON.stringify(body),
+      });
+    const token = "a".repeat(24);
+    for (let count = 0; count < 30; count += 1) {
+      const response = await send("/api/invitations/inspect", { token });
+      expect(response.status).toBe(200);
+    }
+    const blocked = await send("/api/invitations/claim", { token, claimKey: crypto.randomUUID() });
+    expect(blocked.status).toBe(429);
+    expect(await blocked.json()).toEqual({ error: "too_many_attempts" });
+    // 같은 주소라도 교사 로그인은 다른 제한기다.
+    const login = await send("/api/teacher/login", { email: "teacher@example.test", password: "wrong-password" });
+    expect(login.status).toBe(401);
+    // 다른 주소는 다시 확인할 수 있다.
+    expect((await send("/api/invitations/inspect", { token }, "203.0.113.11")).status).toBe(200);
+
+    for (let count = 0; count < 10; count += 1) {
+      expect((await send("/api/teacher/login", { email: "teacher@example.test", password: "wrong-password" }, "203.0.113.20", `9.9.9.${count}`)).status).toBe(401);
+    }
+    const limited = await send("/api/teacher/login", { email: "teacher@example.test", password: "wrong-password" }, "203.0.113.20", "8.8.8.8");
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toEqual({ error: "too_many_attempts" });
+    expect((await send("/api/teacher/login", { email: "teacher@example.test", password: "wrong-password" }, "203.0.113.21")).status).toBe(401);
+  });
 });
