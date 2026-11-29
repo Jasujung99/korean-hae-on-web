@@ -14,6 +14,7 @@ const UNAVAILABLE: Record<string, string> = {
   expired: "기간이 지난 링크예요.",
   revoked: "더는 쓸 수 없는 링크예요.",
   invalid: "확인할 수 없는 링크예요.",
+  too_many_attempts: "시도가 너무 많았어요. 10분 뒤에 다시 해 주세요.",
 };
 
 export function JoinLive() {
@@ -21,7 +22,7 @@ export function JoinLive() {
   const learner = useLearner();
   const [present] = useState(() => captureInviteToken().present);
   const [inspect, setInspect] = useState<InviteInspectView | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<true | "limited" | false>(false);
   const [dict, setDict] = useState<DictLanguage>("ru");
   const [busy, setBusy] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
@@ -36,7 +37,10 @@ export function JoinLive() {
         setInspect(view);
         if (view.dictLanguage) setDict(view.dictLanguage);
       })
-      .catch(() => setFailed(true));
+      .catch((error: unknown) => {
+        const code = error instanceof PreviewApiError ? error.code : null;
+        setFailed(code === "too_many_attempts" ? "limited" : true);
+      });
   }, []);
 
   const otherLearner = learner.status === "connected" && learner.me && inspect?.nickname && learner.me.learner.nickname !== inspect.nickname;
@@ -57,7 +61,13 @@ export function JoinLive() {
       navigate("/practice", { replace: true });
     } catch (error) {
       const code = error instanceof PreviewApiError ? error.code : null;
-      setClaimError(code && UNAVAILABLE[code] ? UNAVAILABLE[code] : "연결하지 못했어요. 잠시 뒤 같은 버튼을 다시 눌러 주세요.");
+      setClaimError(
+        code === "too_many_attempts"
+          ? UNAVAILABLE.too_many_attempts
+          : code && UNAVAILABLE[code]
+            ? UNAVAILABLE[code]
+            : "연결하지 못했어요. 잠시 뒤 같은 버튼을 다시 눌러 주세요.",
+      );
     } finally {
       setBusy(false);
     }
@@ -84,9 +94,9 @@ export function JoinLive() {
       <section className="panel stack acct-narrow" aria-labelledby="join-title">
         <ScreenTitle title="개인 초대" />
         <p className="eyebrow">개인 초대</p>
-        <h2 id="join-title">{failed ? "링크를 확인하지 못했어요." : UNAVAILABLE[inspect?.status ?? "invalid"]}</h2>
+        <h2 id="join-title">{failed === "limited" ? UNAVAILABLE.too_many_attempts : failed ? "링크를 확인하지 못했어요." : UNAVAILABLE[inspect?.status ?? "invalid"]}</h2>
         <p className="muted">
-          {failed ? "인터넷 연결을 확인하고 링크를 다시 열어 주세요." : "선생님에게 새 링크를 요청해 주세요."}
+          {failed === "limited" ? "잠시 뒤에 이 링크를 다시 열어 주세요." : failed ? "인터넷 연결을 확인하고 링크를 다시 열어 주세요." : "선생님에게 새 링크를 요청해 주세요."}
         </p>
         {learner.status === "connected" ? (
           <Link className="button" to="/practice">

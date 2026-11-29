@@ -13,7 +13,7 @@ export function WordsLive() {
   const [params, setParams] = useSearchParams();
   const [words, setWords] = useState<WordView[] | null>(null);
   const [failed, setFailed] = useState(false);
-  // 목소리 칸 가운데 지금 재생 중인 칸("word:charon" 꼴)
+  // 방금 누른 듣기 칸. 목소리 칸은 "word:charon", 비교 낱말은 "partner:ㅊ:차다".
   const [active, setActive] = useState<string | null>(null);
 
   useEffect(() => {
@@ -56,6 +56,13 @@ export function WordsLive() {
 
   const saved = practice.saved.includes(word.id);
   const busy = practice.playing !== null;
+  const play = (key: string, ref: string | null, role: "word" | "example" | "example_more", label: string) => {
+    setActive(key);
+    void practice.playRole(ref, role, label).finally(() => {
+      setActive((current) => (current === key ? null : current));
+    });
+  };
+  const listening = (key: string) => busy && active === key;
 
   return (
     <LearnerFrame preview>
@@ -99,29 +106,42 @@ export function WordsLive() {
               {word.pairGroupId ? ` · ${word.pairGroupId}` : ""}
             </p>
             <div className="pair-words" role="group" aria-label={`${word.word}와 비교해 들을 말`}>
-              {word.partners.map((partner) => (
-                <button
-                  key={`${partner.consonant}-${partner.word}`}
-                  type="button"
-                  disabled={busy || !partner.audioRef}
-                  onClick={() => void practice.playRole(partner.audioRef, "word", partner.word)}
-                >
-                  <b>{partner.consonant}</b> {partner.word}
-                  {partner.audioRef ? "" : " · 음원 준비 중"}
-                </button>
-              ))}
+              {word.partners.map((partner) => {
+                const key = `partner:${partner.consonant}:${partner.word}`;
+                const on = listening(key);
+                return (
+                  <button
+                    key={`${partner.consonant}-${partner.word}`}
+                    type="button"
+                    disabled={busy || !partner.audioRef}
+                    aria-label={on ? `${partner.consonant} ${partner.word} · 듣는 중` : undefined}
+                    onClick={() => play(key, partner.audioRef, "word", partner.word)}
+                  >
+                    <b>{partner.consonant}</b> {partner.word}
+                    {on ? (
+                      <span className="voice-dots" aria-hidden="true">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                    ) : partner.audioRef ? null : (
+                      " · 음원 준비 중"
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
         ) : null}
         <DictInline word={word.word} wordId={word.id} pos={word.pos} dict={word.dict} />
-        <VoiceRow title="단어 듣기" kind="word" text={word.word} word={word} active={active} setActive={setActive} />
+        <VoiceRow title="단어 듣기" kind="word" text={word.word} word={word} listening={listening} play={play} />
         {word.example ? (
           <>
             <div className="example">
               <span className="small">예문 · {word.scene}</span>
               <p>{word.example}</p>
             </div>
-            <VoiceRow title="예문 듣기" kind="example" text={word.example} word={word} active={active} setActive={setActive} />
+            <VoiceRow title="예문 듣기" kind="example" text={word.example} word={word} listening={listening} play={play} />
           </>
         ) : (
           <p className="notice">예문이 아직 없는 단어예요.</p>
@@ -169,15 +189,15 @@ function VoiceRow({
   kind,
   text,
   word,
-  active,
-  setActive,
+  listening,
+  play,
 }: {
   title: string;
   kind: "word" | "example";
   text: string;
   word: WordView;
-  active: string | null;
-  setActive: (key: string) => void;
+  listening: (key: string) => boolean;
+  play: (key: string, ref: string | null, role: "word" | "example", label: string) => void;
 }) {
   const practice = usePractice();
   const busy = practice.playing !== null;
@@ -188,7 +208,7 @@ function VoiceRow({
         {word.voices.map((voice) => {
           const ref = kind === "word" ? voice.wordRef : voice.exampleRef;
           const key = `${kind}:${voice.key}`;
-          const on = practice.playing === kind && active === key;
+          const on = listening(key);
           return (
             <button
               key={voice.key}
@@ -196,10 +216,7 @@ function VoiceRow({
               className={on ? "is-on" : undefined}
               aria-label={`${voice.label} ${title}${on ? " · 듣는 중" : ref ? "" : " · 준비 중"}`}
               disabled={busy || !ref}
-              onClick={() => {
-                setActive(key);
-                void practice.playRole(ref, kind, text);
-              }}
+              onClick={() => play(key, ref, kind, text)}
             >
               {on ? (
                 <span className="voice-dots" aria-hidden="true">

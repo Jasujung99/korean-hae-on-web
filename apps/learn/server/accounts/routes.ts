@@ -62,6 +62,8 @@ export type AccountsDeps = {
   snapshotCache?: SnapshotCache;
   ttsFetcher?: typeof fetch;
   now?: () => Date;
+  /** 학습 기록을 읽을 때마다 캐시를 비운다. 운영 워커가 앱을 재사용할 때 쓴다. */
+  reloadEventCache?: boolean;
 };
 
 type TeacherVars = { Variables: { teacherId: string } };
@@ -90,6 +92,14 @@ function cleanText(value: unknown, max: number): string | null {
   return text.length >= 1 && text.length <= max ? text : null;
 }
 
+/** 운영은 Cloudflare가 넣는 주소, 로컬 Node는 프록시 헤더나 "local". */
+function clientAddress(c: Context): string {
+  const connecting = c.req.header("cf-connecting-ip")?.trim();
+  if (connecting) return connecting;
+  const forwarded = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
+  return forwarded || "local";
+}
+
 function deviceLabel(userAgent: string | undefined): string {
   const ua = userAgent ?? "";
   const os = /Android/i.test(ua) ? "Android" : /iPhone|iPad/i.test(ua) ? "iOS" : /Windows/i.test(ua) ? "Windows" : /Mac OS/i.test(ua) ? "Mac" : "기기";
@@ -116,7 +126,13 @@ export function createAccountRoutes(deps: AccountsDeps) {
   const now = deps.now ?? (() => new Date());
   const hash = makeHasher(deps.sessionSecret);
   const cache = createEventCache(repo);
+  const learnerStore = async (learnerId: string) => {
+    // 워커는 앱을 재사용한다. 기록은 요청마다 DB에서 다시 읽어, 다른 isolate가 넣은 진행이 옛 메모리에 가려지지 않게 한다.
+    if (deps.reloadEventCache) cache.forget(learnerId);
+    return cache.forLearner(learnerId);
+  };
   const limitLogin = createAttemptLimiter();
+  const limitInvite = createAttemptLimiter(30, 10 * 60_000);
   const snapshotCache = deps.contentRepo ? (deps.snapshotCache ?? createSnapshotCache(deps.contentRepo)) : null;
   let refFallback: ContentSnapshot | null = null;
   const resolveContent = async (): Promise<{ snapshot: ContentSnapshot; audio: PreviewAudio }> => {
@@ -166,7 +182,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
     const found = await currentLearner(c);
     if (!found) return c.json({ error: "not_connected" }, 401);
     c.set("learner", found.learner);
-    c.set("store", await cache.forLearner(found.learner.id));
+    c.set("store", await learnerStore(found.learner.id));
     await next();
   };
 
@@ -205,6 +221,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
 
   // ── 첫 연결 ──────────────────────────────────────────────
   app.post("/invitations/inspect", async (c) => {
+    if (!limitInvite(clientAddress(c))) return c.json({ error: "too_many_attempts" }, 429);
     const body = await readJson(c);
     const token = body?.token;
     if (typeof token !== "string" || !TOKEN.test(token)) {
@@ -224,6 +241,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
   });
 
   app.post("/invitations/claim", async (c) => {
+    if (!limitInvite(clientAddress(c))) return c.json({ error: "too_many_attempts" }, 429);
     const body = await readJson(c);
     const token = body?.token;
     const claimKey = body?.claimKey;
@@ -310,8 +328,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
 
   // ── 교사 ────────────────────────────────────────────────
   app.post("/teacher/login", async (c) => {
-    const forwarded = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
-    if (!limitLogin(forwarded || "local")) return c.json({ error: "too_many_attempts" }, 429);
+    if (!limitLogin(clientAddress(c))) return c.json({ error: "too_many_attempts" }, 429);
     const body = await readJson(c);
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body?.password === "string" ? body.password : "";
@@ -346,7 +363,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
     const rows: TeacherLearnerRow[] = [];
     for (const learner of learners) {
       const latest = invites.filter((row) => row.learnerId === learner.id).at(-1);
-      const store = await cache.forLearner(learner.id);
+      const store = await learnerStore(learner.id);
       rows.push({
         id: learner.id,
         nickname: learner.nickname,
@@ -393,7 +410,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
     if (id === EXAMPLE_LEARNER.id) return c.json({ detail: exampleDetail() });
     const learner = await ownLearner(c.get("teacherId"), id);
     if (!learner) return c.json({ error: "not_found" }, 404);
-    const events = (await cache.forLearner(learner.id)).all();
+    const events = (await learnerStore(learner.id)).all();
     return c.json({ detail: detail(summarize(summaryBase(learner), events), events) });
   });
 

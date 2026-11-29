@@ -84,6 +84,11 @@ export type ReleaseCandidateAsset = {
   stylePrompt: string | null;
   status: "draft" | "approved" | "rejected" | "superseded";
   stale: boolean;
+  /**
+   * 연결된 단어. 없으면 첫소리·의사단어이거나, 여러 단어가 같은 음원을 나눠 쓰는 경우다.
+   * 그 음원은 단어 승인 여부와 관계없이 지금처럼 넣는다.
+   */
+  itemId?: string | null;
 };
 
 /**
@@ -142,9 +147,28 @@ export function exampleSlots(word: Pick<SnapshotWord, "id" | "entryId" | "word" 
   return slots;
 }
 
+const EXTRA_EXAMPLE_AUDIO = /-x([0-9a-z]{6})(?:--|$)/;
+
+/** 2~5번 예문 음원 id의 글자 해시. 1번 예문·단어 음원이면 null. */
+export function extraExampleMark(audioId: string): string | null {
+  return EXTRA_EXAMPLE_AUDIO.exec(audioId)?.[1] ?? null;
+}
+
 /** 2~5번 예문의 음원 id인지(1번과 구분해야 하는 곳에서 쓴다) */
 export function isExtraExampleAudioId(audioId: string): boolean {
-  return /-x[0-9a-z]{6}(--|$)/.test(audioId);
+  return extraExampleMark(audioId) !== null;
+}
+
+/**
+ * 같은 칸의 음원인지.
+ * 추가 예문은 해시가 같을 때만 한 계열이다.
+ * 1번 예문·단어는 `-x`가 없는 음원끼리 한 계열이다. 글자가 바뀌어 id가 달라도 그 칸의 이전 음원으로 본다.
+ */
+export function sameAudioSlotFamily(left: string, right: string): boolean {
+  const a = extraExampleMark(left);
+  const b = extraExampleMark(right);
+  if (a || b) return a !== null && a === b;
+  return true;
 }
 
 export function snapshotWordCardId(word: Pick<SnapshotWord, "id" | "entryId">): string {
@@ -307,9 +331,11 @@ export function buildReleaseSnapshot(
     (a, b) => COURSE_ORDER.indexOf(a.groupId) - COURSE_ORDER.indexOf(b.groupId) || a.sortOrder - b.sortOrder,
   );
 
+  const approvedIds = new Set(approvedItems.map((item) => item.id));
   const latestByAudioId = new Map<string, ReleaseCandidateAsset>();
   for (const asset of assets) {
     if (asset.status !== "approved" || asset.stale) continue;
+    if (asset.itemId && !approvedIds.has(asset.itemId)) continue;
     const prev = latestByAudioId.get(asset.audioId);
     if (!prev || assetSortTime(asset) >= assetSortTime(prev)) {
       latestByAudioId.set(asset.audioId, asset);

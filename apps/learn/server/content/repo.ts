@@ -219,6 +219,8 @@ export type ContentRepo = {
     audioIds?: string[];
     kinds?: AudioAssetKind[];
     attachItemId?: string | null;
+    /** 1번 예문만 다시 만들 때. 2~5번(`-x` 해시) 음원은 그대로 둔다. */
+    excludeExtraExamples?: boolean;
   }): Promise<number>;
   supersedeDrafts(audioId: string): Promise<number>;
   reviewAudioAsset(id: string, status: "approved" | "rejected", reviewedBy: string): Promise<AudioAssetRow | null>;

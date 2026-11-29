@@ -26,6 +26,7 @@ import { turnsAudioId } from "../../content/tts/batch-plan.ts";
 import { DEFAULT_PRACTICE_VOICE, PRACTICE_VOICES, isPracticeVoiceKey, voicedAudioId, type PracticeVoiceKey } from "../../content/practice-voices.ts";
 import { snapshotFromReferenceJson, type ContentSnapshot } from "../../content/snapshot.ts";
 import type { LearnerStore } from "../accounts/events.ts";
+import { isSessionFinished } from "./session-finished.ts";
 import type { LearnerRow } from "../accounts/repo.ts";
 import type { PreviewAudio } from "../preview/audio.ts";
 import {
@@ -195,7 +196,6 @@ function scope(
       seen.add(itemId);
       answers.push(answerResult(event));
     }
-    const ended = all.some((event) => event.type === "session_end" && event.sessionId === sessionId);
     const skipped = [
       ...new Set(
         all
@@ -231,7 +231,11 @@ function scope(
       items,
       answers,
       skipped,
-      finished: ended || answers.length + skipped.length >= items.length,
+      finished: isSessionFinished(
+        sessionId,
+        items.map((item) => item.itemId),
+        all,
+      ),
       voice: voice(),
       itemKind: plan.payload.itemKind === "word" ? "word" : "pseudo",
     };

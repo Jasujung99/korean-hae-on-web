@@ -273,6 +273,29 @@ describe("stage 1 shells", () => {
     expect(screen.getByRole("button", { name: "이 기기에서 시작하기" })).toBeEnabled();
   });
 
+  it("explains an invitation rate limit in Korean", async () => {
+    window.history.replaceState(null, "", "/join#token=invite-token-value-0123456789");
+    stubPreviewApi({
+      "GET /api/me": unauthorized,
+      "POST /api/invitations/inspect": { error: "too_many_attempts", __status: 429 },
+    });
+    renderAt("/join", true);
+    expect(await screen.findByRole("heading", { level: 2, name: "시도가 너무 많았어요. 10분 뒤에 다시 해 주세요." })).toBeInTheDocument();
+    expect(screen.getByText("잠시 뒤에 이 링크를 다시 열어 주세요.")).toBeInTheDocument();
+  });
+
+  it("explains a rate limit when the learner presses start", async () => {
+    window.history.replaceState(null, "", "/join#token=invite-token-value-0123456789");
+    stubPreviewApi({
+      "GET /api/me": unauthorized,
+      "POST /api/invitations/inspect": { status: "ok", nickname: "알렉세이", dictLanguage: "en" },
+      "POST /api/invitations/claim": { error: "too_many_attempts", __status: 429 },
+    });
+    renderAt("/join", true);
+    fireEvent.click(await screen.findByRole("button", { name: "이 기기에서 시작하기" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("시도가 너무 많았어요. 10분 뒤에 다시 해 주세요.");
+  });
+
   it("connects with the teacher's dictionary language when the picker is hidden", async () => {
     window.history.replaceState(null, "", "/join#token=invite-token-value-0123456789");
     stubPreviewApi({

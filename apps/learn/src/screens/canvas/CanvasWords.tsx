@@ -16,7 +16,7 @@ export function CanvasWords() {
   const [params, setParams] = useSearchParams();
   const [words, setWords] = useState<WordView[] | null>(null);
   const [failed, setFailed] = useState(false);
-  // 목소리 칸 가운데 지금 재생 중인 칸("word:charon" 꼴)
+  // 방금 누른 듣기 칸. 표제어는 "word", 목소리 칸은 "word:charon", 비교 낱말은 "partner:ㅊ:차다".
   const [active, setActive] = useState<string | null>(null);
 
   useEffect(() => {
@@ -51,6 +51,13 @@ export function CanvasWords() {
   }
 
   const busy = practice.playing !== null;
+  const play = (key: string, ref: string | null, role: "word" | "example" | "example_more", label: string) => {
+    setActive(key);
+    void practice.playRole(ref, role, label).finally(() => {
+      setActive((current) => (current === key ? null : current));
+    });
+  };
+  const listening = (key: string) => busy && active === key;
 
   return (
     <div className="c-page">
@@ -81,13 +88,10 @@ export function CanvasWords() {
           <button
             type="button"
             className="c-round sm"
-            onClick={() => {
-              setActive(null);
-              void practice.playRole(word.wordAudioRef, "word", word.word);
-            }}
+            onClick={() => play("word", word.wordAudioRef, "word", word.word)}
             disabled={busy || !word.wordAudioRef}
           >
-            {practice.playing === "word" && active === null ? "듣는 중" : word.wordAudioRef ? "듣기" : "준비 중"}
+            {listening("word") ? "듣는 중" : word.wordAudioRef ? "듣기" : "준비 중"}
           </button>
         </div>
         <div className="c-line" />
@@ -99,17 +103,21 @@ export function CanvasWords() {
           <div className="pair-row is-inline">
             <p className="pair-label">비교해 보세요.</p>
             <div className="pair-words" role="group" aria-label={`${word.word}와 비교해 들을 말`}>
-              {word.partners.map((partner) => (
-                <button
-                  key={`${partner.consonant}-${partner.word}`}
-                  type="button"
-                  disabled={busy || !partner.audioRef}
-                  onClick={() => void practice.playRole(partner.audioRef, "word", partner.word)}
-                >
-                  <b>{partner.consonant}</b> {partner.word}
-                  {partner.audioRef ? "" : " · 음원 준비 중"}
-                </button>
-              ))}
+              {word.partners.map((partner) => {
+                const key = `partner:${partner.consonant}:${partner.word}`;
+                const on = listening(key);
+                return (
+                  <button
+                    key={`${partner.consonant}-${partner.word}`}
+                    type="button"
+                    disabled={busy || !partner.audioRef}
+                    onClick={() => play(key, partner.audioRef, "word", partner.word)}
+                  >
+                    <b>{partner.consonant}</b> {partner.word}
+                    {on ? " · 듣는 중" : partner.audioRef ? "" : " · 음원 준비 중"}
+                  </button>
+                );
+              })}
             </div>
           </div>
         ) : null}
@@ -145,7 +153,7 @@ export function CanvasWords() {
               {word.voices.map((voice) => {
                 const ref = row.kind === "word" ? voice.wordRef : voice.exampleRef;
                 const key = `${row.kind}:${voice.key}`;
-                const on = practice.playing === row.kind && active === key;
+                const on = listening(key);
                 return (
                   <button
                     key={voice.key}
@@ -153,10 +161,7 @@ export function CanvasWords() {
                     className={`c-voice-btn is-${row.kind}${on ? " is-on" : ""}`}
                     aria-label={`${voice.label} ${row.label} 듣기`}
                     disabled={busy || !ref}
-                    onClick={() => {
-                      setActive(key);
-                      void practice.playRole(ref, row.kind, row.text);
-                    }}
+                    onClick={() => play(key, ref, row.kind, row.text)}
                   >
                     {on ? "듣는 중" : ref ? <PlayIcon /> : "준비 중"}
                   </button>

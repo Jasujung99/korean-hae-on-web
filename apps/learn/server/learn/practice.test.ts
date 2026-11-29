@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { Hono } from "hono";
 import { PRACTICE_ITEMS, WORD_ITEMS, practiceItem } from "../../content/practice.ts";
+import { snapshotFromReferenceJson } from "../../content/snapshot.ts";
+import { createEventCache } from "../accounts/events.ts";
+import { createMemoryRepo } from "../accounts/memory-repo.ts";
 import { createTestAccounts, type TestApp } from "../accounts/test-kit.ts";
 import { createFixtureAudio } from "../preview/audio.ts";
 import type { SessionView } from "../preview/contract.ts";
 import { measure } from "../preview/observe.ts";
 import type { StoredEvent } from "../preview/store.ts";
+import { createPracticeRoutes, type LearnVars } from "./practice.ts";
 
 const ORIGIN = "http://127.0.0.1:4174";
 const wav = new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4]);
@@ -368,5 +373,91 @@ describe("word contrast items", () => {
     ).json()) as { result: { a: { key: string; text: string }; b: { key: string; text: string } } };
     expect(answer.result.a).toEqual({ key: "ㅉ", text: "가짜" });
     expect(answer.result.b).toEqual({ key: "ㅈ", text: "가장" });
+  });
+
+  it("counts a session as finished once every planned item is answered, even without session_end", async () => {
+    const { app, teacher, learnerId, store } = await setup();
+    const session = await newSession(app);
+    const read = async () =>
+      ((await (await teacher.request(`/api/teacher/learners/${learnerId}`)).json()) as {
+        detail: { stats: { started: number; finished: number } };
+      }).detail.stats;
+    expect(await read()).toMatchObject({ started: 1, finished: 0 });
+
+    const last = session.items.at(-1);
+    if (!last) throw new Error("no item");
+    for (const item of session.items) {
+      if (item.itemId === last.itemId) continue;
+      const choice = practiceItem(item.itemId)?.target ?? "ㅈ";
+      expect((await post(app, "/api/learn/answers", answerBody(session, item.itemId, choice))).status).toBe(200);
+    }
+    const mid = (await (await app.request("/api/learn/sessions/current")).json()) as { session: SessionView };
+    expect(mid.session.finished).toBe(false);
+    expect((await read()).finished).toBe(0);
+
+    const choice = practiceItem(last.itemId)?.target ?? "ㅈ";
+    expect((await post(app, "/api/learn/answers", answerBody(session, last.itemId, choice))).status).toBe(200);
+    const done = (await (await app.request("/api/learn/sessions/current")).json()) as { session: SessionView };
+    expect(done.session.finished).toBe(true);
+    expect((await read()).finished).toBe(1);
+    expect((await store.all()).some((event) => event.type === "session_end")).toBe(false);
+  });
+
+  it("does not finish a word session early when an answered item leaves the snapshot", async () => {
+    const repo = createMemoryRepo({ teachers: [{ userId: "teacher-1", displayName: "김해온" }] });
+    const learner = await repo.createLearner({
+      teacherId: "teacher-1",
+      nickname: "학습자",
+      classLabel: null,
+      homeLanguage: null,
+      dictLanguage: "ru",
+      isTest: false,
+    });
+    const cache = createEventCache(repo);
+    const audio = createFixtureAudio({});
+    let snapshot = snapshotFromReferenceJson();
+    const app = new Hono<LearnVars>();
+    app.use("*", async (c, next) => {
+      c.set("learner", learner);
+      c.set("store", await cache.forLearner(learner.id));
+      await next();
+    });
+    app.route(
+      "/api/learn",
+      createPracticeRoutes({
+        audio,
+        resolveContent: async () => ({ snapshot, audio }),
+      }),
+    );
+    const client: TestApp = { request: (path, init) => Promise.resolve(app.request(path, init)) };
+    const session = await newSession(client, "word");
+    expect(session.items.length).toBeGreaterThan(1);
+    const first = session.items[0];
+    if (!first) throw new Error("no item");
+    const stimulus = practiceItem(first.itemId, snapshot)?.stimulus;
+    expect((await post(client, "/api/learn/answers", answerBody(session, first.itemId, practiceItem(first.itemId, snapshot)?.target ?? "ㅈ"))).status).toBe(200);
+
+    snapshot = {
+      ...snapshot,
+      items: snapshot.items.filter((item) => !(item.groupId === "j_ch_jj" && item.word === stimulus)),
+    };
+    const mid = (await (await client.request("/api/learn/sessions/current")).json()) as { session: SessionView };
+    expect(mid.session.items.some((item) => item.itemId === first.itemId)).toBe(false);
+    expect(mid.session.items.length).toBe(session.items.length - 1);
+    expect(mid.session.finished).toBe(false);
+
+    const last = mid.session.items.at(-1);
+    if (!last) throw new Error("no remaining item");
+    for (const item of mid.session.items) {
+      if (item.itemId === last.itemId) continue;
+      const choice = practiceItem(item.itemId, snapshot)?.target ?? "ㅈ";
+      expect((await post(client, "/api/learn/answers", answerBody(mid.session, item.itemId, choice))).status).toBe(200);
+    }
+    const almost = (await (await client.request("/api/learn/sessions/current")).json()) as { session: SessionView };
+    expect(almost.session.finished).toBe(false);
+    const choice = practiceItem(last.itemId, snapshot)?.target ?? "ㅈ";
+    expect((await post(client, "/api/learn/answers", answerBody(almost.session, last.itemId, choice))).status).toBe(200);
+    const done = (await (await client.request("/api/learn/sessions/current")).json()) as { session: SessionView };
+    expect(done.session.finished).toBe(true);
   });
 });

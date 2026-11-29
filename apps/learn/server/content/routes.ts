@@ -218,8 +218,11 @@ export function computeReleaseStatus(
 ): ContentReleaseStatusView {
   const visibleItems = allItems.filter((row) => row.status !== "hidden");
   const draftItemCount = visibleItems.filter((row) => row.status === "draft").length;
+  const hiddenIds = new Set(allItems.filter((row) => row.status === "hidden").map((row) => row.id));
 
-  const activeAssets = allAssets.filter((row) => row.status === "draft" || row.status === "approved");
+  const activeAssets = allAssets.filter(
+    (row) => (row.status === "draft" || row.status === "approved") && (row.itemId === null || !hiddenIds.has(row.itemId)),
+  );
   const draftAudioCount = activeAssets.filter((row) => row.status === "draft").length;
   const staleAudioCount = activeAssets.filter((row) => row.stale).length;
 
@@ -713,9 +716,11 @@ async function applyItemPatchAndMarkStale(
       const sharedSentenceExists = others.some(
         (other) => snapshotSentenceAudioBase(other) === oldSentenceBase && other.example === existing.example,
       );
+      // 1번 예문 id는 문장이 바뀌어도 그대로다. 2~5번은 `-x<해시>`라 여기서 건드리지 않는다.
       staleMarked += await repo.markAudioStale({
         itemIds: [existing.id],
         kinds: ["sentence", "sentence_turns"],
+        excludeExtraExamples: true,
         ...(sharedSentenceExists
           ? {}
           : {
