@@ -7,6 +7,7 @@
 import type { DwellRow, LearnerDetail, LearnerSummary, Matrix } from "./contract.ts";
 import type { StoredEvent } from "./store.ts";
 import { tierBand, type TierBand } from "../../content/contrast.ts";
+import { isSessionFinished } from "../learn/session-finished.ts";
 
 export const IDLE_MS = 30_000;
 export const VISIT_GAP_MS = 30 * 60_000;
@@ -382,7 +383,7 @@ export function detail(learner: LearnerSummary, events: StoredEvent[]): LearnerD
         ? `모음 사이에서 ${worst.from}을 ${worst.to}으로 고른 일이 가장 잦았어요(${worst.count}번). 이 수만으로 까닭을 판단하지는 않아요.`
         : "모음 사이 첫 응답에서 헷갈린 짝이 없었어요.";
   const finished = planned.filter((plan) =>
-    sorted.some((event) => event.type === "session_end" && event.sessionId === plan.sessionId),
+    isSessionFinished(plan.sessionId, (plan.payload.itemIds as string[] | undefined) ?? [], sorted),
   ).length;
 
   const first = sorted[0];
