@@ -142,9 +142,28 @@ export function exampleSlots(word: Pick<SnapshotWord, "id" | "entryId" | "word" 
   return slots;
 }
 
+const EXTRA_EXAMPLE_AUDIO = /-x([0-9a-z]{6})(?:--|$)/;
+
+/** 2~5번 예문 음원 id의 글자 해시. 1번 예문·단어 음원이면 null. */
+export function extraExampleMark(audioId: string): string | null {
+  return EXTRA_EXAMPLE_AUDIO.exec(audioId)?.[1] ?? null;
+}
+
 /** 2~5번 예문의 음원 id인지(1번과 구분해야 하는 곳에서 쓴다) */
 export function isExtraExampleAudioId(audioId: string): boolean {
-  return /-x[0-9a-z]{6}(--|$)/.test(audioId);
+  return extraExampleMark(audioId) !== null;
+}
+
+/**
+ * 같은 칸의 음원인지.
+ * 추가 예문은 해시가 같을 때만 한 계열이다.
+ * 1번 예문·단어는 `-x`가 없는 음원끼리 한 계열이다. 글자가 바뀌어 id가 달라도 그 칸의 이전 음원으로 본다.
+ */
+export function sameAudioSlotFamily(left: string, right: string): boolean {
+  const a = extraExampleMark(left);
+  const b = extraExampleMark(right);
+  if (a || b) return a !== null && a === b;
+  return true;
 }
 
 export function snapshotWordCardId(word: Pick<SnapshotWord, "id" | "entryId">): string {

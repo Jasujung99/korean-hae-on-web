@@ -1,7 +1,7 @@
 // Supabase(PostgREST) 콘텐츠 저장소. 같은 origin 학습 서버와 운영 스크립트만 secret 키로 부른다.
 // node:* 모듈을 쓰지 않으므로 Cloudflare 워커에서도 동작한다.
 import type { GroupId } from "../../content/course-order.ts";
-import type { ContentSnapshot, ContentStage, ContentSubstage, StageZeroContext } from "../../content/snapshot.ts";
+import { extraExampleMark, type ContentSnapshot, type ContentStage, type ContentSubstage, type StageZeroContext } from "../../content/snapshot.ts";
 import { DbError, type DbConfig } from "../accounts/supabase-repo.ts";
 import {
   itemSnapshotRecord,
@@ -157,6 +157,18 @@ const ITEM_PATCH_COLUMNS: Record<string, string> = {
 };
 
 const inList = (values: string[]) => `in.(${values.map((v) => `"${encodeURIComponent(v.replace(/"/g, '\\"'))}"`).join(",")})`;
+
+/** 2~5번 예문 음원(`-x` 해시)을 빼는 PostgREST 조건 */
+function notExtraExampleClause(): string {
+  return `&audio_id=not.match.${encodeURIComponent("-x[0-9a-z]{6}(--|$)")}`;
+}
+
+/** 승인 때 같은 칸의 stale 음원만 지우도록 audio_id 계열을 좁힌다. */
+function audioSlotFamilyClause(audioId: string): string {
+  const mark = extraExampleMark(audioId);
+  if (mark) return `&audio_id=like.${encodeURIComponent(`*-x${mark}*`)}`;
+  return notExtraExampleClause();
+}
 
 export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetch = fetch): ContentRepo {
   const base = `${config.url.replace(/\/$/, "")}/rest/v1`;
@@ -375,11 +387,12 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
     async markAudioStale(filter) {
       let updated = 0;
       const kindClause = filter.kinds && filter.kinds.length > 0 ? `&kind=${inList(filter.kinds)}` : "";
+      const extraClause = filter.excludeExtraExamples ? notExtraExampleClause() : "";
       const itemIds = (filter.itemIds ?? []).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
       if (itemIds.length > 0) {
         const rows = await call(
           "PATCH",
-          `phoneme_audio_assets?item_id=${inList(itemIds)}&status=in.(draft,approved)&stale=eq.false${kindClause}`,
+          `phoneme_audio_assets?item_id=${inList(itemIds)}&status=in.(draft,approved)&stale=eq.false${kindClause}${extraClause}`,
           { stale: true },
           "return=representation",
         );
@@ -389,7 +402,7 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
       if (audioIds.length > 0) {
         const rows = await call(
           "PATCH",
-          `phoneme_audio_assets?audio_id=${inList(audioIds)}&status=in.(draft,approved)&stale=eq.false${kindClause}`,
+          `phoneme_audio_assets?audio_id=${inList(audioIds)}&status=in.(draft,approved)&stale=eq.false${kindClause}${extraClause}`,
           { stale: true },
           "return=representation",
         );
@@ -397,7 +410,7 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
         if (filter.attachItemId && /^[0-9a-f-]{36}$/i.test(filter.attachItemId)) {
           await call(
             "PATCH",
-            `phoneme_audio_assets?audio_id=${inList(audioIds)}&item_id=is.null${kindClause}`,
+            `phoneme_audio_assets?audio_id=${inList(audioIds)}&item_id=is.null${kindClause}${extraClause}`,
             { item_id: filter.attachItemId },
           );
         }
@@ -429,7 +442,7 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
         if (updated.itemId && /^[0-9a-f-]{36}$/i.test(updated.itemId)) {
           await call(
             "PATCH",
-            `phoneme_audio_assets?id=neq.${id}&item_id=eq.${updated.itemId}&kind=eq.${encodeURIComponent(updated.kind)}&voice_key=eq.${encodeURIComponent(updated.voiceKey)}&stale=eq.true&status=in.(draft,approved)`,
+            `phoneme_audio_assets?id=neq.${id}&item_id=eq.${updated.itemId}&kind=eq.${encodeURIComponent(updated.kind)}&voice_key=eq.${encodeURIComponent(updated.voiceKey)}&stale=eq.true&status=in.(draft,approved)${audioSlotFamilyClause(updated.audioId)}`,
             { status: "superseded" },
           );
         }

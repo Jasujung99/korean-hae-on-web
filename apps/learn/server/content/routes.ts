@@ -713,9 +713,11 @@ async function applyItemPatchAndMarkStale(
       const sharedSentenceExists = others.some(
         (other) => snapshotSentenceAudioBase(other) === oldSentenceBase && other.example === existing.example,
       );
+      // 1번 예문 id는 문장이 바뀌어도 그대로다. 2~5번은 `-x<해시>`라 여기서 건드리지 않는다.
       staleMarked += await repo.markAudioStale({
         itemIds: [existing.id],
         kinds: ["sentence", "sentence_turns"],
+        excludeExtraExamples: true,
         ...(sharedSentenceExists
           ? {}
           : {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildReleaseSnapshot, snapshotSentenceAudioBase, snapshotWordAudioBase, type ReleaseCandidateAsset, type ReleaseCandidateItem } from "../../content/snapshot.ts";
+import { buildReleaseSnapshot, exampleSlots, snapshotSentenceAudioBase, snapshotWordAudioBase, type ReleaseCandidateAsset, type ReleaseCandidateItem } from "../../content/snapshot.ts";
+import { voicedAudioId } from "../../content/practice-voices.ts";
 import { createLearnApp } from "../app.ts";
 import { memoryTeacherAuth } from "../accounts/auth.ts";
 import { createMemoryRepo } from "../accounts/memory-repo.ts";
@@ -236,5 +237,90 @@ describe("content CRUD, versioning, hiding, and stale tracking (stage 3)", () =>
     expect(item.exampleAudio?.erinome?.state).toBe("approved");
     const versions = (await (await kit.teacher.request(`${path}/versions`)).json()) as { versions: Array<{ changedFields: string[] }> };
     expect(versions.versions.some((row) => row.changedFields.includes("extraExamples"))).toBe(true);
+  });
+
+  it("keeps an approved extra example when example 1 is edited and its new audio is approved", async () => {
+    const kit = await createContentTestKit();
+    const moja = (await kit.contentRepo.listItems()).find((item) => item.word === "모자" && item.groupId === "j_ch_jj");
+    if (!moja) throw new Error("모자 항목이 없습니다");
+    const extraText = "모자를 벗고 들어갔어요.";
+    const saved = await kit.sendJson(kit.teacher, "PATCH", `/api/teacher/content/items/${moja.id}`, {
+      extraExamples: [extraText],
+    });
+    expect(saved.status).toBe(200);
+
+    const withExtra = await kit.contentRepo.getItem(moja.id);
+    if (!withExtra) throw new Error("항목을 다시 읽지 못했습니다");
+    const extraBase = exampleSlots(withExtra).find((slot) => slot.index === 2)?.audioBase;
+    if (!extraBase) throw new Error("예문 2 음원 id가 없습니다");
+    const example1Id = voicedAudioId(snapshotSentenceAudioBase(withExtra), "erinome");
+    const extraId = voicedAudioId(extraBase, "erinome");
+    const asset = (audioId: string, stale: boolean) =>
+      kit.contentRepo.insertAudioAsset({
+        audioId,
+        itemId: moja.id,
+        kind: "sentence",
+        voiceKey: "erinome",
+        storage: "r2",
+        objectKey: `a/${audioId}-${stale ? "old" : "live"}.m4a`,
+        mime: "audio/mp4",
+        bytes: 100,
+        durationMs: 500,
+        sha256: stale ? "old" : "live",
+        status: "approved",
+        stale,
+        source: "ui_single",
+        model: "m",
+        stylePrompt: null,
+        text: extraText,
+        generatedAt: stale ? "2026-11-20T00:00:00.000Z" : "2026-11-21T00:00:00.000Z",
+      });
+    const extraLive = await asset(extraId, false);
+    const extraStale = await asset(extraId, true);
+
+    const edited = await kit.sendJson(kit.teacher, "PATCH", `/api/teacher/content/items/${moja.id}`, {
+      example: "밖에 나갈 때 모자를 썼어요.",
+      reason: "예문 1만 교체",
+    });
+    expect(edited.status).toBe(200);
+    expect(await edited.json()).toMatchObject({ changedFields: ["example"], staleMarked: 1 });
+
+    const beforeApprove = await kit.contentRepo.listAudioAssets();
+    expect(beforeApprove.find((row) => row.audioId === example1Id && row.status === "approved")).toMatchObject({ stale: true });
+    expect(beforeApprove.find((row) => row.id === extraLive.id)).toMatchObject({ status: "approved", stale: false });
+    expect(beforeApprove.find((row) => row.id === extraStale.id)).toMatchObject({ status: "approved", stale: true });
+
+    const fresh = await kit.contentRepo.insertAudioAsset({
+      audioId: example1Id,
+      itemId: moja.id,
+      kind: "sentence",
+      voiceKey: "erinome",
+      storage: "r2",
+      objectKey: "a/example1-fresh.m4a",
+      mime: "audio/mp4",
+      bytes: 120,
+      durationMs: 600,
+      sha256: "fresh",
+      status: "draft",
+      stale: false,
+      source: "ui_single",
+      model: "m",
+      stylePrompt: null,
+      text: "밖에 나갈 때 모자를 썼어요.",
+      generatedAt: "2026-11-24T00:00:00.000Z",
+    });
+    expect((await kit.sendJson(kit.teacher, "POST", `/api/teacher/content/audio/${fresh.id}/approve`, {})).status).toBe(200);
+
+    const afterApprove = await kit.contentRepo.listAudioAssets();
+    expect(afterApprove.find((row) => row.id === extraLive.id)).toMatchObject({ status: "approved", stale: false });
+    expect(afterApprove.find((row) => row.id === extraStale.id)).toMatchObject({ status: "approved", stale: true });
+    expect(afterApprove.find((row) => row.id === fresh.id)).toMatchObject({ status: "approved", stale: false });
+
+    const released = await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/releases", { note: "예문 1 교체" });
+    expect(released.status).toBe(201);
+    const snapshot = (await kit.contentRepo.latestRelease())?.snapshot;
+    expect(snapshot?.audio[extraId]?.assetId).toBe(extraLive.id);
+    expect(snapshot?.audio[example1Id]?.assetId).toBe(fresh.id);
+    expect(Object.values(snapshot?.audio ?? {}).some((entry) => entry.assetId === extraStale.id)).toBe(false);
   });
 });

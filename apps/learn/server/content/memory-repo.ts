@@ -3,6 +3,8 @@ import {
   buildReleaseSnapshot,
   snapshotFromReferenceJson,
   exampleSlots,
+  isExtraExampleAudioId,
+  sameAudioSlotFamily,
   snapshotWordAudioBase,
   type ReleaseCandidateAsset,
   type ReleaseCandidateItem,
@@ -192,6 +194,7 @@ export function createMemoryContentRepo(options: { now?: () => Date } = {}): Con
       for (const asset of assets) {
         if (asset.status !== "draft" && asset.status !== "approved") continue;
         if (kindSet && !kindSet.has(asset.kind)) continue;
+        if (filter.excludeExtraExamples && isExtraExampleAudioId(asset.audioId)) continue;
         const matchItem = asset.itemId !== null && itemIdSet.has(asset.itemId);
         const matchAudio = audioIdSet.has(asset.audioId);
         if (matchItem || matchAudio) {
@@ -233,7 +236,8 @@ export function createMemoryContentRepo(options: { now?: () => Date } = {}): Con
             other.kind === asset.kind &&
             other.voiceKey === asset.voiceKey &&
             other.stale &&
-            (other.status === "draft" || other.status === "approved")
+            (other.status === "draft" || other.status === "approved") &&
+            sameAudioSlotFamily(other.audioId, asset.audioId)
           ) {
             other.status = "superseded";
           }

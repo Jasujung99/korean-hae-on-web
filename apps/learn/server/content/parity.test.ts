@@ -219,4 +219,60 @@ describe("DB content parity & idempotent seed (stage 2)", () => {
     expect(patchUrls.some((u) => u.includes("kind=in.("))).toBe(true);
     expect(patchUrls.some((u) => u.includes("audio_id=in.("))).toBe(true);
   });
+
+  it("narrows stale supersede to the same audio id family", async () => {
+    const requests: string[] = [];
+    const assetId = "11111111-1111-4111-8111-111111111111";
+    const row = (audioId: string) => ({
+      id: assetId,
+      audio_id: audioId,
+      item_id: "22222222-2222-4222-8222-222222222222",
+      kind: "sentence",
+      voice_key: "erinome",
+      storage: "r2",
+      object_key: "a/x.m4a",
+      mime: "audio/mp4",
+      bytes: 10,
+      duration_ms: 100,
+      sha256: "",
+      status: "approved",
+      stale: false,
+      source: "ui_single",
+      model: "",
+      style_prompt: null,
+      text: "",
+      generated_at: "2026-11-24T00:00:00.000Z",
+      reviewed_by: null,
+      reviewed_at: null,
+      created_at: "2026-11-24T00:00:00.000Z",
+    });
+    const fetcherFor = (audioId: string) =>
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        requests.push(url);
+        const approve = (init?.method ?? "GET") === "PATCH" && url.includes(`id=eq.${assetId}`) && !url.includes("id=neq.");
+        return new Response(JSON.stringify(approve ? [row(audioId)] : []), { status: 200 });
+      });
+    const repo = createSupabaseContentRepo({ url: "https://example.supabase.co", secretKey: "secret" }, fetcherFor("sentence-1871-모자--erinome") as typeof fetch);
+    await repo.reviewAudioAsset(assetId, "approved", "teacher-1");
+    const example1 = requests.find((url) => url.includes("stale=eq.true"));
+    expect(decodeURIComponent(example1 ?? "")).toContain("audio_id=not.match.-x[0-9a-z]{6}(--|$)");
+
+    requests.length = 0;
+    await repo.markAudioStale({
+      itemIds: ["22222222-2222-4222-8222-222222222222"],
+      kinds: ["sentence", "sentence_turns"],
+      excludeExtraExamples: true,
+    });
+    expect(decodeURIComponent(requests[0] ?? "")).toContain("audio_id=not.match.-x[0-9a-z]{6}(--|$)");
+
+    requests.length = 0;
+    const extraRepo = createSupabaseContentRepo(
+      { url: "https://example.supabase.co", secretKey: "secret" },
+      fetcherFor("sentence-1871-모자-xabc123--erinome") as typeof fetch,
+    );
+    await extraRepo.reviewAudioAsset(assetId, "approved", "teacher-1");
+    const extra = requests.find((url) => url.includes("stale=eq.true"));
+    expect(decodeURIComponent(extra ?? "")).toContain("audio_id=like.*-xabc123*");
+  });
 });
