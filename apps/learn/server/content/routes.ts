@@ -218,8 +218,11 @@ export function computeReleaseStatus(
 ): ContentReleaseStatusView {
   const visibleItems = allItems.filter((row) => row.status !== "hidden");
   const draftItemCount = visibleItems.filter((row) => row.status === "draft").length;
+  const hiddenIds = new Set(allItems.filter((row) => row.status === "hidden").map((row) => row.id));
 
-  const activeAssets = allAssets.filter((row) => row.status === "draft" || row.status === "approved");
+  const activeAssets = allAssets.filter(
+    (row) => (row.status === "draft" || row.status === "approved") && (row.itemId === null || !hiddenIds.has(row.itemId)),
+  );
   const draftAudioCount = activeAssets.filter((row) => row.status === "draft").length;
   const staleAudioCount = activeAssets.filter((row) => row.stale).length;
 

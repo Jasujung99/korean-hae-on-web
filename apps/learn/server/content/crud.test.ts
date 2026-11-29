@@ -8,7 +8,7 @@ import { DEVICE_COOKIE, TEACHER_COOKIE } from "../accounts/routes.ts";
 import { cookieFrom, TEST_ORIGIN, type TestApp } from "../accounts/test-kit.ts";
 import type { LearnConfig } from "../config.ts";
 import { createFixtureAudio } from "../preview/audio.ts";
-import type { CourseView, TeacherContentView, WordView } from "../preview/contract.ts";
+import type { ContentReleaseStatusView, CourseView, TeacherContentView, WordView } from "../preview/contract.ts";
 import { createMemoryAudioStore } from "./audio-store.ts";
 import { createMemoryContentRepo, seedMemoryContentRepo } from "./memory-repo.ts";
 import { createSnapshotCache } from "./runtime.ts";
@@ -322,5 +322,142 @@ describe("content CRUD, versioning, hiding, and stale tracking (stage 3)", () =>
     expect(snapshot?.audio[extraId]?.assetId).toBe(extraLive.id);
     expect(snapshot?.audio[example1Id]?.assetId).toBe(fresh.id);
     expect(Object.values(snapshot?.audio ?? {}).some((entry) => entry.assetId === extraStale.id)).toBe(false);
+  });
+
+  it("leaves hidden-word audio out of the release and the pending counts without deleting the rows", async () => {
+    const kit = await createContentTestKit();
+    const status = async () => (await (await kit.teacher.request("/api/teacher/content/release-status")).json()) as ContentReleaseStatusView;
+    const before = await status();
+    const moja = (await kit.contentRepo.listItems()).find((item) => item.word === "모자" && item.groupId === "j_ch_jj");
+    if (!moja) throw new Error("모자 항목이 없습니다");
+    const wordAudioId = voicedAudioId(snapshotWordAudioBase(moja), "erinome");
+    const sentenceAudioId = voicedAudioId(snapshotSentenceAudioBase(moja), "erinome");
+    const draft = await kit.contentRepo.insertAudioAsset({
+      audioId: voicedAudioId(snapshotWordAudioBase(moja), "charon"),
+      itemId: moja.id,
+      kind: "word",
+      voiceKey: "charon",
+      storage: "r2",
+      objectKey: "a/moja-charon-draft.m4a",
+      mime: "audio/mp4",
+      bytes: 80,
+      durationMs: 400,
+      sha256: "draft",
+      status: "draft",
+      stale: false,
+      source: "ui_single",
+      model: "m",
+      stylePrompt: "flat",
+      text: moja.word,
+      generatedAt: "2026-11-23T00:00:00.000Z",
+    });
+    const stale = await kit.contentRepo.insertAudioAsset({
+      audioId: voicedAudioId(snapshotWordAudioBase(moja), "sulafat"),
+      itemId: moja.id,
+      kind: "word",
+      voiceKey: "sulafat",
+      storage: "r2",
+      objectKey: "a/moja-sulafat-stale.m4a",
+      mime: "audio/mp4",
+      bytes: 80,
+      durationMs: 400,
+      sha256: "stale",
+      status: "approved",
+      stale: true,
+      source: "ui_single",
+      model: "m",
+      stylePrompt: "flat",
+      text: moja.word,
+      generatedAt: "2026-11-23T00:00:00.000Z",
+    });
+    const withPending = await status();
+    expect(withPending.draftAudioCount).toBe(before.draftAudioCount + 1);
+    expect(withPending.staleAudioCount).toBe(before.staleAudioCount + 1);
+
+    expect((await kit.sendJson(kit.teacher, "POST", `/api/teacher/content/items/${moja.id}/hide`, { reason: "보류" })).status).toBe(200);
+    const hidden = await status();
+    expect(hidden.draftAudioCount).toBe(before.draftAudioCount);
+    expect(hidden.staleAudioCount).toBe(before.staleAudioCount);
+    expect(await kit.contentRepo.getAudioAsset(draft.id)).toMatchObject({ status: "draft", stale: false });
+    expect(await kit.contentRepo.getAudioAsset(stale.id)).toMatchObject({ status: "approved", stale: true });
+    const keptWord = (await kit.contentRepo.listAudioAssets()).find((row) => row.audioId === wordAudioId && row.status === "approved");
+    expect(keptWord).toMatchObject({ status: "approved", stale: false, itemId: moja.id });
+
+    const stage0 = (await kit.contentRepo.listAudioAssets()).find((row) => row.audioId === "pw-아자--erinome");
+    const shared = (await kit.contentRepo.listAudioAssets()).find((row) => row.audioId === "word-65-가족--erinome");
+    expect(stage0?.itemId).toBeNull();
+    expect(shared?.itemId).toBeNull();
+
+    expect((await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/releases", { note: "모자 숨김" })).status).toBe(201);
+    const hiddenRelease = await kit.contentRepo.latestRelease();
+    expect(hiddenRelease?.snapshot.audio[wordAudioId]).toBeUndefined();
+    expect(hiddenRelease?.snapshot.audio[sentenceAudioId]).toBeUndefined();
+    expect(hiddenRelease?.snapshot.audio["pw-아자--erinome"]).toBeDefined();
+    expect(hiddenRelease?.snapshot.audio["word-65-가족--erinome"]).toBeDefined();
+    expect(hiddenRelease?.audioCount).toBe(Object.keys(hiddenRelease?.snapshot.audio ?? {}).length);
+
+    const created = await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/items", {
+      groupId: "j_ch_jj",
+      stage: "Stage 1-A",
+      consonant: "ㅈ",
+      word: "초안말",
+      gloss: "아직 초안",
+      example: "초안 예문입니다.",
+    });
+    const draftItem = ((await created.json()) as { item: { id: string } }).item;
+    const draftItemAudioId = "word-draft-only--erinome";
+    await kit.contentRepo.insertAudioAsset({
+      audioId: draftItemAudioId,
+      itemId: draftItem.id,
+      kind: "word",
+      voiceKey: "erinome",
+      storage: "r2",
+      objectKey: "a/draft-item-approved.m4a",
+      mime: "audio/mp4",
+      bytes: 80,
+      durationMs: 400,
+      sha256: "draft-item",
+      status: "approved",
+      stale: false,
+      source: "ui_single",
+      model: "m",
+      stylePrompt: "flat",
+      text: "초안말",
+      generatedAt: "2026-11-24T00:00:00.000Z",
+    });
+    await kit.contentRepo.insertAudioAsset({
+      audioId: "word-draft-only--charon",
+      itemId: draftItem.id,
+      kind: "word",
+      voiceKey: "charon",
+      storage: "r2",
+      objectKey: "a/draft-item-draft.m4a",
+      mime: "audio/mp4",
+      bytes: 80,
+      durationMs: 400,
+      sha256: "draft-item-draft",
+      status: "draft",
+      stale: false,
+      source: "ui_single",
+      model: "m",
+      stylePrompt: "flat",
+      text: "초안말",
+      generatedAt: "2026-11-24T00:00:00.000Z",
+    });
+    const withDraftItem = await status();
+    expect(withDraftItem.draftAudioCount).toBe(hidden.draftAudioCount + 1);
+    expect((await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/releases", { note: "초안 단어" })).status).toBe(201);
+    const draftRelease = await kit.contentRepo.latestRelease();
+    expect(draftRelease?.snapshot.audio[draftItemAudioId]).toBeUndefined();
+    expect(draftRelease?.snapshot.audio["pw-아자--erinome"]).toBeDefined();
+
+    await kit.contentRepo.updateItem(moja.id, { status: "approved" }, { changedFields: ["status"], reason: "다시 보이기", editedBy: "teacher-1" });
+    const restored = await status();
+    expect(restored.draftAudioCount).toBe(withDraftItem.draftAudioCount + 1);
+    expect(restored.staleAudioCount).toBe(hidden.staleAudioCount + 1);
+    expect((await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/releases", { note: "모자 복귀" })).status).toBe(201);
+    const back = await kit.contentRepo.latestRelease();
+    expect(back?.snapshot.audio[wordAudioId]?.assetId).toBe(keptWord?.id);
+    expect(back?.snapshot.audio[sentenceAudioId]).toBeDefined();
   });
 });

@@ -84,6 +84,11 @@ export type ReleaseCandidateAsset = {
   stylePrompt: string | null;
   status: "draft" | "approved" | "rejected" | "superseded";
   stale: boolean;
+  /**
+   * 연결된 단어. 없으면 첫소리·의사단어이거나, 여러 단어가 같은 음원을 나눠 쓰는 경우다.
+   * 그 음원은 단어 승인 여부와 관계없이 지금처럼 넣는다.
+   */
+  itemId?: string | null;
 };
 
 /**
@@ -326,9 +331,11 @@ export function buildReleaseSnapshot(
     (a, b) => COURSE_ORDER.indexOf(a.groupId) - COURSE_ORDER.indexOf(b.groupId) || a.sortOrder - b.sortOrder,
   );
 
+  const approvedIds = new Set(approvedItems.map((item) => item.id));
   const latestByAudioId = new Map<string, ReleaseCandidateAsset>();
   for (const asset of assets) {
     if (asset.status !== "approved" || asset.stale) continue;
+    if (asset.itemId && !approvedIds.has(asset.itemId)) continue;
     const prev = latestByAudioId.get(asset.audioId);
     if (!prev || assetSortTime(asset) >= assetSortTime(prev)) {
       latestByAudioId.set(asset.audioId, asset);
