@@ -15,6 +15,7 @@ export const site = {
     // Threads account URL. The coming-soon page hides the Threads link while this is empty.
     threads: "https://www.threads.com/@haeumkorean",
     letters: "https://haeum.haeonkorean.com/",
+    room: "https://bang.haeonkorean.com/",
   },
 };
 
