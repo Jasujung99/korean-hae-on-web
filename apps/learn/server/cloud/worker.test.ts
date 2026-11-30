@@ -67,4 +67,17 @@ describe("cloud worker attempt limits", () => {
     expect((await worker.fetch(login("203.0.113.9"), broken)).status).toBe(500);
     expect((await worker.fetch(login("203.0.113.9"), env())).status).toBe(401);
   });
+
+  it("does not make later requests wait for an audio list read that an earlier request started", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 400 })));
+    const { default: worker } = await loadWorker();
+    // 첫 요청이 R2를 읽다가 끊긴 상황: 그 읽기는 끝나지 않는다. Workers에서는 다른 요청의 I/O를 기다리면 안 된다.
+    const stuck: CloudEnv = { ...env(), AUDIO: { get: () => new Promise<never>(() => {}), put: async () => null } };
+    void worker.fetch(login("203.0.113.20"), stuck);
+    const second = await Promise.race([
+      worker.fetch(login("203.0.113.21"), env()).then((response) => response.status),
+      new Promise<string>((resolve) => setTimeout(() => resolve("hung"), 500)),
+    ]);
+    expect(second).toBe(401);
+  });
 });

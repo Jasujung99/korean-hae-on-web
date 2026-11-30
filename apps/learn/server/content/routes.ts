@@ -22,6 +22,8 @@ import {
   voiceLabelFromKey,
   type ContentStage,
   type ContentSubstage,
+  audioBaseOf,
+  wordAudioBases,
   type ReleaseCandidateAsset,
   type ReleaseCandidateItem,
 } from "../../content/snapshot.ts";
@@ -219,9 +221,10 @@ export function computeReleaseStatus(
   const visibleItems = allItems.filter((row) => row.status !== "hidden");
   const draftItemCount = visibleItems.filter((row) => row.status === "draft").length;
   const hiddenIds = new Set(allItems.filter((row) => row.status === "hidden").map((row) => row.id));
+  const visibleBases = wordAudioBases(visibleItems);
 
   const activeAssets = allAssets.filter(
-    (row) => (row.status === "draft" || row.status === "approved") && (row.itemId === null || !hiddenIds.has(row.itemId)),
+    (row) => (row.status === "draft" || row.status === "approved") && (row.itemId === null || !hiddenIds.has(row.itemId) || visibleBases.has(audioBaseOf(row.audioId))),
   );
   const draftAudioCount = activeAssets.filter((row) => row.status === "draft").length;
   const staleAudioCount = activeAssets.filter((row) => row.stale).length;

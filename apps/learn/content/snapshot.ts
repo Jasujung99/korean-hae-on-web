@@ -315,6 +315,23 @@ export function voiceLabelFromKey(voiceKey: string): string {
 }
 
 /** 승인된 단어와 유효한 approved 음원으로 게시 스냅샷을 만든다. 같은 audio_id가 여럿이면 가장 최근 approved를 고른다. */
+/** 이 단어들이 쓰는 음원의 기본 id(목소리 표시 앞부분). 단어 음원은 다른 묶음의 같은 단어와 함께 쓴다. */
+export function wordAudioBases(
+  words: readonly Pick<SnapshotWord, "id" | "entryId" | "word" | "groupId" | "example" | "extraExamples">[],
+): Set<string> {
+  const bases = new Set<string>();
+  for (const word of words) {
+    bases.add(snapshotWordAudioBase(word));
+    for (const slot of exampleSlots(word)) bases.add(slot.audioBase);
+  }
+  return bases;
+}
+
+/** 목소리 표시(`--charon`, `--charon--turns`)를 뗀 음원 기본 id */
+export function audioBaseOf(audioId: string): string {
+  return audioId.split("--", 1)[0]!;
+}
+
 export function buildReleaseSnapshot(
   items: readonly ReleaseCandidateItem[],
   stage0: readonly SnapshotStageZero[],
@@ -332,10 +349,12 @@ export function buildReleaseSnapshot(
   );
 
   const approvedIds = new Set(approvedItems.map((item) => item.id));
+  const approvedBases = wordAudioBases(approvedItems);
   const latestByAudioId = new Map<string, ReleaseCandidateAsset>();
   for (const asset of assets) {
     if (asset.status !== "approved" || asset.stale) continue;
-    if (asset.itemId && !approvedIds.has(asset.itemId)) continue;
+    // 숨긴 단어에 연결돼 있어도, 다른 묶음의 승인된 같은 단어가 함께 쓰는 음원이면 남긴다.
+    if (asset.itemId && !approvedIds.has(asset.itemId) && !approvedBases.has(audioBaseOf(asset.audioId))) continue;
     const prev = latestByAudioId.get(asset.audioId);
     if (!prev || assetSortTime(asset) >= assetSortTime(prev)) {
       latestByAudioId.set(asset.audioId, asset);
