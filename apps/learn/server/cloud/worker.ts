@@ -13,7 +13,7 @@ import { createSnapshotCache, type SnapshotCache } from "../content/runtime.ts";
 import { createSupabaseContentRepo } from "../content/supabase-repo.ts";
 import { previewAudioIds } from "../preview/audio-ids.ts";
 import type { PreviewAudio } from "../preview/audio.ts";
-import { createR2AudioSource } from "./packed-audio.ts";
+import { createPackedAudio, createR2AudioSource, EMPTY_MANIFEST } from "./packed-audio.ts";
 import { createR2AudioStore, type R2AudioBucket } from "./r2-audio-store.ts";
 
 type AssetFetcher = { fetch(input: Request | string): Promise<Response> };
@@ -39,7 +39,7 @@ const snapshotCaches = new Map<string, SnapshotCache>();
 
 type ReadyApp = {
   app: ReturnType<typeof createLearnApp>;
-  refreshAudio: () => Promise<void>;
+  refreshAudio: (env: CloudEnv) => Promise<void>;
 };
 
 /** 앱이 붙잡는 음원 객체는 그대로 두고, 목록이 새로워지면 안의 구현만 바꾼다. */
@@ -54,16 +54,13 @@ function liveAudio(slot: { current: PreviewAudio }): PreviewAudio {
   };
 }
 
-let appPromise: Promise<ReadyApp> | null = null;
+// 다 만든 앱만 요청 사이에 남긴다. 만드는 중인 Promise를 남기면, 첫 요청이 끊겼을 때 그 요청의 R2 읽기를
+// 기다리던 다음 요청까지 멈춘다(Workers에서는 요청이 시작한 I/O가 그 요청에 묶인다).
+let readyApp: ReadyApp | null = null;
 
-function getApp(env: CloudEnv): Promise<ReadyApp> {
-  if (!appPromise) {
-    appPromise = buildApp(env).catch((error: unknown) => {
-      appPromise = null;
-      throw error;
-    });
-  }
-  return appPromise;
+function getApp(env: CloudEnv): ReadyApp {
+  readyApp ??= buildApp(env);
+  return readyApp;
 }
 
 function getWorkerSnapshotCache(dbUrl: string, repo: ContentRepo): SnapshotCache {
@@ -91,14 +88,15 @@ function extraOrigins(value: string | undefined): string[] {
     .map((item) => new URL(item).origin);
 }
 
-async function buildApp(env: CloudEnv) {
+function buildApp(env: CloudEnv): ReadyApp {
   const { ASSETS: _assets, AUDIO: _audio, ...vars } = env;
   const config = readLearnConfig({ ...vars, NODE_ENV: "production", LEARN_SCREEN_PREVIEW: "0" });
   config.devOrigins = extraOrigins(env.LEARN_EXTRA_ORIGINS);
   const db = config.accounts;
   if (!db) return { app: createLearnApp(config), refreshAudio: async () => {} };
 
-  const slot = { current: await audioSource(env.AUDIO, db.sessionSecret) };
+  // 목록은 요청마다 refreshAudio가 앱을 부르기 전에 채운다.
+  const slot = { current: createPackedAudio(EMPTY_MANIFEST, [], db.sessionSecret, async () => null) };
   const contentRepo = createSupabaseContentRepo({ url: db.dbUrl, secretKey: db.secretKey });
   const snapshotCache = getWorkerSnapshotCache(db.dbUrl, contentRepo);
 
@@ -116,8 +114,8 @@ async function buildApp(env: CloudEnv) {
       ttsApiKey: config.ttsApiKey ?? null,
       reloadEventCache: true,
     }),
-    refreshAudio: async () => {
-      slot.current = await audioSource(env.AUDIO, db.sessionSecret);
+    refreshAudio: async (current) => {
+      slot.current = await audioSource(current.AUDIO, db.sessionSecret);
     },
   };
 }
@@ -128,8 +126,8 @@ export default {
 
     if (url.pathname.startsWith("/api/") || url.pathname === "/robots.txt") {
       try {
-        const ready = await getApp(env);
-        await ready.refreshAudio();
+        const ready = getApp(env);
+        await ready.refreshAudio(env);
         return await ready.app.fetch(request);
       } catch {
         console.error("learn worker: configuration error");
