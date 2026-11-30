@@ -23,6 +23,8 @@ const expectedPublicFiles = [
   "share/experience-and-preferences.pptx",
   "share/thoughts-and-reasons.pptx",
   "share/.htaccess",
+  "room/room-pc.png",
+  "room/room-chat.png",
   "videos/terminal-1.jpg",
   "videos/japda-1.jpg",
   "videos/geureonikka-1.jpg",
