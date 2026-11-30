@@ -100,6 +100,10 @@ export type AccountsRepo = {
 
   appSetting(key: string): Promise<unknown>;
   setAppSetting(key: string, value: unknown): Promise<void>;
+
+  /** 서버 전체 시도 제한(마이그레이션 phoneme_rate_limits). 없는 저장소는 메모리 제한만 쓴다. */
+  hitRateLimit?(key: string, windowStart: string): Promise<number>;
+  purgeRateLimits?(before: string): Promise<void>;
 };
 
 export function isLive(row: { expiresAt: string; revokedAt: string | null }, now: Date): boolean {
