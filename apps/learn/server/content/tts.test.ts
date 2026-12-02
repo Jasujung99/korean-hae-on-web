@@ -278,7 +278,7 @@ describe("inline single-item TTS generation, preview, draft review, and quota (s
     expect((await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/replace-marks", target)).status).toBe(200);
     // 같은 칸을 두 번 표시해도 하나만 남는다.
     await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/replace-marks", target);
-    expect(await listMarks()).toEqual([{ ...target, word: "모자", voiceName: "Erinome" }]);
+    expect(await listMarks()).toEqual([{ ...target, partnerWord: "", word: "모자", voiceName: "Erinome" }]);
     expect((await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/replace-marks", { ...target, voiceKey: "nobody" })).status).toBe(400);
     expect((await kit.anon.request("/api/teacher/content/replace-marks")).status).toBe(401);
 
@@ -300,6 +300,44 @@ describe("inline single-item TTS generation, preview, draft review, and quota (s
     await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/replace-marks", target);
     await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/replace-marks/clear", {});
     expect(await listMarks()).toEqual([]);
+  });
+
+  it("lists comparison partner words, makes one on screen, and replaces it through a mark", async () => {
+    const sample = fakeWavBase64();
+    const kit = await createTtsTestKit({ fetcher: async () => interactionWavResponse(sample.base64) });
+    const view = (await (await kit.teacher.request("/api/teacher/content?group=j_ch_jj")).json()) as TeacherContentView;
+    const ajik = view.partners?.find((row) => row.word === "아직");
+    expect(ajik?.usedBy).toContain("아침");
+    expect(ajik?.audio.charon?.state).toBe("missing");
+    expect(view.partners?.some((row) => view.stages.some((stage) => stage.items.some((item) => item.word === row.word)))).toBe(false);
+
+    const mark = { itemId: null, partnerWord: "아직", kind: "word", exampleIndex: 1, voiceKey: "charon" };
+    expect((await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/replace-marks", mark)).status).toBe(200);
+    const marks = ((await (await kit.teacher.request("/api/teacher/content/replace-marks")).json()) as { marks: Array<Record<string, unknown>> }).marks;
+    expect(marks).toEqual([{ ...mark, word: "아직", voiceName: "Charon" }]);
+    // 단어표에도 비교 낱말에도 없는 낱말은 표시하거나 만들 수 없다.
+    expect((await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/replace-marks", { ...mark, partnerWord: "없는말" })).status).toBe(404);
+    expect((await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/partners/audio", { word: "없는말", voice: "charon" })).status).toBe(404);
+
+    const gen = await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/partners/audio", { word: "아직", voice: "charon" });
+    expect(gen.status).toBe(201);
+    const asset = ((await gen.json()) as { asset: { id: string; audioId: string; itemId: string | null; kind: string } }).asset;
+    expect(asset.audioId).toBe("word-pair-아직--charon");
+    expect(asset.itemId).toBeNull();
+    expect(asset.kind).toBe("word");
+    expect((await kit.contentRepo.getAudioAsset(asset.id))?.stylePrompt).toBe(FLAT_READING_STYLE);
+    const after = ((await (await kit.teacher.request("/api/teacher/content/replace-marks")).json()) as { marks: unknown[] }).marks;
+    expect(after).toEqual([]);
+
+    const afterView = (await (await kit.teacher.request("/api/teacher/content?group=j_ch_jj")).json()) as TeacherContentView;
+    expect(afterView.partners?.find((row) => row.word === "아직")?.audio.charon?.state).toBe("draft");
+    const draft = afterView.partnerDraftAudios?.find((row) => row.assetId === asset.id);
+    expect(draft?.partnerWord).toBe("아직");
+    expect(draft?.itemId).toBeNull();
+    await kit.sendJson(kit.teacher, "POST", `/api/teacher/content/audio/${asset.id}/approve`, {});
+    const approved = (await (await kit.teacher.request("/api/teacher/content?group=j_ch_jj")).json()) as TeacherContentView;
+    expect(approved.partners?.find((row) => row.word === "아직")?.audio.charon?.state).toBe("approved");
+    expect(approved.partnerDraftAudios).toEqual([]);
   });
 
   it("enforces the 100/day quota before calling fetch and records failed attempts without leaking keys", async () => {

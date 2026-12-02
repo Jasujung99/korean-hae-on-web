@@ -518,6 +518,17 @@ export type DraftAudioReviewRow = {
   playUrl: string | null;
   /** 같은 음원의 지금 승인본(다시 만든 초안과 비교해 듣기용). 없으면 null */
   previousPlayUrl?: string | null;
+  /** 단어 카드 비교 낱말 음원이면 그 낱말(itemId는 null) */
+  partnerWord?: string;
+};
+
+/** 단어 카드 "비교해 보세요." 줄의 상대 낱말 중 단어표에 없는 것(word-pair- 음원) */
+export type ContentPartnerRow = {
+  word: string;
+  consonant: string;
+  /** 이 낱말을 비교 상대로 쓰는 카드 낱말 */
+  usedBy: string[];
+  audio: Record<string, ContentAudioCell>;
 };
 
 export type ContentStageSection = {
@@ -639,7 +650,10 @@ export type DictApproveInput = {
 
 /** 교체 예정 표시(⟳) 한 칸 */
 export type ReplaceMarkView = {
-  itemId: string;
+  /** 단어표 단어. 비교 낱말이면 null */
+  itemId: string | null;
+  /** 비교 낱말이면 그 낱말, 아니면 "" */
+  partnerWord: string;
   word: string;
   kind: "word" | "sentence" | "sentence_turns";
   exampleIndex: number;
@@ -670,6 +684,9 @@ export type TeacherContentView = {
   totalProposalCount?: number;
   group: { id: string; label: string; choices: string[] };
   stage0: ContentStageZeroRow[];
+  /** 비교 낱말 표와 그 음원 초안 */
+  partners?: ContentPartnerRow[];
+  partnerDraftAudios?: DraftAudioReviewRow[];
   /** Stage 0(의사단어·첫 듣기) 음원 중 초안인 것. 화면에서 승인·제외한다. */
   stage0DraftAudios?: DraftAudioReviewRow[];
   stages: ContentStageSection[];

@@ -649,7 +649,8 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
       const rows = await selectAll("phoneme_audio_replace_marks?order=created_at.asc,id.asc");
       return rows.map((row) => ({
         id: String(row.id),
-        itemId: String(row.item_id),
+        itemId: row.item_id ? String(row.item_id) : null,
+        partnerWord: String(row.partner_word ?? ""),
         kind: row.kind as ReplaceMarkRow["kind"],
         exampleIndex: Number(row.example_index ?? 1),
         voiceKey: String(row.voice_key),
@@ -658,13 +659,14 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
       }));
     },
     async addReplaceMark(target, markedBy) {
-      if (!/^[0-9a-f-]{36}$/i.test(target.itemId)) return;
+      if (target.itemId !== null && !/^[0-9a-f-]{36}$/i.test(target.itemId)) return;
       await call(
         "POST",
-        "phoneme_audio_replace_marks?on_conflict=item_id,kind,example_index,voice_key",
+        "phoneme_audio_replace_marks?on_conflict=item_id,partner_word,kind,example_index,voice_key",
         [
           {
             item_id: target.itemId,
+            partner_word: target.partnerWord,
             kind: target.kind,
             example_index: target.exampleIndex,
             voice_key: target.voiceKey,
@@ -675,10 +677,14 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
       );
     },
     async removeReplaceMark(target) {
-      if (!/^[0-9a-f-]{36}$/i.test(target.itemId)) return 0;
+      if (target.itemId !== null && !/^[0-9a-f-]{36}$/i.test(target.itemId)) return 0;
+      const who =
+        target.itemId !== null
+          ? `item_id=eq.${target.itemId}`
+          : `item_id=is.null&partner_word=eq.${encodeURIComponent(target.partnerWord)}`;
       const rows = await call(
         "DELETE",
-        `phoneme_audio_replace_marks?item_id=eq.${target.itemId}&kind=eq.${encodeURIComponent(target.kind)}&example_index=eq.${target.exampleIndex}&voice_key=eq.${encodeURIComponent(target.voiceKey)}`,
+        `phoneme_audio_replace_marks?${who}&kind=eq.${encodeURIComponent(target.kind)}&example_index=eq.${target.exampleIndex}&voice_key=eq.${encodeURIComponent(target.voiceKey)}`,
         undefined,
         "return=representation",
       );

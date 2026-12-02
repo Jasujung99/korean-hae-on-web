@@ -46,6 +46,7 @@ export function createMemoryContentRepo(options: { now?: () => Date } = {}): Con
   const copyReview = (row: DictReviewRow): DictReviewRow => structuredClone(row);
   const sameMark = (row: ReplaceMarkTarget, target: ReplaceMarkTarget) =>
     row.itemId === target.itemId &&
+    row.partnerWord === target.partnerWord &&
     row.kind === target.kind &&
     row.exampleIndex === target.exampleIndex &&
     row.voiceKey === target.voiceKey;
