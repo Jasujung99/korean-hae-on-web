@@ -7,6 +7,7 @@ import { syllableAudioBase } from "../core-table.ts";
 import type { GroupId } from "../course-order.ts";
 import { seededShuffle } from "../practice.ts";
 import { voicedAudioId, type PracticeVoiceKey } from "../practice-voices.ts";
+import { partnerAudioBase, untabledPartnerWords } from "../partner-audio.ts";
 import {
   snapshotFromReferenceJson,
   snapshotPseudowords,
@@ -17,10 +18,11 @@ import {
   type ContentSnapshot,
 } from "../snapshot.ts";
 
-export type BatchKind = "pseudo" | "stage0" | "words" | "sentences" | "turns";
+/** partners: 단어 카드 비교 줄의 상대 낱말 중 단어표에 없는 것(content/partner-audio.ts). 단어처럼 평평 낭독. */
+export type BatchKind = "pseudo" | "stage0" | "words" | "partners" | "sentences" | "turns";
 export type BatchMethod = "pause_group" | "per_content_group";
 
-export const BATCH_KINDS: BatchKind[] = ["pseudo", "stage0", "words", "sentences", "turns"];
+export const BATCH_KINDS: BatchKind[] = ["pseudo", "stage0", "words", "partners", "sentences", "turns"];
 export const GROUPED_METHODS: string[] = ["pause_group", "per_content_group"];
 export const GROUP_FILLER = "네.";
 export const WORDS_PER_GROUP = 25;
@@ -160,6 +162,18 @@ export function batchPlan(
     for (const text of source.stage0Words) add(source.words.find((word) => word.word === text) ?? { id: "0", entryId: 0, word: text });
     chunk(seededShuffle(items, seed("words")), sizes.words ?? WORDS_PER_GROUP).forEach((part, index) =>
       groups.push({ groupId: `words-${tag}-${index + 1}`, kind: "words", method: "per_content_group", style: FLAT_READING_STYLE, fillers: false, minGapMs: 300, items: take(part) }),
+    );
+  }
+  if (kinds.includes("partners")) {
+    const items: BatchItem[] = [];
+    for (const partner of untabledPartnerWords(snapshot.items)) {
+      if (partner.groupId !== groupId) continue;
+      const id = voicedAudioId(partnerAudioBase(partner.word), voiceKey);
+      if (skip(id, partner.word) || items.some((item) => item.id === id)) continue;
+      items.push({ id, text: partner.word, unitKind: "word" });
+    }
+    chunk(seededShuffle(items, seed("partners")), sizes.words ?? WORDS_PER_GROUP).forEach((part, index) =>
+      groups.push({ groupId: `partners-${tag}-${index + 1}`, kind: "partners", method: "per_content_group", style: FLAT_READING_STYLE, fillers: false, minGapMs: 300, items: take(part) }),
     );
   }
   for (const kind of ["sentences", "turns"] as const) {
