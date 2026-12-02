@@ -144,9 +144,9 @@ export const teacherApi = {
   content: (group: string) => getJson<TeacherContentView>(`/api/teacher/content?group=${encodeURIComponent(group)}`),
   ttsUsage: () => getJson<TtsUsageView>("/api/teacher/content/usage"),
   replaceMarks: () => getJson<{ marks: ReplaceMarkView[] }>("/api/teacher/content/replace-marks"),
-  addReplaceMark: (body: { itemId: string; kind: ReplaceMarkView["kind"]; exampleIndex: number; voiceKey: string }) =>
+  addReplaceMark: (body: { itemId: string | null; partnerWord?: string; kind: ReplaceMarkView["kind"]; exampleIndex: number; voiceKey: string }) =>
     postJson<{ ok: true }>("/api/teacher/content/replace-marks", body),
-  removeReplaceMark: (body: { itemId: string; kind: ReplaceMarkView["kind"]; exampleIndex: number; voiceKey: string }) =>
+  removeReplaceMark: (body: { itemId: string | null; partnerWord?: string; kind: ReplaceMarkView["kind"]; exampleIndex: number; voiceKey: string }) =>
     postJson<{ removed: number }>("/api/teacher/content/replace-marks/remove", body),
   clearReplaceMarks: () => postJson<{ removed: number }>("/api/teacher/content/replace-marks/clear", {}),
   createContentItem: (input: {
@@ -209,6 +209,11 @@ export const teacherApi = {
       `/api/teacher/content/proposals/${encodeURIComponent(id)}/dismiss`,
       {},
     ),
+  generatePartnerAudio: (word: string, voice: string) =>
+    postJson<{
+      asset: { id: string; audioId: string; status: string; durationMs: number | null; playUrl: string };
+      usage: TtsUsageView;
+    }>("/api/teacher/content/partners/audio", { word, voice }),
   generateContentAudio: (
     itemId: string,
     body: { kind: "word" | "sentence" | "sentence_turns"; voice: string; exampleIndex?: number },

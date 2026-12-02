@@ -23,6 +23,28 @@ export function partnerWordAudioBase(
   return card ? snapshotWordAudioBase(card) : partnerAudioBase(partner.word);
 }
 
+/** 한 묶음에서 단어표에 없는 상대 낱말과, 그 낱말을 비교 상대로 쓰는 카드 낱말들(콘텐츠 운영 화면용) */
+export function groupPartnerWords(
+  table: readonly TableWord[],
+  groupId: GroupId,
+): Array<{ word: string; consonant: string; usedBy: string[] }> {
+  const out = new Map<string, { word: string; consonant: string; usedBy: string[] }>();
+  for (const row of table) {
+    if (row.groupId !== groupId) continue;
+    const contrast = contrastOf(row.groupId, row.word, row.consonant, row.stage);
+    for (const partner of contrast?.partners ?? []) {
+      const tabled = table.some(
+        (other) => other.groupId === groupId && other.word === partner.word && other.consonant === partner.consonant,
+      );
+      if (tabled) continue;
+      const entry = out.get(partner.word) ?? { word: partner.word, consonant: partner.consonant, usedBy: [] };
+      if (!entry.usedBy.includes(row.word)) entry.usedBy.push(row.word);
+      out.set(partner.word, entry);
+    }
+  }
+  return [...out.values()];
+}
+
 /** 단어표에 없는 상대 낱말(낱말마다 하나, 처음 나온 묶음 순서) */
 export function untabledPartnerWords(table: readonly TableWord[]): Array<{ word: string; groupId: GroupId; consonant: string }> {
   const out = new Map<string, { word: string; groupId: GroupId; consonant: string }>();

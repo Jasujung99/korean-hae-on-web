@@ -153,7 +153,10 @@ export type ReplaceMarkKind = "word" | "sentence" | "sentence_turns";
 
 export type ReplaceMarkRow = {
   id: string;
-  itemId: string;
+  /** 단어표 단어. 비교 낱말이면 null */
+  itemId: string | null;
+  /** 단어 카드 비교 낱말(word-pair- 음원). 단어표 단어면 "" */
+  partnerWord: string;
   kind: ReplaceMarkKind;
   exampleIndex: number;
   voiceKey: string;
@@ -161,7 +164,7 @@ export type ReplaceMarkRow = {
   createdAt: string;
 };
 
-export type ReplaceMarkTarget = Pick<ReplaceMarkRow, "itemId" | "kind" | "exampleIndex" | "voiceKey">;
+export type ReplaceMarkTarget = Pick<ReplaceMarkRow, "itemId" | "partnerWord" | "kind" | "exampleIndex" | "voiceKey">;
 
 /** 사전 검수 화면에서 승인한 사전 풀이(낱말 하나에 하나). 다음 내보내기 때 게시본에 들어간다. 승인 취소하면 지운다. */
 export type DictReviewCard = { krdict: KrdictEntry | null; stdict: StdictEntry | null };

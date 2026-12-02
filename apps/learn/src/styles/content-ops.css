@@ -714,3 +714,29 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* 비교 낱말 표: 기본은 접어 두고, 초안이 있으면 펼친다 */
+.co-partners summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.co-partners summary::-webkit-details-marker {
+  display: none;
+}
+
+.co-partners summary h3 {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.co-partners summary h3::after {
+  content: "▾";
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.co-partners details[open] summary h3::after {
+  content: "▴";
+}
