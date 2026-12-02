@@ -93,7 +93,7 @@ export const previewApi = {
     postJson<{ result: AbxAnswerResult; duplicate: boolean }>("/api/learn/abx/answers", request),
   events: (events: ClientEvent[], keepalive = false) =>
     postJson<{ accepted: number; duplicates: number }>("/api/learn/events", { events }, keepalive),
-  words: () => getJson<{ words: WordView[] }>("/api/learn/words"),
+  words: (stage = 1) => getJson<{ words: WordView[] }>(stage > 1 ? `/api/learn/words?stage=${stage}` : "/api/learn/words"),
   listen: () => getJson<ListenView>("/api/learn/listen"),
 };
 
