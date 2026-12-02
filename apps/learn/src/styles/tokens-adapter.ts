@@ -18,4 +18,5 @@ import "./canvas.css";
 import "./observe.css";
 import "./accounts.css";
 import "./content-ops.css";
+import "./dict-review.css";
 import "./responsive.css";

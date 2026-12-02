@@ -20,6 +20,7 @@ import {
   type ContentProposalRow,
   type ContentReleaseRow,
   type ContentRepo,
+  type DictReviewRow,
   type NewAudioAssetInput,
   type NewContentItemInput,
   type NewContentProposalInput,
@@ -41,6 +42,8 @@ export function createMemoryContentRepo(options: { now?: () => Date } = {}): Con
   const usage: TtsUsageRow[] = [];
   const proposals: ContentProposalRow[] = [];
   const replaceMarks: ReplaceMarkRow[] = [];
+  const dictReviews: DictReviewRow[] = [];
+  const copyReview = (row: DictReviewRow): DictReviewRow => structuredClone(row);
   const sameMark = (row: ReplaceMarkTarget, target: ReplaceMarkTarget) =>
     row.itemId === target.itemId &&
     row.kind === target.kind &&
@@ -383,6 +386,23 @@ export function createMemoryContentRepo(options: { now?: () => Date } = {}): Con
       const count = replaceMarks.length;
       replaceMarks.length = 0;
       return count;
+    },
+    async listDictReviews() {
+      return dictReviews.map(copyReview);
+    },
+    async saveDictReview(input) {
+      if (!items.some((item) => item.id === input.itemId)) throw new Error("dict review item not found");
+      const row: DictReviewRow = { ...structuredClone(input), decidedAt: iso() };
+      const at = dictReviews.findIndex((other) => other.itemId === input.itemId);
+      if (at >= 0) dictReviews[at] = row;
+      else dictReviews.push(row);
+      return copyReview(row);
+    },
+    async deleteDictReview(itemId) {
+      const at = dictReviews.findIndex((row) => row.itemId === itemId);
+      if (at < 0) return 0;
+      dictReviews.splice(at, 1);
+      return 1;
     },
   };
 }

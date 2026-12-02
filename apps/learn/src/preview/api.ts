@@ -13,7 +13,9 @@ import type {
   ContentReleaseStatusView,
   ContentVersionRow,
   CourseView,
+  DictApproveInput,
   DictLanguage,
+  DictReviewView,
   InviteInspectView,
   InviteIssued,
   ItemKind,
@@ -219,6 +221,14 @@ export const teacherApi = {
     postJson<{ asset: { id: string; status: string } }>(`/api/teacher/content/audio/${encodeURIComponent(assetId)}/approve`, {}),
   rejectContentAudio: (assetId: string) =>
     postJson<{ asset: { id: string; status: string } }>(`/api/teacher/content/audio/${encodeURIComponent(assetId)}/reject`, {}),
+  dictReview: () => getJson<DictReviewView>("/api/teacher/content/dict"),
+  approveDict: (itemId: string, input: DictApproveInput) =>
+    postJson<{ review: { itemId: string; word: string; decidedAt: string } }>(
+      `/api/teacher/content/dict/${encodeURIComponent(itemId)}/approve`,
+      input,
+    ),
+  reopenDict: (itemId: string) =>
+    postJson<{ removed: number }>(`/api/teacher/content/dict/${encodeURIComponent(itemId)}/reopen`, {}),
   releaseStatus: () => getJson<ContentReleaseStatusView>("/api/teacher/content/release-status"),
   publishRelease: (note?: string) =>
     postJson<{

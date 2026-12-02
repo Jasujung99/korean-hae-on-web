@@ -1,0 +1,445 @@
+/* 사전 검수 화면 (/teach/dict). 색은 디자인 토큰만 쓴다. */
+
+.dr-intro {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 72ch;
+  color: var(--ink-muted);
+  font: var(--text-doc-meta);
+}
+
+.dr-intro b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.dr-counts {
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+.dr-counts b {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 승인·취소 알림: 목록 아래쪽에서 눌러도 보이게 화면 위에 붙는다 */
+.dr-status {
+  position: sticky;
+  top: var(--space-2);
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+.dr-status.is-done {
+  border-color: var(--olive);
+  background: var(--wash-sage);
+  color: var(--olive);
+  font-weight: 600;
+}
+
+.dr-status.is-error {
+  border-color: var(--lavender);
+  background: var(--wash-lavender);
+  color: var(--lavender-ink);
+}
+
+.dr-status .tc-ul {
+  min-height: 36px;
+  font-weight: 400;
+}
+
+.dr-sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.dr-none {
+  color: var(--ink-muted);
+}
+
+.dr-link {
+  color: var(--olive);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dr-list {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dr-item {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+}
+
+.dr-item.is-stale {
+  border-color: var(--lavender);
+}
+
+.dr-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.dr-item-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.dr-item-title h4 {
+  margin: 0;
+  font: var(--text-doc-heading);
+}
+
+.dr-item-title h4 small {
+  margin-left: var(--space-1);
+  color: var(--ink-muted);
+  font: var(--text-doc-label);
+}
+
+.dr-item-title .dr-sub {
+  display: inline;
+  margin: 0;
+}
+
+.dr-state {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 22px;
+}
+
+.dr-state.is-waiting {
+  background: var(--wash-lavender);
+  color: var(--lavender-ink);
+}
+
+.dr-state.is-published {
+  background: var(--wash-sage);
+  color: var(--olive);
+}
+
+.dr-state.is-stale {
+  border: 1px solid var(--lavender);
+  color: var(--lavender-ink);
+}
+
+.dr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dr-actions button {
+  min-height: 40px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+/* 우리 단어표 */
+.dr-ours {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  font: var(--text-doc-meta);
+}
+
+.dr-ours > div {
+  display: grid;
+  grid-template-columns: 5.5em 1fr;
+  gap: var(--space-3);
+}
+
+.dr-ours dt {
+  color: var(--ink-muted);
+  font: var(--text-doc-label);
+  letter-spacing: 0.02em;
+}
+
+.dr-ours dd {
+  margin: 0;
+}
+
+.dr-examples {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.dr-tag {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--wash-sage);
+  color: var(--olive);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 18px;
+  vertical-align: 1px;
+}
+
+/* 두 사전에서 가져온 뜻 표 */
+.dr-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.dr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--text-doc-meta);
+}
+
+.dr-table thead th {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--ink-muted);
+  font: var(--text-doc-label);
+  letter-spacing: 0.02em;
+  text-align: left;
+}
+
+.dr-table tbody th,
+.dr-table tbody td {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.dr-table tbody tr:last-child th,
+.dr-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.dr-table tbody th {
+  width: 9em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dr-table td:nth-child(2) {
+  width: 13em;
+}
+
+.dr-sense-main {
+  display: block;
+}
+
+.dr-sense-main small {
+  color: var(--ink-muted);
+}
+
+.dr-def {
+  display: block;
+}
+
+.dr-trans {
+  display: grid;
+  gap: 2px;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+
+.dr-trans-lang {
+  color: var(--ink-muted);
+}
+
+.dr-note {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--wash-lavender);
+  color: var(--lavender-ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+
+.dr-note > span:first-child {
+  margin-right: var(--space-1);
+  font-weight: 600;
+}
+
+/* 다른 뜻 고르기 */
+.dr-choose {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--wash-sage);
+}
+
+.dr-choose-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+.dr-choose-group {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+}
+
+.dr-choose-group legend {
+  padding: 0 var(--space-1);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dr-choose-head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.dr-choose-head + .dr-choose-head {
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--line);
+}
+
+.dr-choose-title {
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+
+.dr-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  font: var(--text-doc-meta);
+  cursor: pointer;
+}
+
+.dr-option input {
+  margin-top: 5px;
+}
+
+.dr-option.is-on {
+  background: var(--wash-lavender);
+}
+
+.dr-option-body {
+  display: grid;
+  gap: 2px;
+}
+
+.dr-choose-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+.dr-missing {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: 1.2em;
+  font: var(--text-doc-meta);
+}
+
+.dr-missing .dr-sub {
+  display: inline;
+}
+
+.dr-credit {
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+
+/* 좁은 화면: 표를 사전별 덩어리로 쌓는다 */
+@media (max-width: 720px) {
+  .dr-item {
+    padding: var(--space-3);
+  }
+
+  .dr-table thead {
+    display: none;
+  }
+
+  .dr-table,
+  .dr-table tbody,
+  .dr-table tr,
+  .dr-table th,
+  .dr-table td {
+    display: block;
+    width: auto;
+  }
+
+  .dr-table tbody tr {
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .dr-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .dr-table tbody th,
+  .dr-table tbody td {
+    padding: var(--space-1) 0;
+    border-bottom: 0;
+    white-space: normal;
+  }
+
+  .dr-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--ink-muted);
+    font: var(--text-doc-label);
+  }
+
+  .dr-ours > div {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

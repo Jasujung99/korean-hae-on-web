@@ -18,12 +18,31 @@ import {
   type ContentProposalStatus,
   type ContentReleaseRow,
   type ContentRepo,
+  type DictReviewCard,
+  type DictReviewRow,
   type NewAudioAssetInput,
   type ReplaceMarkRow,
   type StageZeroRow,
 } from "./repo.ts";
 
 type Row = Record<string, unknown>;
+
+const optionalInt = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value));
+
+function dictReviewFrom(row: Row): DictReviewRow {
+  const card = (row.card && typeof row.card === "object" ? row.card : {}) as Partial<DictReviewCard>;
+  return {
+    itemId: String(row.item_id),
+    word: String(row.word ?? ""),
+    krdictCode: optionalInt(row.krdict_code),
+    krdictSense: optionalInt(row.krdict_sense),
+    stdictCode: optionalInt(row.stdict_code),
+    stdictSense: optionalInt(row.stdict_sense),
+    card: { krdict: card.krdict ?? null, stdict: card.stdict ?? null },
+    decidedBy: (row.decided_by as string | null) ?? null,
+    decidedAt: String(row.decided_at),
+  };
+}
 
 export function isMissingContentTableError(error: unknown): boolean {
   if (!(error instanceof DbError)) return false;
@@ -667,6 +686,37 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
     },
     async clearReplaceMarks() {
       const rows = await call("DELETE", "phoneme_audio_replace_marks?id=not.is.null", undefined, "return=representation");
+      return rows.length;
+    },
+    async listDictReviews() {
+      const rows = await selectAll("phoneme_dict_reviews?order=decided_at.asc,item_id.asc");
+      return rows.map(dictReviewFrom);
+    },
+    async saveDictReview(input) {
+      if (!/^[0-9a-f-]{36}$/i.test(input.itemId)) throw new DbError(400, "invalid_item_id");
+      const rows = await call(
+        "POST",
+        "phoneme_dict_reviews?on_conflict=item_id",
+        [
+          {
+            item_id: input.itemId,
+            word: input.word,
+            krdict_code: input.krdictCode,
+            krdict_sense: input.krdictSense,
+            stdict_code: input.stdictCode,
+            stdict_sense: input.stdictSense,
+            card: input.card,
+            decided_by: input.decidedBy,
+            decided_at: nowIso(),
+          },
+        ],
+        "resolution=merge-duplicates,return=representation",
+      );
+      return dictReviewFrom(rows[0] as Row);
+    },
+    async deleteDictReview(itemId) {
+      if (!/^[0-9a-f-]{36}$/i.test(itemId)) return 0;
+      const rows = await call("DELETE", `phoneme_dict_reviews?item_id=eq.${itemId}`, undefined, "return=representation");
       return rows.length;
     },
   };

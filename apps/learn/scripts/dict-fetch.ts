@@ -7,6 +7,8 @@
 //   낱말·품사·뜻은 운영 DB(phoneme_content_items, 숨김 제외)에서 읽는다(scripts/dict-db-targets.ts, 읽기만).
 //     항목 키는 legacy_id. legacy_id가 없는 DB 낱말은 넣지 않고 목록만 알린다. DB를 못 읽으면 멈춘다.
 //   --source json: 옛 방식대로 content/reference/*.json 단어표(dictTargets())에서 읽는다.
+//   승인 전(approved가 아닌) 낱말은 두 사전의 동형어·뜻 전부를 content/dict/candidates.json에 모은다(사전 검수 화면이 고를 후보).
+//   --candidates-only: DB를 읽지 않고 지금 entries.json의 승인 전 낱말로 candidates.json만 다시 만든다.
 //
 // 뜻이나 예문을 새로 만들지 않는다. 사전에 없으면 비워 두고 needs_review로 둔다.
 // status를 approved로 바꾸지 않는다. 이미 approved인 항목(검수자가 바꾼 것)은 그대로 둔다.
@@ -14,6 +16,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { DictCandidateKr, DictCandidateSt, DictCandidatesFile, DictCandidateWord } from "../content/dict-candidates.ts";
 import { DICT_ATTRIBUTION, dictTargets, type DictEntry, type DictFile, type DictTarget } from "../content/dict.ts";
 import { DictDbError, dictTargetsFromDb, type DbSkippedWord } from "./dict-db-targets.ts";
 import {
@@ -39,8 +42,12 @@ const rawDir = join(dictDir, "raw");
 const entriesPath = join(dictDir, "entries.json");
 const reviewPath = join(dictDir, "review.md");
 const picksPath = join(dictDir, "picks.json");
+const candidatesPath = join(dictDir, "candidates.json");
 
 const offline = process.argv.includes("--offline");
+const candidatesOnly = process.argv.includes("--candidates-only");
+/** 후보에 넣는 뜻 수(동형어 하나에). 넘치면 senseCount로 전체 수만 알린다. */
+const CANDIDATE_SENSES = 30;
 type TargetSource = "db" | "json";
 function readSource(argv: string[]): TargetSource {
   const at = argv.findIndex((arg) => arg === "--source" || arg.startsWith("--source="));
@@ -177,14 +184,18 @@ function readJsonFile<T>(path: string): T | null {
 
 type Built = { target: DictTarget; entry: DictEntry; kr: KrPick | null; st: StPick | null; failure: string | null; kept: boolean };
 
+/** 기초사전 상세의 같은 뜻(뜻풀이가 같은 것)에서 출전 없는 기관 작성 문장 용례만 둘까지. */
+function krExamples(view: KrView | null, definition: string, senseIndex: number): string[] {
+  const viewSense = view?.senses.find((row) => row.definition === definition) ?? view?.senses[senseIndex];
+  return (viewSense?.examples ?? []).filter((row) => row.type === "문장" && row.text).map((row) => row.text).slice(0, 2);
+}
+
 function krEntry(pick: KrPick, view: KrView | null): DictEntry["krdict"] {
   if (!pick.chosen) return null;
   const { item, senseIndex } = pick.chosen;
   const sense = item.senses[senseIndex];
   if (!sense || !sense.definition) return null;
-  // 상세의 같은 뜻(뜻풀이가 같은 것)에서 출전 없는 기관 작성 문장 용례만 둘까지.
-  const viewSense = view?.senses.find((row) => row.definition === sense.definition) ?? view?.senses[senseIndex];
-  const examples = (viewSense?.examples ?? []).filter((row) => row.type === "문장" && row.text).map((row) => row.text).slice(0, 2);
+  const examples = krExamples(view, sense.definition, senseIndex);
   return {
     target_code: item.target_code,
     sup_no: item.sup_no,
@@ -215,6 +226,76 @@ function stEntry(pick: StPick): DictEntry["stdict"] {
     // 출전(source)이 있는 용례는 원저작자에게 권리가 있어 넣지 않는다.
     examples: sense.examples.filter((row) => !row.source && row.text).map((row) => row.text).slice(0, 2),
   };
+}
+
+/** 낱말 하나의 두 사전 동형어·뜻 전부(사전 검수 화면 후보). 받아 둔 원본이 없으면 받는다(--offline이면 있는 것만). */
+async function wordCandidates(word: string): Promise<DictCandidateWord> {
+  const krdict: DictCandidateKr[] = [];
+  const krItems = (await krSearch(word)) ?? [];
+  for (const item of [...krItems].sort((a, b) => a.sup_no - b.sup_no || a.target_code - b.target_code)) {
+    const view = await krView(item.target_code);
+    krdict.push({
+      targetCode: item.target_code,
+      supNo: item.sup_no,
+      pos: item.pos,
+      grade: item.grade,
+      origin: view?.origin || item.origin,
+      pronunciation: view?.pronunciation || item.pronunciation,
+      senseCount: item.senses.length,
+      senses: item.senses
+        .slice(0, CANDIDATE_SENSES)
+        .filter((sense) => sense.definition)
+        .map((sense, index) => ({
+          order: sense.order,
+          definition: sense.definition,
+          translations: { ru: sense.translations.ru, en: sense.translations.en },
+          examples: krExamples(view, sense.definition, index),
+        })),
+    });
+  }
+  const stdict: DictCandidateSt[] = [];
+  const stItems = (await stSearch(word)) ?? [];
+  for (const item of [...stItems].sort((a, b) => a.sup_no - b.sup_no || a.target_code - b.target_code)) {
+    const view = await stView(item.target_code);
+    if (!view) continue;
+    let pos = "";
+    let posOrder = 0;
+    const senses = view.senses.map((sense, index) => {
+      posOrder = sense.pos === pos ? posOrder + 1 : 1;
+      pos = sense.pos;
+      return {
+        order: index + 1,
+        pos: sense.pos,
+        posOrder,
+        definition: sense.definition,
+        // 출전(source)이 있는 용례는 원저작자에게 권리가 있어 넣지 않는다.
+        examples: sense.examples.filter((row) => !row.source && row.text).map((row) => row.text).slice(0, 2),
+      };
+    });
+    stdict.push({
+      targetCode: item.target_code,
+      supNo: item.sup_no,
+      origin: view.origin,
+      pronunciation: view.pronunciation,
+      senseCount: senses.length,
+      senses: senses.slice(0, CANDIDATE_SENSES).filter((sense) => sense.definition),
+    });
+  }
+  return { krdict, stdict };
+}
+
+/** 승인 전 낱말들의 후보를 candidates.json으로 쓴다. 낱말 표기 차례로 정렬해 diff가 작게 한다. */
+async function writeCandidates(words: string[]): Promise<number> {
+  const out: Record<string, DictCandidateWord> = {};
+  for (const word of [...new Set(words)].sort((a, b) => a.localeCompare(b, "ko"))) out[word] = await wordCandidates(word);
+  const file: DictCandidatesFile = {
+    schemaVersion: 1,
+    generatedAt: new Date().toISOString(),
+    note: "npm run dict:fetch가 승인 전 낱말에 대해 두 사전의 동형어·뜻을 원본 그대로 모은 것. 사전 검수 화면(교사)이 다른 뜻을 고를 때 쓴다. 예문은 기초사전 '문장' 용례, 표준국어대사전 출전 없는 용례만 뜻마다 둘까지.",
+    words: out,
+  };
+  writeFileSync(candidatesPath, `${JSON.stringify(file, null, 2)}\n`);
+  return Object.keys(out).length;
 }
 
 async function build(target: DictTarget, picks: Picks, previous: DictFile | null): Promise<Built> {
@@ -366,7 +447,19 @@ function reviewMarkdown(rows: Built[], generatedAt: string, skipped: DbSkippedWo
   return `${out.join("\n")}\n`;
 }
 
+async function candidatesMain() {
+  const current = readJsonFile<DictFile>(entriesPath);
+  if (!current) {
+    console.error("entries.json이 없어요. 먼저 npm run dict:fetch를 돌려 주세요.");
+    process.exit(1);
+  }
+  const words = Object.values(current.entries).filter((entry) => entry.status !== "approved").map((entry) => entry.word);
+  const count = await writeCandidates(words);
+  log(`후보 정리함: 승인 전 낱말 ${count}개${offline ? " · 네트워크 없이" : ""} · 이번 호출 ${calls}번 · 새로 받은 원본 ${fetched}개`);
+}
+
 async function main() {
+  if (candidatesOnly) return candidatesMain();
   let targets: DictTarget[];
   let skipped: DbSkippedWord[] = [];
   if (source === "json") {
@@ -434,6 +527,7 @@ async function main() {
   mkdirSync(dictDir, { recursive: true });
   writeFileSync(entriesPath, `${JSON.stringify(file, null, 2)}\n`);
   writeFileSync(reviewPath, reviewMarkdown(rows, generatedAt, skipped));
+  await writeCandidates(rows.filter((row) => row.entry.status !== "approved").map((row) => row.entry.word));
   const count = (status: string) => rows.filter((row) => row.entry.status === status).length;
   const failures = rows.filter((row) => row.failure);
   log(`정리함 ${rows.length}개 · draft ${count("draft")} · needs_review ${count("needs_review")} · approved ${count("approved")} · 이번 호출 ${calls}번 · 새로 받은 원본 ${fetched}개`);
