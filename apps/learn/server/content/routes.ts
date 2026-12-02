@@ -26,6 +26,7 @@ import {
   wordAudioBases,
   type ReleaseCandidateAsset,
   type ReleaseCandidateItem,
+  type ReleaseDictApproval,
 } from "../../content/snapshot.ts";
 import { turnsAudioId } from "../../content/tts/batch-plan.ts";
 import { DAILY_TTS_LIMIT, ttsQuotaDay } from "../../content/tts/quota.ts";
@@ -43,6 +44,7 @@ import type {
   TtsUsageView,
 } from "../preview/contract.ts";
 import type { AudioObjectStore } from "./audio-store.ts";
+import { buildDictReviewView, parseDictApproveInput, resolveDictCard, stableJson } from "./dict-review.ts";
 import { buildReadOnlyContentView, isGroupId } from "./read-only.ts";
 import type {
   AudioAssetRow,
@@ -51,6 +53,7 @@ import type {
   ContentProposalRow,
   ContentReleaseRow,
   ContentRepo,
+  DictReviewRow,
   ReplaceMarkTarget,
   StageZeroRow,
   TtsUsageSummary,
@@ -217,6 +220,7 @@ export function computeReleaseStatus(
   allAssets: readonly AudioAssetRow[],
   latestRelease: ContentReleaseRow | null,
   nowIso: string,
+  dictApprovals: readonly ReleaseDictApproval[] = [],
 ): ContentReleaseStatusView {
   const visibleItems = allItems.filter((row) => row.status !== "hidden");
   const draftItemCount = visibleItems.filter((row) => row.status === "draft").length;
@@ -235,11 +239,23 @@ export function computeReleaseStatus(
     allAssets as readonly ReleaseCandidateAsset[],
     (latestRelease?.seq ?? 0) + 1,
     nowIso,
+    dictApprovals,
   );
 
-  let unpublishedApprovedCount = 0;
+  // 사전 검수 화면에서 승인한 사전 풀이: 지난 판과 내용이 다른 것(새로 승인·고친 것·승인 취소한 것)
+  let dictUnpublishedCount = 0;
+  const prevDict = latestRelease?.snapshot.dict ?? {};
+  const nextDict = next.snapshot.dict ?? {};
+  for (const [key, entry] of Object.entries(nextDict)) {
+    if (!prevDict[key] || stableJson(prevDict[key]) !== stableJson(entry)) dictUnpublishedCount += 1;
+  }
+  for (const key of Object.keys(prevDict)) {
+    if (!nextDict[key]) dictUnpublishedCount += 1;
+  }
+
+  let unpublishedApprovedCount = dictUnpublishedCount;
   if (!latestRelease) {
-    unpublishedApprovedCount = next.itemCount + next.audioCount;
+    unpublishedApprovedCount += next.itemCount + next.audioCount;
   } else {
     const prevItems = new Map<string, string>();
     for (const prev of latestRelease.snapshot.items) {
@@ -276,7 +292,19 @@ export function computeReleaseStatus(
     unpublishedApprovedCount,
     nextItemCount: next.itemCount,
     nextAudioCount: next.audioCount,
+    nextDictCount: next.dictCount,
+    dictUnpublishedCount,
   };
+}
+
+/** 사전 승인 목록. 표가 아직 없으면(마이그레이션 전) 빈 목록과 쓰기 불가로 돌려준다. */
+async function loadDictReviews(repo: ContentRepo): Promise<{ reviews: DictReviewRow[]; tableReady: boolean }> {
+  try {
+    return { reviews: await repo.listDictReviews(), tableReady: true };
+  } catch (error) {
+    if (isMissingContentTableError(error)) return { reviews: [], tableReady: false };
+    throw error;
+  }
 }
 
 function toProposalView(row: ContentProposalRow): ContentProposalView {
@@ -304,6 +332,7 @@ function buildDbContentView(
   ttsReady: boolean,
   nowIso: string,
   pendingProposals: readonly ContentProposalRow[] = [],
+  dictApprovals: readonly ReleaseDictApproval[] = [],
 ): TeacherContentView {
   const visibleItems = allItems.filter((item) => item.status !== "hidden");
   const proposalByItemId = new Map<string, ContentProposalRow>();
@@ -558,7 +587,7 @@ function buildDbContentView(
     stage0: stage0Rows,
     stage0DraftAudios,
     stages,
-    release: computeReleaseStatus(allItems, allStage0, allAssets, latestRelease, nowIso),
+    release: computeReleaseStatus(allItems, allStage0, allAssets, latestRelease, nowIso, dictApprovals),
     ttsReady,
     writable: true,
   };
@@ -809,7 +838,7 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
       return c.json(buildReadOnlyContentView(rawGroup, deps.fallbackAudio, ttsReady));
     }
     try {
-      const [allItems, allStage0, allAssets, latestRelease, pendingProposals] = await Promise.all([
+      const [allItems, allStage0, allAssets, latestRelease, pendingProposals, dict] = await Promise.all([
         deps.contentRepo.listItems({ includeHidden: true }),
         deps.contentRepo.listStageZero(),
         deps.contentRepo.listAudioAssets(),
@@ -817,6 +846,7 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
         deps.contentRepo
           .listProposals({ status: "pending" })
           .catch((err) => (isMissingContentTableError(err) ? [] : Promise.reject(err))),
+        loadDictReviews(deps.contentRepo),
       ]);
       if (allItems.length === 0 && allStage0.length === 0 && !latestRelease) {
         return c.json(buildReadOnlyContentView(rawGroup, deps.fallbackAudio, ttsReady));
@@ -831,6 +861,7 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
           ttsReady,
           deps.now().toISOString(),
           pendingProposals,
+          dict.reviews,
         ),
       );
     } catch (error) {
@@ -1219,13 +1250,75 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
 
   app.get("/release-status", async (c) => {
     if (!deps.contentRepo) return c.json({ error: "db_not_configured" }, 503);
-    const [allItems, allStage0, allAssets, latestRelease] = await Promise.all([
+    const [allItems, allStage0, allAssets, latestRelease, dict] = await Promise.all([
       deps.contentRepo.listItems({ includeHidden: true }),
       deps.contentRepo.listStageZero(),
       deps.contentRepo.listAudioAssets(),
       deps.contentRepo.latestRelease(),
+      loadDictReviews(deps.contentRepo),
     ]);
-    return c.json(computeReleaseStatus(allItems, allStage0, allAssets, latestRelease, deps.now().toISOString()));
+    return c.json(computeReleaseStatus(allItems, allStage0, allAssets, latestRelease, deps.now().toISOString(), dict.reviews));
+  });
+
+  // ---- 사전 검수(/teach/dict): 승인 전이라 학습자에게 안 보이는 사전 풀이를 보고 승인한다 ----
+
+  app.get("/dict", async (c) => {
+    if (!deps.contentRepo) {
+      return c.json(buildDictReviewView({ items: [], reviews: [], latestSnapshot: null, release: null, writable: false }));
+    }
+    const [allItems, allStage0, allAssets, latestRelease, dict] = await Promise.all([
+      deps.contentRepo.listItems({ includeHidden: true }),
+      deps.contentRepo.listStageZero(),
+      deps.contentRepo.listAudioAssets(),
+      deps.contentRepo.latestRelease(),
+      loadDictReviews(deps.contentRepo),
+    ]);
+    const release = computeReleaseStatus(allItems, allStage0, allAssets, latestRelease, deps.now().toISOString(), dict.reviews);
+    return c.json(
+      buildDictReviewView({
+        items: allItems,
+        reviews: dict.reviews,
+        latestSnapshot: latestRelease?.snapshot ?? null,
+        release,
+        writable: dict.tableReady,
+      }),
+    );
+  });
+
+  app.post("/dict/:itemId/approve", async (c) => {
+    if (!deps.contentRepo) return c.json({ error: "db_not_configured" }, 503);
+    const input = parseDictApproveInput(await readBody(c));
+    if (!input) return c.json({ error: "invalid_body" }, 400);
+    const item = await deps.contentRepo.getItem(c.req.param("itemId"));
+    if (!item || item.status === "hidden") return c.json({ error: "not_found" }, 404);
+    const resolved = resolveDictCard(item, input);
+    if (!resolved.ok) return c.json({ error: resolved.error }, 400);
+    try {
+      const review = await deps.contentRepo.saveDictReview({
+        itemId: item.id,
+        word: item.word,
+        krdictCode: input.krdict?.code ?? null,
+        krdictSense: input.krdict?.sense ?? null,
+        stdictCode: input.stdict?.code ?? null,
+        stdictSense: input.stdict?.sense ?? null,
+        card: resolved.card,
+        decidedBy: c.get("teacherId"),
+      });
+      return c.json({ review: { itemId: review.itemId, word: review.word, decidedAt: review.decidedAt } });
+    } catch (error) {
+      if (isMissingContentTableError(error)) return c.json({ error: "dict_reviews_not_ready" }, 503);
+      throw error;
+    }
+  });
+
+  app.post("/dict/:itemId/reopen", async (c) => {
+    if (!deps.contentRepo) return c.json({ error: "db_not_configured" }, 503);
+    try {
+      return c.json({ removed: await deps.contentRepo.deleteDictReview(c.req.param("itemId")) });
+    } catch (error) {
+      if (isMissingContentTableError(error)) return c.json({ error: "dict_reviews_not_ready" }, 503);
+      throw error;
+    }
   });
 
   app.post("/releases", async (c) => {
@@ -1233,11 +1326,12 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
     const body = await readBody(c);
     const note = cleanText(body?.note, 200) || null;
     const nowIso = deps.now().toISOString();
-    const [allItems, allStage0, allAssets, latestRelease] = await Promise.all([
+    const [allItems, allStage0, allAssets, latestRelease, dict] = await Promise.all([
       deps.contentRepo.listItems({ includeHidden: true }),
       deps.contentRepo.listStageZero(),
       deps.contentRepo.listAudioAssets(),
       deps.contentRepo.latestRelease(),
+      loadDictReviews(deps.contentRepo),
     ]);
     const visibleItems = allItems.filter((row) => row.status !== "hidden");
     const { snapshot, itemCount, audioCount } = buildReleaseSnapshot(
@@ -1246,6 +1340,7 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
       allAssets as readonly ReleaseCandidateAsset[],
       (latestRelease?.seq ?? 0) + 1,
       nowIso,
+      dict.reviews,
     );
     const release = await deps.contentRepo.createRelease({
       releasedBy: c.get("teacherId"),
@@ -1255,7 +1350,7 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
       audioCount,
     });
     deps.snapshotCache?.invalidate();
-    const status = computeReleaseStatus(allItems, allStage0, allAssets, release, nowIso);
+    const status = computeReleaseStatus(allItems, allStage0, allAssets, release, nowIso, dict.reviews);
     return c.json(
       {
         release: {

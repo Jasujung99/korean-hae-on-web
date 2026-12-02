@@ -41,7 +41,7 @@ import {
   type WordView,
 } from "../preview/contract.ts";
 import type { StoredEvent } from "../preview/store.ts";
-import { wordDictView } from "./dict-view.ts";
+import { publishedDictView, wordDictView } from "./dict-view.ts";
 
 export type LearnVars = { Variables: { learner: LearnerRow; store: LearnerStore } };
 
@@ -571,7 +571,7 @@ export function createPracticeRoutes(deps: {
         // 이 화면 밖 단계의 단어나 단어표에 없는 대립쌍 낱말
         return { ...partner, audioRef: s.refOf(partnerWordAudioBase(s.snapshot.items, PRACTICE_GROUP_ID, partner)) };
       }),
-      dict: wordDictView(word.tableId, dictReview),
+      dict: publishedDictView(s.snapshot, word.tableId, word.word) ?? wordDictView(word.tableId, dictReview, undefined, word.word),
       extraExamples: word.extraExamples.map((extra) => ({
         index: extra.index,
         text: extra.text,

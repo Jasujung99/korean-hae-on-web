@@ -1805,12 +1805,16 @@ export function ContentOpsScreen() {
   );
 }
 
-function ReleaseBar({
+/** 학습자에게 내보내기. 콘텐츠 화면과 사전 검수 화면이 함께 쓴다. */
+export function ReleaseBar({
   release,
   onPublished,
+  pendingLabel = "검수 대기",
 }: {
   release: ContentReleaseStatusView;
   onPublished: () => void;
+  /** 사전 검수 화면에서는 그 화면의 검수 대기와 헷갈리지 않게 '콘텐츠 검수 대기'로 쓴다 */
+  pendingLabel?: string;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [note, setNote] = useState("");
@@ -1840,7 +1844,7 @@ function ReleaseBar({
       <div className="co-release-head">
         <div className="co-release-summary">
           <p className="co-release-counts">
-            검수 대기 {release.pendingReviewCount} · 승인했지만 아직 안 나간 것 {release.unpublishedApprovedCount}
+            {pendingLabel} {release.pendingReviewCount} · 승인했지만 아직 안 나간 것 {release.unpublishedApprovedCount}
             {release.staleAudioCount > 0 ? ` · 다시 만들 음원 ${release.staleAudioCount}` : ""}
           </p>
           <p className="co-sub">
@@ -1867,7 +1871,8 @@ function ReleaseBar({
       {confirming ? (
         <div className="co-release-confirm" role="region" aria-label="내보내기 확인">
           <p>
-            단어 {release.nextItemCount}개, 음원 {release.nextAudioCount}개가 학습자 화면에 반영돼요.
+            단어 {release.nextItemCount}개, 음원 {release.nextAudioCount}개
+            {release.nextDictCount ? `, 사전 검수에서 승인한 사전 풀이 ${release.nextDictCount}개` : ""}가 학습자 화면에 반영돼요.
           </p>
           <div className="co-release-confirm-row">
             <input
