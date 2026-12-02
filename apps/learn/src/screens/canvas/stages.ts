@@ -56,8 +56,19 @@ export function coreStageRows(course: CourseView | null): StageRow[] | null {
   });
 }
 
+/** 과정 순서에서 ㅈ·ㅊ·ㅉ 다음 자음 묶음(5단계 끝에서 잇는다). */
+export function nextGroupOf(course: CourseView | null): { label: string; ready: boolean } | null {
+  const core = course?.groups.find((row) => row.id === CORE_GROUP_ID);
+  const next = core ? course?.groups.find((row) => row.order === core.order + 1) : undefined;
+  return next ? { label: next.label, ready: next.status === "practice" } : null;
+}
+
 /** 단계 다섯 줄과, 1단계 마지막 낱말을 본 적이 있는지(서버가 학습 기록 word_viewed로 센다). */
-export function useCoreStages(): { rows: StageRow[]; stage1Done: boolean } | null {
+export function useCoreStages(): {
+  rows: StageRow[];
+  stage1Done: boolean;
+  nextGroup: { label: string; ready: boolean } | null;
+} | null {
   const [course, setCourse] = useState<CourseView | null>(null);
   useEffect(() => {
     let alive = true;
@@ -72,5 +83,5 @@ export function useCoreStages(): { rows: StageRow[]; stage1Done: boolean } | nul
     };
   }, []);
   const rows = coreStageRows(course);
-  return rows ? { rows, stage1Done: course?.progress?.stage1Done === true } : null;
+  return rows ? { rows, stage1Done: course?.progress?.stage1Done === true, nextGroup: nextGroupOf(course) } : null;
 }

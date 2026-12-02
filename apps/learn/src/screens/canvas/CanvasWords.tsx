@@ -8,7 +8,7 @@ import { ScreenTitle } from "../../ui";
 import { DictTabs } from "./DictTabs";
 import { PlayIcon } from "../PlayIcon";
 import { Blade, StripLink } from "./parts";
-import { OPEN_STAGES, stageOf, wordsPath, type StageNo } from "./stages";
+import { OPEN_STAGES, stageOf, useCoreStages, wordsPath, type StageNo } from "./stages";
 
 // 1단계 끝에서 먼저 들려줄 2단계 대립쌍(시안 A).
 const STAGE2_PREVIEW = ["공장", "공짜"];
@@ -24,6 +24,7 @@ export function CanvasWords() {
   const [active, setActive] = useState<string | null>(null);
   const stage = stageOf(params.get("stage"));
   const [nextWords, setNextWords] = useState<WordView[] | null>(null);
+  const nextGroup = useCoreStages()?.nextGroup ?? null;
 
   useEffect(() => {
     setWords(null);
@@ -107,6 +108,12 @@ export function CanvasWords() {
               <span className="blade-gap" />
             </span>
           )
+        ) : nextGroup ? (
+          // 5단계 끝은 다음 자음 묶음으로 잇는다. 묶음을 고르는 화면이 생기기 전까지는 흐리게만 둔다.
+          <span className="c-words-next is-later" title={nextGroup.ready ? "곧 이어서 열려요" : "아직 열리지 않았어요"}>
+            {nextGroup.label} →
+            <span className="blade-gap" />
+          </span>
         ) : null}
       </div>
 

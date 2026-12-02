@@ -70,7 +70,10 @@ const fixtures = vi.hoisted(() => {
 
 vi.mock("../preview/telemetry", () => ({ track: () => {} }));
 vi.mock("../preview/api", () => ({
-  previewApi: { words: async () => ({ words: [fixtures.word] }) },
+  previewApi: {
+    words: async () => ({ words: [fixtures.word] }),
+    course: async () => ({ note: "", sourceCommit: "", roadmapPriority: [], groups: [] }),
+  },
 }));
 vi.mock("../preview/PracticeContext", async () => {
   const { useSyncExternalStore } = await import("react");
