@@ -252,6 +252,39 @@ describe("preview API", () => {
     }
   });
 
+  it("sends stage 2 words on request and marks stage 1 done once its last word is opened", async () => {
+    const { app } = await setup();
+    const words = (path: string) => app.request(path).then((res) => res.json() as Promise<{ words: Array<{ id: string; word: string }> }>);
+    const stage1 = (await words("/api/learn/words")).words;
+    const stage2 = (await words("/api/learn/words?stage=2")).words;
+    expect(stage1.length).toBeGreaterThan(0);
+    expect(stage2.length).toBeGreaterThan(0);
+    expect(stage2.map((row) => row.word)).toContain("공장");
+    expect(stage2.some((row) => stage1.some((other) => other.id === row.id))).toBe(false);
+    // 2~5단계는 각 단계 낱말을, 이상한 값은 1단계를 보낸다.
+    for (const no of [3, 4, 5]) {
+      const rows = (await words(`/api/learn/words?stage=${no}`)).words;
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.some((row) => stage1.some((other) => other.id === row.id))).toBe(false);
+    }
+    expect((await words("/api/learn/words?stage=x")).words.map((row) => row.id)).toEqual(stage1.map((row) => row.id));
+
+    const course = () => app.request("/api/learn/course").then((res) => res.json() as Promise<{ progress?: { stage1Done: boolean } }>);
+    expect((await course()).progress).toEqual({ stage1Done: false });
+    const viewed = (seq: number, wordId: string) => ({
+      id: `event-00${seq}0-word`,
+      sessionId: null,
+      seq,
+      type: "word_viewed",
+      clientTime: new Date().toISOString(),
+      payload: { wordId },
+    });
+    await post(app, "/api/learn/events", { events: [viewed(1, stage1[0]!.id)] });
+    expect((await course()).progress).toEqual({ stage1Done: false });
+    await post(app, "/api/learn/events", { events: [viewed(2, stage1.at(-1)!.id)] });
+    expect((await course()).progress).toEqual({ stage1Done: true });
+  });
+
   it("plays the learner's chosen practice voice and falls back to the draft file when it is missing", async () => {
     const files: Record<string, Uint8Array> = Object.fromEntries(PRACTICE_ITEMS.map((item) => [item.audioId, wav]));
     files["pw-아자--erinome"] = wav;

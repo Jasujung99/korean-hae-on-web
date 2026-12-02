@@ -18,6 +18,7 @@ import {
   planPracticeSession,
   practiceItem,
   practiceWords,
+  stageWordPlan,
   type Consonant,
   type ItemKind,
 } from "../../content/practice.ts";
@@ -284,6 +285,7 @@ export function createPracticeRoutes(deps: {
         status: group.status === "practice" && practiceAudioReady(s.audio) ? "practice" : "planned",
         stages: group.stages,
       })),
+      progress: { stage1Done: stage1Done(s.snapshot, s.events()) },
     };
     return c.json(view);
   });
@@ -533,7 +535,9 @@ export function createPracticeRoutes(deps: {
 
   app.get("/words", async (c) => {
     const s = await use(c);
-    const cards = practiceWords(s.snapshot);
+    // ?stage=2 처럼 단계를 고르면 그 단계 낱말을, 없거나 잘못되면 1단계 낱말을 보낸다.
+    const stage = c.req.query("stage");
+    const cards = stage && /^[2-5]$/.test(stage) ? stageWordPlan(`Stage ${stage}` as "Stage 2", s.snapshot) : practiceWords(s.snapshot);
     // 학습자에게는 승인된 사전 풀이만. 개발 미리보기와 교사가 만든 시험 학습자에게는 검수 전 항목도 보낸다.
     const dictReview = deps.dictReview === true || c.get("learner").isTest;
     const words: WordView[] = cards.map((word) => ({
@@ -587,6 +591,12 @@ export function createPracticeRoutes(deps: {
   });
 
   return app;
+}
+
+/** 1단계 마지막 낱말(새 단어 목록 끝)을 한 번이라도 열었으면 1단계를 마친 것으로 본다. */
+export function stage1Done(snapshot: ContentSnapshot, events: ReadonlyArray<{ type: string; payload: Record<string, unknown> }>): boolean {
+  const last = practiceWords(snapshot).at(-1)?.id;
+  return !!last && events.some((event) => event.type === "word_viewed" && event.payload.wordId === last);
 }
 
 /** 음원 응답. 연결된 학습자나 교사만 받는다(앞단에서 확인). */

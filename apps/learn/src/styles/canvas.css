@@ -236,27 +236,180 @@ b.p3 {
   list-style: none;
 }
 
-.c-steps li + li {
+/* 바깥 네 줄에만 선을 긋는다(03 아래 단계 줄에는 긋지 않는다). */
+.c-steps > li + li {
   border-top: 1px solid var(--line);
 }
 
-.c-steps a {
+.c-steps > li > a,
+.c-steps > li > .c-step-toggle {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: baseline;
   gap: var(--space-3);
+  width: 100%;
   min-height: 56px;
   padding: var(--space-3) 0;
   color: var(--ink);
 }
 
-.c-steps strong {
+.c-step-toggle {
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.c-steps > li > a > strong,
+.c-steps > li > .c-step-toggle > strong {
   font: var(--text-doc-heading);
 }
 
-.c-steps small {
+.c-steps > li > a > small,
+.c-steps > li > .c-step-toggle > small {
   color: var(--ink-muted);
   font: var(--text-doc-label);
+}
+
+.c-step-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.c-chev {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--olive);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.2s;
+}
+
+.c-chev.is-up {
+  transform: rotate(180deg);
+}
+
+/* 03 새 단어 아래 단계 줄(시안 C4) */
+.c-stage-line {
+  margin: 0 0 var(--space-3) 56px;
+  padding: 0;
+  list-style: none;
+  /* 동그라미 가운데를 잇는 세로선. 첫 줄과 끝 줄의 동그라미 가운데에서 멈춘다. */
+  background: linear-gradient(var(--line), var(--line)) 10px 23px / 1px calc(100% - 62px) no-repeat;
+}
+
+.c-stage-line.is-loading {
+  padding: 0 0 var(--space-3);
+  background: none;
+}
+
+.c-stage-line a,
+.c-stage-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--space-3);
+  padding: 10px 0;
+  color: var(--ink);
+}
+
+.c-stage-row {
+  grid-template-columns: 22px minmax(0, 1fr);
+}
+
+.c-stage-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink-muted);
+  font: 500 13px/1 var(--font-latin);
+}
+
+.c-stage-dot svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.c-stage-dot.is-done {
+  border-color: var(--olive);
+  background: var(--olive);
+}
+
+.c-stage-dot.is-now {
+  border: 2px solid var(--olive);
+  color: var(--olive);
+  font-weight: 700;
+}
+
+.c-stage-dot.is-open {
+  border-color: var(--olive);
+  color: var(--olive);
+}
+
+.c-stage-line strong {
+  display: block;
+  color: var(--ink);
+  font: 400 15px/24px var(--font-serif);
+}
+
+.c-stage-line strong b {
+  font-weight: 700;
+}
+
+.c-stage-line small {
+  display: block;
+  color: var(--ink-muted);
+  font: var(--text-doc-label);
+}
+
+.c-stage-line .is-now strong {
+  color: var(--olive);
+}
+
+.c-stage-line .is-later strong,
+.c-stage-line .is-later strong b {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.c-stage-words {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font: 400 14px/22px var(--font-serif);
+}
+
+.c-stage-go {
+  align-self: center;
+  color: var(--ink-muted);
+  font: var(--text-doc-label);
+  white-space: nowrap;
+}
+
+.c-stage-line .is-now .c-stage-go {
+  color: var(--olive);
+  font: 700 14px/20px var(--font-serif);
+}
+
+/* 열려 있지만 지금 차례가 아닌 단계는 글자만 올리브(굵게 하지 않는다) */
+.c-stage-line .is-open .c-stage-go {
+  color: var(--olive);
+  font: 400 13px/20px var(--font-serif);
 }
 
 /* 딱지 */
@@ -668,6 +821,123 @@ b.p3 {
   font: var(--text-doc-heading);
 }
 
+/* 리포트 결론 먼저(시안 B4) */
+.c-sum {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 28px;
+  padding: var(--space-2) 0 var(--space-3);
+}
+
+.c-sum-big {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 0;
+}
+
+.c-sum-big strong {
+  color: var(--olive);
+  font: 700 56px/56px var(--font-serif);
+}
+
+.c-sum-big span {
+  color: var(--ink-muted);
+  font: var(--text-numeral);
+}
+
+.c-sum-marks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.c-sum-marks li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+
+.c-sum-marks li + li {
+  border-top: 1px solid var(--line);
+}
+
+.c-sum-marks b {
+  color: var(--olive);
+  font: 700 20px/28px var(--font-serif);
+}
+
+.c-sum-marks em {
+  color: var(--olive);
+  font: var(--text-tagline);
+}
+
+.c-sum-line {
+  margin-top: var(--space-3);
+}
+
+.c-fold {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.c-fold-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--olive);
+  font: 400 14px/21px var(--font-serif);
+  text-align: left;
+  cursor: pointer;
+}
+
+.c-fold-toggle small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-muted);
+  font: var(--text-doc-label);
+}
+
+.c-fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-2) 0 var(--space-5);
+}
+
+.c-next {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.c-next strong {
+  color: var(--olive);
+  font: var(--text-doc-heading);
+}
+
+.c-foot-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--olive);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
 @keyframes c-settle {
   from {
     opacity: 0;
@@ -997,6 +1267,37 @@ b.p3 {
 .c-page .c-words button[aria-pressed="true"] {
   color: var(--olive);
   font-weight: 700;
+}
+
+/* 1단계 마지막 낱말 뒤 '2단계 →'(시안 A) */
+.c-page .c-words .c-words-next {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  color: var(--olive);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  text-decoration: none;
+}
+
+.c-page .c-words .c-words-next.is-later {
+  color: var(--ink-muted);
+  opacity: 0.6;
+}
+
+.c-next-stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.c-next-stage h3 {
+  margin: 0;
+  color: var(--olive);
+  font: var(--text-doc-heading);
 }
 
 .c-card {

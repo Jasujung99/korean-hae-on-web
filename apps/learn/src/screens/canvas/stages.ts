@@ -1,0 +1,88 @@
+// ㅈ·ㅊ·ㅉ 새 단어 단계. 1-A·1-B는 학습자에게 '1단계' 하나로 보인다.
+// 다섯 단계 모두 결과와 상관없이 낱말 화면을 연다(2026-12-02 결정: 기준을 못 넘어도 다음 단계를 열 수 있게).
+import { useEffect, useState } from "react";
+import type { CourseView } from "../../../server/preview/contract.ts";
+import { previewApi } from "../../preview/api";
+
+export type StageNo = 1 | 2 | 3 | 4 | 5;
+
+export type StageRow = {
+  no: StageNo;
+  name: string;
+  count: number;
+  samples: string[];
+  /** 낱말 화면을 열 수 있는 단계 */
+  open: boolean;
+};
+
+export const CORE_GROUP_ID = "j_ch_jj";
+export const OPEN_STAGES: StageNo[] = [1, 2, 3, 4, 5];
+
+/** 화면에 쓰는 짧은 단계 이름(로드맵 제목은 길어서 줄에 들어가지 않는다). */
+export const STAGE_NAMES: Record<StageNo, string> = {
+  1: "모음 사이",
+  2: "받침 ㄴ·ㅁ·ㅇ·ㄹ 뒤",
+  3: "첫소리 ㅣ·ㅜ·ㅡ 앞",
+  4: "첫소리 ㅏ·ㅓ·ㅗ 앞",
+  5: "받침과 소리 바뀜",
+};
+
+export function stageOf(value: string | null): StageNo {
+  const no = Number(value);
+  return no === 2 || no === 3 || no === 4 || no === 5 ? no : 1;
+}
+
+export function wordsPath(stage: StageNo, word?: string): string {
+  const params = new URLSearchParams();
+  if (stage > 1) params.set("stage", String(stage));
+  if (word) params.set("word", word);
+  const query = params.toString();
+  return query ? `/dictionary?${query}` : "/dictionary";
+}
+
+/** 과정 응답에서 ㅈ·ㅊ·ㅉ 단계 다섯 줄을 만든다. */
+export function coreStageRows(course: CourseView | null): StageRow[] | null {
+  const group = course?.groups.find((row) => row.id === CORE_GROUP_ID);
+  if (!group) return null;
+  const pick = (keys: string[]) => group.stages.filter((row) => keys.includes(row.stage));
+  return ([1, 2, 3, 4, 5] as StageNo[]).map((no) => {
+    const rows = pick(no === 1 ? ["Stage 1-A", "Stage 1-B", "Stage 1"] : [`Stage ${no}`]);
+    return {
+      no,
+      name: STAGE_NAMES[no],
+      count: rows.reduce((sum, row) => sum + row.count, 0),
+      samples: rows.flatMap((row) => row.samples).slice(0, 4),
+      open: OPEN_STAGES.includes(no),
+    };
+  });
+}
+
+/** 과정 순서에서 ㅈ·ㅊ·ㅉ 다음 자음 묶음(5단계 끝에서 잇는다). */
+export function nextGroupOf(course: CourseView | null): { label: string; ready: boolean } | null {
+  const core = course?.groups.find((row) => row.id === CORE_GROUP_ID);
+  const next = core ? course?.groups.find((row) => row.order === core.order + 1) : undefined;
+  return next ? { label: next.label, ready: next.status === "practice" } : null;
+}
+
+/** 단계 다섯 줄과, 1단계 마지막 낱말을 본 적이 있는지(서버가 학습 기록 word_viewed로 센다). */
+export function useCoreStages(): {
+  rows: StageRow[];
+  stage1Done: boolean;
+  nextGroup: { label: string; ready: boolean } | null;
+} | null {
+  const [course, setCourse] = useState<CourseView | null>(null);
+  useEffect(() => {
+    let alive = true;
+    previewApi
+      .course()
+      .then((view) => {
+        if (alive) setCourse(view);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const rows = coreStageRows(course);
+  return rows ? { rows, stage1Done: course?.progress?.stage1Done === true, nextGroup: nextGroupOf(course) } : null;
+}

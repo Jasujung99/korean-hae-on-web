@@ -186,6 +186,8 @@ export type CourseView = {
   sourceCommit: string;
   roadmapPriority: string[];
   groups: CourseGroupView[];
+  /** 이 학습자의 ㅈ·ㅊ·ㅉ 새 단어 진도. 1단계 마지막 낱말을 열어 본 기록이 있으면 true. */
+  progress?: { stage1Done: boolean };
 };
 
 export type VoiceView = {

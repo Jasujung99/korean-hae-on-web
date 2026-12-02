@@ -239,6 +239,57 @@ describe("stage 1 shells", () => {
     expect(screen.queryByText(/브라우저 음성/)).not.toBeInTheDocument();
   });
 
+  it("unfolds the five word stages under 03 new words on the canvas home", async () => {
+    const stage = (key: string, count: number, samples: string[]) => ({ stage: key, title: key, count, samples });
+    stubPreviewApi({
+      "GET /api/me": { ...me, settings: { ...me.settings, style: "canvas" } },
+      "GET /api/learn/sessions/current": { session: previewSession },
+      "GET /api/learn/course": {
+        note: "",
+        sourceCommit: "",
+        roadmapPriority: [],
+        progress: { stage1Done: true },
+        groups: [
+          {
+            id: "j_ch_jj",
+            order: 1,
+            label: "ㅈ · ㅊ · ㅉ",
+            choices: ["ㅈ", "ㅊ", "ㅉ"],
+            category: "",
+            pseudowords: [],
+            status: "practice",
+            stages: [
+              stage("Stage 0", 6, []),
+              stage("Stage 1-A", 15, ["기차"]),
+              stage("Stage 1-B", 11, ["가치"]),
+              stage("Stage 2", 21, ["공장", "진짜", "공짜", "감자"]),
+              stage("Stage 3", 23, []),
+              stage("Stage 4", 19, []),
+              stage("Stage 5", 14, []),
+            ],
+          },
+        ],
+      },
+    });
+    renderAt("/", true);
+    const toggle = await screen.findByRole("button", { name: /새 단어/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const list = await screen.findByRole("list", { name: "새 단어 단계" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toHaveTextContent("1단계 · 모음 사이26개 · 마침");
+    expect(within(rows[0]!).getByRole("link")).toHaveAttribute("href", "/dictionary");
+    expect(rows[1]).toHaveTextContent("21개 · 지금 볼 차례");
+    expect(rows[1]).toHaveTextContent("공장 · 진짜 · 공짜 · 감자 …");
+    expect(within(rows[1]!).getByRole("link")).toHaveAttribute("href", "/dictionary?stage=2");
+    // 다섯 단계 모두 열려 있다.
+    expect(rows[2]).toHaveTextContent("23개 · 열려 있어요");
+    expect(within(rows[2]!).getByRole("link")).toHaveAttribute("href", "/dictionary?stage=3");
+    expect(within(rows[4]!).getByRole("link")).toHaveAttribute("href", "/dictionary?stage=5");
+  });
+
   it("shows a device that is not connected the invitation guide instead of the quiz", async () => {
     stubPreviewApi({ "GET /api/me": unauthorized });
     renderAt("/practice", true);
