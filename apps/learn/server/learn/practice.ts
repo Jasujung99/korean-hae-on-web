@@ -1,5 +1,6 @@
 // 학습자 연습 API (/api/learn/*). 앞단 미들웨어가 기기 세션 쿠키로 학습자를 정해 둔다.
 // 화면이 보내는 learner id는 받지 않는다. 정오답은 서버가 문항 정의로 판단한다.
+import { partnerWordAudioBase } from "../../content/partner-audio.ts";
 import { randomUUID } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { COURSE_ORDER_NOTE, COURSE_SOURCE, courseGroups, roadmapPriority } from "../../content/course.ts";
@@ -566,7 +567,9 @@ export function createPracticeRoutes(deps: {
       contrastTier: word.contrast?.tier ?? null,
       partners: (word.contrast?.partners ?? []).map((partner) => {
         const card = cards.find((row) => row.word === partner.word && row.consonant === partner.consonant);
-        return { ...partner, audioRef: card ? s.refOf(card.wordAudioId, card.legacyWordAudioId) : null };
+        if (card) return { ...partner, audioRef: s.refOf(card.wordAudioId, card.legacyWordAudioId) };
+        // 이 화면 밖 단계의 단어나 단어표에 없는 대립쌍 낱말
+        return { ...partner, audioRef: s.refOf(partnerWordAudioBase(s.snapshot.items, PRACTICE_GROUP_ID, partner)) };
       }),
       dict: wordDictView(word.tableId, dictReview),
       extraExamples: word.extraExamples.map((extra) => ({
