@@ -8,7 +8,7 @@ import { ScreenTitle } from "../../ui";
 import { DictTabs } from "./DictTabs";
 import { PlayIcon } from "../PlayIcon";
 import { Blade, StripLink } from "./parts";
-import { stageOf, wordsPath } from "./stages";
+import { OPEN_STAGES, stageOf, wordsPath, type StageNo } from "./stages";
 
 // 1단계 끝에서 먼저 들려줄 2단계 대립쌍(시안 A).
 const STAGE2_PREVIEW = ["공장", "공짜"];
@@ -94,11 +94,19 @@ export function CanvasWords() {
             {row.id === word.id ? <Blade /> : <span className="blade-gap" />}
           </button>
         ))}
-        {stageEnd ? (
-          <a href="#c-next-stage" className="c-words-next">
-            2단계 →
-            <Blade tone="lavender" />
-          </a>
+        {/* 낱말 줄 끝에는 늘 다음 단계로 가는 길을 둔다. 아직 열지 않은 단계는 흐리게만 보인다. */}
+        {stage < 5 ? (
+          OPEN_STAGES.includes((stage + 1) as StageNo) ? (
+            <Link to={wordsPath((stage + 1) as StageNo)} className="c-words-next">
+              {stage + 1}단계 →
+              <Blade tone="lavender" />
+            </Link>
+          ) : (
+            <span className="c-words-next is-later" title="아직 열리지 않았어요">
+              {stage + 1}단계 →
+              <span className="blade-gap" />
+            </span>
+          )
         ) : null}
       </div>
 

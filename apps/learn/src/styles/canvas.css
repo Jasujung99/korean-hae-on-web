@@ -1276,6 +1276,11 @@ b.p3 {
   text-decoration: none;
 }
 
+.c-page .c-words .c-words-next.is-later {
+  color: var(--ink-muted);
+  opacity: 0.6;
+}
+
 .c-next-stage {
   display: flex;
   flex-direction: column;
