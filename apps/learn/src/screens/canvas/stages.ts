@@ -1,5 +1,5 @@
 // ㅈ·ㅊ·ㅉ 새 단어 단계. 1-A·1-B는 학습자에게 '1단계' 하나로 보인다.
-// 2단계는 1단계 결과와 상관없이 늘 열어 둔다(2026-12-02 결정). 3~5단계는 아직 낱말 화면을 열지 않는다.
+// 다섯 단계 모두 결과와 상관없이 낱말 화면을 연다(2026-12-02 결정: 기준을 못 넘어도 다음 단계를 열 수 있게).
 import { useEffect, useState } from "react";
 import type { CourseView } from "../../../server/preview/contract.ts";
 import { previewApi } from "../../preview/api";
@@ -16,7 +16,7 @@ export type StageRow = {
 };
 
 export const CORE_GROUP_ID = "j_ch_jj";
-export const OPEN_STAGES: StageNo[] = [1, 2];
+export const OPEN_STAGES: StageNo[] = [1, 2, 3, 4, 5];
 
 /** 화면에 쓰는 짧은 단계 이름(로드맵 제목은 길어서 줄에 들어가지 않는다). */
 export const STAGE_NAMES: Record<StageNo, string> = {
@@ -28,7 +28,8 @@ export const STAGE_NAMES: Record<StageNo, string> = {
 };
 
 export function stageOf(value: string | null): StageNo {
-  return value === "2" ? 2 : 1;
+  const no = Number(value);
+  return no === 2 || no === 3 || no === 4 || no === 5 ? no : 1;
 }
 
 export function wordsPath(stage: StageNo, word?: string): string {
@@ -50,7 +51,7 @@ export function coreStageRows(course: CourseView | null): StageRow[] | null {
       no,
       name: STAGE_NAMES[no],
       count: rows.reduce((sum, row) => sum + row.count, 0),
-      samples: rows.flatMap((row) => row.samples),
+      samples: rows.flatMap((row) => row.samples).slice(0, 4),
       open: OPEN_STAGES.includes(no),
     };
   });

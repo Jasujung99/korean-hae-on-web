@@ -261,8 +261,12 @@ describe("preview API", () => {
     expect(stage2.length).toBeGreaterThan(0);
     expect(stage2.map((row) => row.word)).toContain("공장");
     expect(stage2.some((row) => stage1.some((other) => other.id === row.id))).toBe(false);
-    // 열지 않은 단계나 이상한 값은 1단계를 보낸다.
-    expect((await words("/api/learn/words?stage=3")).words.length).toBeGreaterThan(0);
+    // 2~5단계는 각 단계 낱말을, 이상한 값은 1단계를 보낸다.
+    for (const no of [3, 4, 5]) {
+      const rows = (await words(`/api/learn/words?stage=${no}`)).words;
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.some((row) => stage1.some((other) => other.id === row.id))).toBe(false);
+    }
     expect((await words("/api/learn/words?stage=x")).words.map((row) => row.id)).toEqual(stage1.map((row) => row.id));
 
     const course = () => app.request("/api/learn/course").then((res) => res.json() as Promise<{ progress?: { stage1Done: boolean } }>);

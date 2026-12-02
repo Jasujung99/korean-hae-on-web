@@ -284,7 +284,10 @@ describe("stage 1 shells", () => {
     expect(rows[1]).toHaveTextContent("21개 · 지금 볼 차례");
     expect(rows[1]).toHaveTextContent("공장 · 진짜 · 공짜 · 감자 …");
     expect(within(rows[1]!).getByRole("link")).toHaveAttribute("href", "/dictionary?stage=2");
-    expect(within(rows[2]!).queryByRole("link")).not.toBeInTheDocument();
+    // 다섯 단계 모두 열려 있다.
+    expect(rows[2]).toHaveTextContent("23개 · 열려 있어요");
+    expect(within(rows[2]!).getByRole("link")).toHaveAttribute("href", "/dictionary?stage=3");
+    expect(within(rows[4]!).getByRole("link")).toHaveAttribute("href", "/dictionary?stage=5");
   });
 
   it("shows a device that is not connected the invitation guide instead of the quiz", async () => {

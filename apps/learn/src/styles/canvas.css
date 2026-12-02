@@ -236,7 +236,8 @@ b.p3 {
   list-style: none;
 }
 
-.c-steps li + li {
+/* 바깥 네 줄에만 선을 긋는다(03 아래 단계 줄에는 긋지 않는다). */
+.c-steps > li + li {
   border-top: 1px solid var(--line);
 }
 
@@ -331,7 +332,7 @@ b.p3 {
   border-radius: 50%;
   background: var(--paper);
   color: var(--ink-muted);
-  font: 500 13px/1 var(--font-serif);
+  font: 500 13px/1 var(--font-latin);
 }
 
 .c-stage-dot svg {
@@ -400,10 +401,15 @@ b.p3 {
   white-space: nowrap;
 }
 
-.c-stage-line .is-now .c-stage-go,
-.c-stage-line .is-open .c-stage-go {
+.c-stage-line .is-now .c-stage-go {
   color: var(--olive);
   font: 700 14px/20px var(--font-serif);
+}
+
+/* 열려 있지만 지금 차례가 아닌 단계는 글자만 올리브(굵게 하지 않는다) */
+.c-stage-line .is-open .c-stage-go {
+  color: var(--olive);
+  font: 400 13px/20px var(--font-serif);
 }
 
 /* 딱지 */
