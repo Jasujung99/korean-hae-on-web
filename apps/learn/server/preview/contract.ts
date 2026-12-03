@@ -184,8 +184,21 @@ export type CourseView = {
   sourceCommit: string;
   roadmapPriority: string[];
   groups: CourseGroupView[];
-  /** 이 학습자의 ㅈ·ㅊ·ㅉ 새 단어 진도. 1단계 마지막 낱말을 열어 본 기록이 있으면 true. */
-  progress?: { stage1Done: boolean };
+  /** 이 학습자의 ㅈ·ㅊ·ㅉ 새 단어 진도(학습 기록 word_viewed로 센다). */
+  progress?: CoreProgressView;
+};
+
+export type CoreProgressView = {
+  /** 1단계 카드를 모두 열어 봤으면 true */
+  stage1Done: boolean;
+  /** 단계별 본 카드 수. 1단계는 1-A·1-B를 합친다. firstUnseen은 그 단계에서 아직 안 본 첫 카드 id. */
+  stages: Array<{ no: number; seen: number; total: number; firstUnseen: string | null }>;
+  seen: number;
+  total: number;
+  /** ㅈ·ㅊ·ㅉ 카드를 모두 봤으면 다음 묶음(ㅅ·ㅆ)으로 넘어갈 수 있다. */
+  allSeen: boolean;
+  /** 지금까지: 연습한 날 수, 오늘 본 카드 수, 끝낸 듣고 고르기 횟수(날짜는 한국 시각으로 나눈다). */
+  history: { days: number; todayCards: number; quizRounds: number };
 };
 
 export type VoiceView = {
