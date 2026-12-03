@@ -56,6 +56,11 @@ export function createLearnApp(
 
   app.get("/api/config", (c) => c.json(toPublicConfig(config)));
 
+  // 계정이 있는 앱에서는 계정 라우트가 먼저 /api/audio/:id의 접속 확인을 한다(연결된 학습자·로그인한 교사만). 그래서 이 위에 둔다.
+  if (accounts) {
+    app.route("/api", createAccountRoutes(accounts));
+  }
+
   app.get("/api/audio/:id", (c) => {
     const bytes = audio.readDistribution?.(c.req.param("id")) ?? null;
     if (!bytes || bytes.length === 0) {
@@ -63,10 +68,6 @@ export function createLearnApp(
     }
     return c.body(bytes.slice().buffer, 200, { "content-type": "audio/wav" });
   });
-
-  if (accounts) {
-    app.route("/api", createAccountRoutes(accounts));
-  }
 
   app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 
