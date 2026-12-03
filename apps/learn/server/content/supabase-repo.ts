@@ -472,6 +472,11 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
       const rows = await call("GET", "phoneme_content_releases?order=seq.desc&limit=1");
       return rows[0] ? releaseFrom(rows[0]) : null;
     },
+    async latestReleaseSeq() {
+      const rows = await call("GET", "phoneme_content_releases?select=seq&order=seq.desc&limit=1");
+      const seq = Number(rows[0]?.seq);
+      return Number.isFinite(seq) ? seq : null;
+    },
     async createRelease(input) {
       const latest = await this.latestRelease();
       const nextSeq = (latest?.seq ?? 0) + 1;

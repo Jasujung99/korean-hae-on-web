@@ -67,7 +67,7 @@ const fixtures = vi.hoisted(() => {
   };
 });
 
-vi.mock("../preview/telemetry", () => ({ track: () => {} }));
+vi.mock("../preview/telemetry", () => ({ track: () => {}, flushEvents: async () => {} }));
 vi.mock("../preview/api", () => ({
   previewApi: {
     words: async () => ({ words: [fixtures.word] }),
