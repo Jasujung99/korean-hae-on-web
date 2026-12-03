@@ -211,12 +211,11 @@ export function CanvasWords() {
           ))}
         </div>
       </section>
-      {word.extraExamples.length + word.moreExamples.length > 0 ? (
+      {word.extraExamples.length > 0 ? (
         <details className="c-more-examples">
-          <summary className="c-link">예문 더 보기 ({word.extraExamples.length + word.moreExamples.length})</summary>
+          <summary className="c-link">예문 더 보기 ({word.extraExamples.length})</summary>
           {[
             ...word.extraExamples.map((extra) => ({ key: `e${extra.index}`, label: `예문 ${extra.index}`, text: extra.text, audioRef: extra.audioRef })),
-            ...word.moreExamples.map((more, index) => ({ key: `m${index}`, label: `${more.groupLabel} 연습 예문`, text: more.text, audioRef: more.audioRef })),
           ].map((row) => (
             <div key={row.key} className="c-example">
               <p className="c-label">{row.label}</p>

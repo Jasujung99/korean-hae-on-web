@@ -76,7 +76,6 @@ const previewWord: WordView = {
   partners: [],
   dict: null,
   extraExamples: [],
-  moreExamples: [],
 };
 
 const previewDetail: LearnerDetail = {

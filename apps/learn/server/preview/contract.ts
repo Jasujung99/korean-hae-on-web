@@ -148,8 +148,6 @@ export type WordView = {
   dict: WordDictView | null;
   /** 이 단어의 예문 2~5번 */
   extraExamples: Array<{ index: number; text: string; audioRef: string | null }>;
-  /** 같은 단어가 다른 자음 묶음에도 있을 때 그 묶음의 예문. 묶음마다 예문 음원이 따로 있다. */
-  moreExamples: Array<{ groupLabel: string; text: string; audioRef: string | null }>;
 };
 
 export type DictStatusView = "draft" | "needs_review" | "approved";
