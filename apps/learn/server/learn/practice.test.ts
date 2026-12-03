@@ -337,18 +337,19 @@ describe("preview API", () => {
 });
 
 describe("time measures", () => {
+  const start = Date.parse("2026-11-17T01:00:00.000Z");
+  const event = (seconds: number, type: string, payload: Record<string, unknown> = {}): StoredEvent => ({
+    id: `${type}-${seconds}`,
+    learnerId: "learner-1",
+    sessionId: "s",
+    seq: seconds,
+    type,
+    clientTime: new Date(start + seconds * 1000).toISOString(),
+    receivedAt: new Date(start + seconds * 1000).toISOString(),
+    payload,
+  });
+
   it("separates active, hidden, idle, and open time without adding overlaps", () => {
-    const start = Date.parse("2026-11-17T01:00:00.000Z");
-    const event = (seconds: number, type: string, payload: Record<string, unknown> = {}): StoredEvent => ({
-      id: `${type}-${seconds}`,
-      learnerId: "learner-1",
-      sessionId: "s",
-      seq: seconds,
-      type,
-      clientTime: new Date(start + seconds * 1000).toISOString(),
-      receivedAt: new Date(start + seconds * 1000).toISOString(),
-      payload,
-    });
     const result = measure([
       event(0, "item_shown"),
       event(10, "audio_play_end", { playedMs: 1200 }),
@@ -363,6 +364,34 @@ describe("time measures", () => {
     expect(result.openMs).toBe(140_000);
     expect(result.audioMs).toBe(1200);
     expect(result.visits).toHaveLength(2);
+  });
+
+  it("keeps the gap after a play end during a hidden screen as hidden time, then counts time after visible again as active", () => {
+    const result = measure([
+      event(0, "item_shown"),
+      event(10, "visibility_hidden"),
+      event(12, "audio_play_end", { playedMs: 1000 }),
+      event(52, "visibility_visible"),
+      event(62, "answer_submitted"),
+    ]);
+    // 10–12초와 12–52초(40초)는 숨김, 0–10초와 52–62초는 활동.
+    expect(result.hiddenMs).toBe(42_000);
+    expect(result.activeMs).toBe(20_000);
+    expect(result.idleMs).toBe(0);
+    expect(result.audioMs).toBe(1000);
+  });
+
+  it("does not carry hidden state into a new visit after a 30-minute gap", () => {
+    const later = 10 + 31 * 60;
+    const result = measure([
+      event(0, "item_shown"),
+      event(10, "visibility_hidden"),
+      event(later, "item_shown"),
+      event(later + 20, "answer_submitted"),
+    ]);
+    expect(result.visits).toHaveLength(2);
+    expect(result.hiddenMs).toBe(0);
+    expect(result.activeMs).toBe(30_000);
   });
 });
 

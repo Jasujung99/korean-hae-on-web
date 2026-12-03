@@ -37,7 +37,8 @@ export function measure(events: StoredEvent[]) {
 
   for (let index = 0; index < sorted.length; index += 1) {
     const event = sorted[index] as StoredEvent;
-    hidden = event.type === "visibility_hidden";
+    if (event.type === "visibility_hidden") hidden = true;
+    else if (event.type === "visibility_visible") hidden = false;
     const next = sorted[index + 1];
     if (!next) {
       openMs += at(event) - visitStart;
@@ -50,6 +51,7 @@ export function measure(events: StoredEvent[]) {
       if (visitFirst) visits.push({ start: visitStart, end: at(event), first: visitFirst, last: event });
       visitStart = at(next);
       visitFirst = next;
+      hidden = false;
       continue;
     }
     if (hidden) hiddenMs += gap;
