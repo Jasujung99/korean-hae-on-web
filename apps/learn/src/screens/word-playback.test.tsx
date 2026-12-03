@@ -39,7 +39,6 @@ const fixtures = vi.hoisted(() => {
     partners: [{ consonant: "ㅊ", word: "차다", audioRef: "ref-partner" }],
     dict: null,
     extraExamples: [],
-    moreExamples: [],
   };
   return {
     word,
@@ -68,9 +67,12 @@ const fixtures = vi.hoisted(() => {
   };
 });
 
-vi.mock("../preview/telemetry", () => ({ track: () => {} }));
+vi.mock("../preview/telemetry", () => ({ track: () => {}, flushEvents: async () => {} }));
 vi.mock("../preview/api", () => ({
-  previewApi: { words: async () => ({ words: [fixtures.word] }) },
+  previewApi: {
+    words: async () => ({ words: [fixtures.word] }),
+    course: async () => ({ note: "", sourceCommit: "", roadmapPriority: [], groups: [] }),
+  },
 }));
 vi.mock("../preview/PracticeContext", async () => {
   const { useSyncExternalStore } = await import("react");
@@ -145,5 +147,22 @@ describe("word card playback", () => {
     expect(partner.querySelector(".voice-dots")).not.toBeNull();
     expect(voice).not.toHaveAccessibleName(/듣는 중/);
     expect(voice.querySelector(".voice-dots")).toBeNull();
+  });
+
+  it("hides the unsaved 내 단어에 담기 button on the live word card and still plays audio", async () => {
+    renderAt("live");
+    const heading = await screen.findByRole("heading", { name: "자다" });
+    expect(heading).toBeInTheDocument();
+    expect(screen.getByText("잠을 자다.")).toBeInTheDocument();
+    expect(screen.getByText("아이가 일찍 자요.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /내 단어에 담기/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/내 단어에 담/)).not.toBeInTheDocument();
+
+    const voice = screen.getByRole("button", { name: "여성(1) 단어 듣기" });
+    fireEvent.click(voice);
+    expect(voice).toHaveAccessibleName(/듣는 중/);
+    expect(fixtures.play).toHaveBeenCalled();
+    fixtures.finish();
+    await waitFor(() => expect(voice).not.toHaveAccessibleName(/듣는 중/));
   });
 });

@@ -1,5 +1,6 @@
 ---
 import JamoHeadline from "../components/JamoHeadline.astro";
+import RoomEntry from "../components/RoomEntry.astro";
 import SoundTeaser from "../components/SoundTeaser.astro";
 import VideoSeries from "../components/VideoSeries.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
@@ -52,9 +53,12 @@ const { threads, letters } = site.links;
         </ul>
       </div>
     </div>
+    <div class="room-slot">
+      <RoomEntry look="card" />
+    </div>
   </section>
 
-  <!-- PC: 입구 두 개 -->
+  <!-- PC: 입구 두 개, 그 아래 해온 방 -->
   <section class="entry entry--doors" aria-label="해온 둘러보기">
     <div class="doors">
       <a class="door door--listen" href="/sori/">
@@ -67,6 +71,9 @@ const { threads, letters } = site.links;
       <div class="door door--video">
         <VideoSeries />
       </div>
+    </div>
+    <div class="room-slot">
+      <RoomEntry look="door" />
     </div>
     <ul class="links" lang="en">
       <li><a class="underline-link" href={letters}>Get our letters</a></li>
@@ -169,6 +176,12 @@ const { threads, letters } = site.links;
     color: var(--line-strong);
   }
 
+  /* ---- 03 해온 방 ---- */
+
+  .room-slot {
+    margin-top: 24px;
+  }
+
   /* ---- PC: 입구 두 개 ---- */
 
   .entry--tabs {
@@ -192,10 +205,12 @@ const { threads, letters } = site.links;
     color: var(--ink);
   }
 
-  /* 영상 카드가 길어져도 들어 보기 카드는 화면 안에 머문다. */
+  /* 들어 보기 카드는 영상 카드와 높이를 맞추고, 플레이어가 열려 길어지면 화면 안에 머문다. */
   .door--listen {
     position: sticky;
     top: 24px;
+    align-self: stretch;
+    max-height: 580px;
     background: var(--wash-sage);
     transition: background 0.4s ease;
   }

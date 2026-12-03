@@ -12,7 +12,6 @@ import {
   snapshotWordAudioBase,
   snapshotWordCardId,
   snapshotWords,
-  wordIdPrefix,
   type ContentSnapshot,
   type SnapshotWord,
 } from "./snapshot.ts";
@@ -239,34 +238,16 @@ export type WordCard = {
   contrast: Contrast | null;
   /** 이 단어의 예문 2~5번 */
   extraExamples: Array<{ index: number; text: string; audioId: string }>;
-  /** 같은 단어가 다른 자음 묶음에도 있을 때 그 묶음의 예문(묶음마다 예문 음원이 따로 있다) */
-  moreExamples: MoreExample[];
+  // 같은 단어가 다른 자음 묶음에도 있어도 그 묶음의 예문은 넣지 않는다.
+  // 묶음마다 목표 소리에 맞춰 고른 예문이라, 카드에는 이 묶음 예문만 보인다(2026-12-03 결정).
 };
-
-export type MoreExample = { groupId: SnapshotWord["groupId"]; text: string; audioId: string };
-
-/** 다른 묶음에 있는 같은 단어(사전 번호·글자가 같음)의 예문. 이 카드의 예문과 글자가 같은 것은 뺀다. */
-export function moreExamplesFor(word: SnapshotWord, snapshot: ContentSnapshot): MoreExample[] {
-  const key = `${wordIdPrefix(word)}|${word.word}`;
-  const seen = new Set(exampleSlots(word).map((slot) => slot.text.trim()));
-  const out: MoreExample[] = [];
-  for (const other of snapshot.items) {
-    if (other.groupId === word.groupId || `${wordIdPrefix(other)}|${other.word}` !== key) continue;
-    for (const slot of exampleSlots(other)) {
-      if (seen.has(slot.text.trim())) continue;
-      seen.add(slot.text.trim());
-      out.push({ groupId: other.groupId, text: slot.text, audioId: slot.audioBase });
-    }
-  }
-  return out;
-}
 
 /**
  * 사전·예문 화면의 Stage 1 생활 어휘(Core 60 배치표의 1-A 11개 + 1-B 11개).
  * 뜻·예문은 PR #5 초안이며 검수 전이다. 예문이 없는 단어는 비워 둔다.
  * 음원 id는 목소리 접미사가 없는 기본 id다. 서버가 고른 목소리 파일로 바꾼다.
  */
-function toCard(word: SnapshotWord, snapshot: ContentSnapshot): WordCard {
+function toCard(word: SnapshotWord): WordCard {
   const consonant = (isConsonant(word.consonant) ? word.consonant : "ㅈ") as Consonant;
   const contrast = contrastOf(PRACTICE_GROUP_ID, word.word, consonant, word.stage);
   return {
@@ -291,7 +272,6 @@ function toCard(word: SnapshotWord, snapshot: ContentSnapshot): WordCard {
     extraExamples: exampleSlots(word)
       .filter((slot) => slot.index > 1)
       .map((slot) => ({ index: slot.index, text: slot.text, audioId: slot.audioBase })),
-    moreExamples: moreExamplesFor(word, snapshot),
   };
 }
 
@@ -299,7 +279,7 @@ function toCard(word: SnapshotWord, snapshot: ContentSnapshot): WordCard {
 export function stageWordPlan(stage: SnapshotWord["stage"], snapshot: ContentSnapshot = snapshotFromReferenceJson()): WordCard[] {
   const cards = snapshotWords(snapshot, PRACTICE_GROUP_ID)
     .filter((word) => word.stage === stage)
-    .map((word) => toCard(word, snapshot));
+    .map((word) => toCard(word));
   const blocks = [...new Set(cards.map((card) => card.substage))];
   return blocks.flatMap((block) =>
     orderInStage(

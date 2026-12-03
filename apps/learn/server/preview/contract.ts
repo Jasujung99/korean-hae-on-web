@@ -148,8 +148,6 @@ export type WordView = {
   dict: WordDictView | null;
   /** 이 단어의 예문 2~5번 */
   extraExamples: Array<{ index: number; text: string; audioRef: string | null }>;
-  /** 같은 단어가 다른 자음 묶음에도 있을 때 그 묶음의 예문. 묶음마다 예문 음원이 따로 있다. */
-  moreExamples: Array<{ groupLabel: string; text: string; audioRef: string | null }>;
 };
 
 export type DictStatusView = "draft" | "needs_review" | "approved";
@@ -186,6 +184,21 @@ export type CourseView = {
   sourceCommit: string;
   roadmapPriority: string[];
   groups: CourseGroupView[];
+  /** 이 학습자의 ㅈ·ㅊ·ㅉ 새 단어 진도(학습 기록 word_viewed로 센다). */
+  progress?: CoreProgressView;
+};
+
+export type CoreProgressView = {
+  /** 1단계 카드를 모두 열어 봤으면 true */
+  stage1Done: boolean;
+  /** 단계별 본 카드 수. 1단계는 1-A·1-B를 합친다. firstUnseen은 그 단계에서 아직 안 본 첫 카드 id. */
+  stages: Array<{ no: number; seen: number; total: number; firstUnseen: string | null }>;
+  seen: number;
+  total: number;
+  /** ㅈ·ㅊ·ㅉ 카드를 모두 봤으면 다음 묶음(ㅅ·ㅆ)으로 넘어갈 수 있다. */
+  allSeen: boolean;
+  /** 지금까지: 연습한 날 수, 오늘 본 카드 수, 끝낸 듣고 고르기 횟수(날짜는 한국 시각으로 나눈다). */
+  history: { days: number; todayCards: number; quizRounds: number };
 };
 
 export type VoiceView = {
@@ -518,6 +531,17 @@ export type DraftAudioReviewRow = {
   playUrl: string | null;
   /** 같은 음원의 지금 승인본(다시 만든 초안과 비교해 듣기용). 없으면 null */
   previousPlayUrl?: string | null;
+  /** 단어 카드 비교 낱말 음원이면 그 낱말(itemId는 null) */
+  partnerWord?: string;
+};
+
+/** 단어 카드 "비교해 보세요." 줄의 상대 낱말 중 단어표에 없는 것(word-pair- 음원) */
+export type ContentPartnerRow = {
+  word: string;
+  consonant: string;
+  /** 이 낱말을 비교 상대로 쓰는 카드 낱말 */
+  usedBy: string[];
+  audio: Record<string, ContentAudioCell>;
 };
 
 export type ContentStageSection = {
@@ -541,11 +565,108 @@ export type ContentReleaseStatusView = {
   unpublishedApprovedCount: number;
   nextItemCount: number;
   nextAudioCount: number;
+  /** 다음 판에 들어갈, 사전 검수 화면에서 승인한 사전 풀이 수 */
+  nextDictCount?: number;
+  /** 그 가운데 지난 판과 달라 아직 안 나간 것(unpublishedApprovedCount에도 들어 있다) */
+  dictUnpublishedCount?: number;
+};
+
+/** 사전 검수 화면: 사전 하나에서 가져온(또는 고른) 뜻 */
+export type DictPickView = {
+  targetCode: number;
+  /** 표제어 표시: 기초사전 가지1, 표준국어대사전 가지01 */
+  headword: string;
+  /** 몇 번 뜻(1부터). 모르면 null */
+  senseOrder: number | null;
+  /** 화면에 보일 뜻 번호: 기초사전 '1번 뜻', 표준국어대사전 '「1」'(품사가 여럿이면 품사도) */
+  senseLabel: string;
+  /** 이 표제어의 뜻 수. 모르면 null */
+  senseCount: number | null;
+  pos: string;
+  grade: string;
+  origin: string;
+  definition: string;
+  /** 사전 용례(둘까지). 기초사전 첫 용례가 학습자 카드에 보인다. */
+  examples: string[];
+  /** 기초사전만: 학습자 카드의 '내 언어' 대역어 */
+  translations: Record<DictLanguage, DictTranslationView | null> | null;
+  /** 사전 사이트 낱말 화면 */
+  href: string;
+};
+
+export type DictCandidateSenseView = {
+  order: number;
+  label: string;
+  pos: string;
+  definition: string;
+  examples: string[];
+  translations: Record<DictLanguage, DictTranslationView | null> | null;
+};
+
+export type DictCandidateHeadView = {
+  targetCode: number;
+  headword: string;
+  pos: string;
+  grade: string;
+  origin: string;
+  senseCount: number;
+  senses: DictCandidateSenseView[];
+  href: string;
+};
+
+export type DictCandidatesView = { krdict: DictCandidateHeadView[]; stdict: DictCandidateHeadView[] };
+
+/** pending = 승인 전, approved = 이 화면에서 승인함, stale = 승인했지만 그 뒤 낱말이 바뀜 */
+export type DictReviewState = "pending" | "approved" | "stale";
+
+export type DictReviewRowView = {
+  itemId: string;
+  word: string;
+  groupId: string;
+  groupLabel: string;
+  stageLabel: string;
+  /** 단어 자체의 승인 상태. draft 단어는 단어를 승인해야 학습자에게 나간다. */
+  itemStatus: "draft" | "approved";
+  pos: string;
+  gloss: string;
+  scene: string;
+  /** 우리 예문(1번부터) */
+  examples: string[];
+  state: DictReviewState;
+  /** approved: 지난 내보내기 판에 같은 내용으로 들어 있음 */
+  published: boolean;
+  /** 사전 자료를 만들 때 남긴 검수 필요 까닭 */
+  reviewNote: string;
+  krdict: DictPickView | null;
+  stdict: DictPickView | null;
+  decidedAt: string | null;
+  /** candidates의 키(낱말). 후보가 없으면 null */
+  candidatesKey: string | null;
+};
+
+export type DictReviewMissingView = { itemId: string; word: string; groupLabel: string; stageLabel: string; reason: string };
+
+export type DictReviewView = {
+  /** DB에 승인을 저장할 수 있는지(표가 없거나 DB가 없으면 false) */
+  writable: boolean;
+  rows: DictReviewRowView[];
+  missing: DictReviewMissingView[];
+  counts: { pending: number; approvedUnpublished: number; approvedPublished: number; alreadyVisible: number; missing: number };
+  candidates: Record<string, DictCandidatesView>;
+  release: ContentReleaseStatusView | null;
+};
+
+export type DictApproveInput = {
+  krdict: { code: number; sense: number } | null;
+  stdict: { code: number; sense: number } | null;
 };
 
 /** 교체 예정 표시(⟳) 한 칸 */
 export type ReplaceMarkView = {
-  itemId: string;
+  /** 단어표 단어. 비교 낱말이면 null */
+  itemId: string | null;
+  /** 비교 낱말이면 그 낱말, 아니면 "" */
+  partnerWord: string;
   word: string;
   kind: "word" | "sentence" | "sentence_turns";
   exampleIndex: number;
@@ -576,6 +697,9 @@ export type TeacherContentView = {
   totalProposalCount?: number;
   group: { id: string; label: string; choices: string[] };
   stage0: ContentStageZeroRow[];
+  /** 비교 낱말 표와 그 음원 초안 */
+  partners?: ContentPartnerRow[];
+  partnerDraftAudios?: DraftAudioReviewRow[];
   /** Stage 0(의사단어·첫 듣기) 음원 중 초안인 것. 화면에서 승인·제외한다. */
   stage0DraftAudios?: DraftAudioReviewRow[];
   stages: ContentStageSection[];

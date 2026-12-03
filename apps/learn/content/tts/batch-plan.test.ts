@@ -181,3 +181,28 @@ describe("content DB as the TTS source", () => {
     expect(planIds(dbCheck([asset("예전 예문.", false)])).has(id)).toBe(true);
   });
 });
+
+describe("comparison partner words", () => {
+  it("plans untabled partner words as flat words and the app can find them", async () => {
+    const { partnerAudioBase, partnerWordAudioBase, untabledPartnerWords } = await import("../partner-audio.ts");
+    const { previewAudioIds } = await import("../../server/preview/audio-ids.ts");
+    const ref = snapshotFromReferenceJson();
+    const partners = untabledPartnerWords(ref.items);
+    // '아침' 카드의 비교 낱말 '아직'은 단어표에 없다.
+    expect(partners.some((row) => row.word === "아직" && row.groupId === "j_ch_jj")).toBe(true);
+    expect(ref.items.some((row) => row.word === "아직")).toBe(false);
+    expect(new Set(partners.map((row) => row.word)).size).toBe(partners.length);
+
+    const groups = batchPlan("erinome", ["partners"], () => false, "j_ch_jj", new Set(), {}, ref);
+    const items = groups.flatMap((group) => group.items);
+    expect(groups.every((group) => group.method === "per_content_group" && group.style === FLAT_READING_STYLE && !group.fillers)).toBe(true);
+    expect(items.find((item) => item.text === "아직")?.id).toBe("word-pair-아직--erinome");
+
+    // 단어표에 있는 낱말은 그 단어 음원을, 없는 낱말은 word-pair- 음원을 쓴다.
+    const achim = ref.items.find((row) => row.word === "아침")!;
+    expect(partnerWordAudioBase(ref.items, "j_ch_jj", { consonant: achim.consonant, word: "아침" })).toBe(snapshotWordAudioBase(achim));
+    expect(partnerWordAudioBase(ref.items, "j_ch_jj", { consonant: "ㅈ", word: "아직" })).toBe(partnerAudioBase("아직"));
+    expect(new Set(previewAudioIds(ref)).has("word-pair-아직--erinome")).toBe(true);
+    expect(new Set(allContentAudioIds(ref.items, ref.stage0)).has("word-pair-아직--charon")).toBe(true);
+  });
+});

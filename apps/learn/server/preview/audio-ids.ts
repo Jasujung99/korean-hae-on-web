@@ -13,6 +13,7 @@ import {
   type SnapshotWord,
 } from "../../content/snapshot.ts";
 import { turnsAudioId } from "../../content/tts/batch-plan.ts";
+import { partnerAudioBase, untabledPartnerWords } from "../../content/partner-audio.ts";
 import { AUDITION_VOICES, auditionAudioId, flatAuditionAudioId } from "../../content/voices.ts";
 
 /** 학습 화면에서 재생할 수 있는 모든 음원 id */
@@ -31,6 +32,9 @@ export function previewAudioIds(snapshot: ContentSnapshot = snapshotFromReferenc
   for (const word of snapshotWords(snapshot, "j_ch_jj")) {
     for (const slot of exampleSlots(word)) bases.add(slot.audioBase);
   }
+  // 비교 줄의 상대 낱말: ㅈ·ㅊ·ㅉ 단어표 전체(다른 단계 포함)와 단어표에 없는 대립쌍 낱말
+  for (const word of snapshotWords(snapshot, "j_ch_jj")) bases.add(snapshotWordAudioBase(word));
+  for (const partner of untabledPartnerWords(snapshot.items)) bases.add(partnerAudioBase(partner.word));
   for (const base of bases) {
     ids.add(base);
     for (const voice of PRACTICE_VOICES) {
@@ -48,7 +52,7 @@ export function previewAudioIds(snapshot: ContentSnapshot = snapshotFromReferenc
 
 /** 다섯 묶음 전체(ㅈ·ㅊ·ㅉ + ㅅ·ㅆ + ㄱ·ㅋ·ㄲ + ㅂ·ㅍ·ㅃ + ㄷ·ㅌ·ㄸ)에서 만들거나 올릴 음원 id */
 export function allContentAudioIds(
-  words: readonly Pick<SnapshotWord, "id" | "entryId" | "word" | "example" | "extraExamples" | "groupId" | "stage">[],
+  words: readonly Pick<SnapshotWord, "id" | "entryId" | "word" | "example" | "extraExamples" | "groupId" | "stage" | "consonant">[],
   stage0: readonly Pick<SnapshotStageZero, "groupId" | "stimulus" | "word" | "kind">[],
 ): string[] {
   const ids = new Set<string>();
@@ -73,6 +77,7 @@ export function allContentAudioIds(
       if (word.example) ids.add(`sentence-Stage1-${word.entryId}-${word.word}`);
     }
   }
+  for (const partner of untabledPartnerWords(words)) bases.add(partnerAudioBase(partner.word));
   for (const base of bases) {
     ids.add(base);
     for (const voice of PRACTICE_VOICES) {

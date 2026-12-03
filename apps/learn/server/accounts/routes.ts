@@ -60,6 +60,8 @@ export type AccountsDeps = {
   contentRepo?: ContentRepo;
   audioStore?: AudioObjectStore;
   snapshotCache?: SnapshotCache;
+  /** 게시본 음원 주소 계산기. 시험에서 부른 횟수를 세려고 바꿀 수 있다. 운영은 createSnapshotAudio를 쓴다. */
+  snapshotAudioFactory?: typeof createSnapshotAudio;
   ttsFetcher?: typeof fetch;
   now?: () => Date;
   /** 학습 기록을 읽을 때마다 캐시를 비운다. 운영 워커가 앱을 재사용할 때 쓴다. */
@@ -135,11 +137,23 @@ export function createAccountRoutes(deps: AccountsDeps) {
   const limitInvite = createSharedAttemptLimiter({ scope: "invite", store: repo, hash, limit: 30 });
   const snapshotCache = deps.contentRepo ? (deps.snapshotCache ?? createSnapshotCache(deps.contentRepo)) : null;
   let refFallback: ContentSnapshot | null = null;
+  // 게시본 음원 주소(PreviewAudio)는 만들 때 음원마다 HMAC을 계산해서(약 4,900번) 비싸다. 같은 게시본이면 다시 쓴다.
+  // 열쇠는 snapshot 객체다. snapshotCache는 캐시가 살아 있는 동안 같은 객체를 주고, 새 판을 내보내거나(invalidate)
+  // 60초가 지나 다시 읽으면 새 객체를 주므로, 그때는 새로 만든다. 같은 판이라도 새 객체면 다시 만드는 쪽이 안전하다.
+  // sessionSecret과 audioStore는 앱을 만들 때 정해져 바뀌지 않으므로 열쇠에 넣지 않는다. 앱 하나 안에서만 이 캐시를 쓴다.
+  // ref 문자열의 계산 방식은 createSnapshotAudio가 그대로 정한다(여러 isolate가 같은 ref를 같은 음원으로 읽어야 한다).
+  const makeSnapshotAudio = deps.snapshotAudioFactory ?? createSnapshotAudio;
+  const snapshotAudios = new WeakMap<ContentSnapshot, PreviewAudio>();
   const resolveContent = async (): Promise<{ snapshot: ContentSnapshot; audio: PreviewAudio }> => {
     if (snapshotCache) {
       const { snapshot, fromRelease } = await snapshotCache.get();
       if (fromRelease && deps.audioStore) {
-        return { snapshot, audio: createSnapshotAudio(snapshot, deps.sessionSecret, deps.audioStore) };
+        let snapshotAudio = snapshotAudios.get(snapshot);
+        if (!snapshotAudio) {
+          snapshotAudio = makeSnapshotAudio(snapshot, deps.sessionSecret, deps.audioStore);
+          snapshotAudios.set(snapshot, snapshotAudio);
+        }
+        return { snapshot, audio: snapshotAudio };
       }
       return { snapshot, audio };
     }

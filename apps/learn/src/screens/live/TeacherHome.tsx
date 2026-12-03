@@ -636,6 +636,7 @@ const TEACHER_TABS = [
   { to: "/teach", label: "학습자", match: (path: string) => path === "/teach" || path === "/teach/" },
   { to: "/teach/detail", label: "관찰", match: (path: string) => path.startsWith("/teach/detail") },
   { to: "/teach/content", label: "콘텐츠", match: (path: string) => path.startsWith("/teach/content") },
+  { to: "/teach/dict", label: "사전 검수", match: (path: string) => path.startsWith("/teach/dict") },
   { to: "/teach/voices", label: "목소리·음원", match: (path: string) => path.startsWith("/teach/voices") },
 ] as const;
 

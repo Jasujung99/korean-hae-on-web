@@ -216,7 +216,15 @@ async function main() {
 
   const ids = allContentAudioIds(words, stage0);
   const raw = createRawAudio(rawDir, ids, "upload");
-  const present = ids.filter((id) => existsSync(join(rawDir, `${id}.wav`)));
+  // --only word-pair- : id가 이 글자로 시작하는 음원만 올린다(예: 새로 만든 비교 낱말만 승인으로 올릴 때).
+  const onlyIndex = process.argv.indexOf("--only");
+  const onlyPrefix = onlyIndex >= 0 ? (process.argv[onlyIndex + 1] ?? "").trim() : "";
+  if (onlyIndex >= 0 && !onlyPrefix) {
+    console.error("--only needs an id prefix, e.g. --only word-pair-");
+    process.exit(1);
+  }
+  const present = ids.filter((id) => (!onlyPrefix || id.startsWith(onlyPrefix)) && existsSync(join(rawDir, `${id}.wav`)));
+  if (onlyPrefix) console.log(`only ids starting with ${onlyPrefix}`);
   const sourceHash = new Map<string, string>();
   const pending: string[] = [];
 

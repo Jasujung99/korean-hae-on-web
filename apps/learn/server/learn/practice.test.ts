@@ -6,7 +6,7 @@ import { createEventCache } from "../accounts/events.ts";
 import { createMemoryRepo } from "../accounts/memory-repo.ts";
 import { createTestAccounts, type TestApp } from "../accounts/test-kit.ts";
 import { createFixtureAudio } from "../preview/audio.ts";
-import type { SessionView } from "../preview/contract.ts";
+import type { CourseView, SessionView } from "../preview/contract.ts";
 import { measure } from "../preview/observe.ts";
 import type { StoredEvent } from "../preview/store.ts";
 import { createPracticeRoutes, type LearnVars } from "./practice.ts";
@@ -252,6 +252,57 @@ describe("preview API", () => {
     }
   });
 
+  it("sends stage 2 words on request and marks stage 1 done once its last word is opened", async () => {
+    const { app } = await setup();
+    const words = (path: string) => app.request(path).then((res) => res.json() as Promise<{ words: Array<{ id: string; word: string }> }>);
+    const stage1 = (await words("/api/learn/words")).words;
+    const stage2 = (await words("/api/learn/words?stage=2")).words;
+    expect(stage1.length).toBeGreaterThan(0);
+    expect(stage2.length).toBeGreaterThan(0);
+    expect(stage2.map((row) => row.word)).toContain("공장");
+    expect(stage2.some((row) => stage1.some((other) => other.id === row.id))).toBe(false);
+    // 2~5단계는 각 단계 낱말을, 이상한 값은 1단계를 보낸다.
+    for (const no of [3, 4, 5]) {
+      const rows = (await words(`/api/learn/words?stage=${no}`)).words;
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.some((row) => stage1.some((other) => other.id === row.id))).toBe(false);
+    }
+    expect((await words("/api/learn/words?stage=x")).words.map((row) => row.id)).toEqual(stage1.map((row) => row.id));
+
+    const course = () => app.request("/api/learn/course").then((res) => res.json() as Promise<CourseView>);
+    const start = (await course()).progress!;
+    expect(start.stage1Done).toBe(false);
+    expect(start.seen).toBe(0);
+    expect(start.stages.map((row) => row.no)).toEqual([1, 2, 3, 4, 5]);
+    expect(start.stages[0]).toMatchObject({ seen: 0, total: stage1.length, firstUnseen: stage1[0]!.id });
+    expect(start.total).toBe(start.stages.reduce((sum, row) => sum + row.total, 0));
+    expect(start.allSeen).toBe(false);
+    expect(start.history).toEqual({ days: 0, todayCards: 0, quizRounds: 0 });
+
+    const viewed = (seq: number, wordId: string) => ({
+      id: `event-${String(seq).padStart(4, "0")}-word`,
+      sessionId: null,
+      seq,
+      type: "word_viewed",
+      clientTime: new Date().toISOString(),
+      payload: { wordId },
+    });
+    // 마지막 낱말만 열어서는 1단계를 마친 것이 아니다(카드를 모두 봐야 한다).
+    await post(app, "/api/learn/events", { events: [viewed(1, stage1.at(-1)!.id), viewed(2, stage1.at(-1)!.id)] });
+    const one = (await course()).progress!;
+    expect(one.stage1Done).toBe(false);
+    expect(one.stages[0]).toMatchObject({ seen: 1, firstUnseen: stage1[0]!.id });
+    expect(one.history).toMatchObject({ days: 1, todayCards: 1 });
+
+    await post(app, "/api/learn/events", { events: stage1.map((row, index) => viewed(10 + index, row.id)) });
+    const all1 = (await course()).progress!;
+    expect(all1.stage1Done).toBe(true);
+    expect(all1.stages[0]).toMatchObject({ seen: stage1.length, firstUnseen: null });
+    expect(all1.seen).toBe(stage1.length);
+    expect(all1.history.todayCards).toBe(stage1.length);
+    expect(all1.allSeen).toBe(false);
+  });
+
   it("plays the learner's chosen practice voice and falls back to the draft file when it is missing", async () => {
     const files: Record<string, Uint8Array> = Object.fromEntries(PRACTICE_ITEMS.map((item) => [item.audioId, wav]));
     files["pw-아자--erinome"] = wav;
@@ -286,18 +337,19 @@ describe("preview API", () => {
 });
 
 describe("time measures", () => {
+  const start = Date.parse("2026-11-17T01:00:00.000Z");
+  const event = (seconds: number, type: string, payload: Record<string, unknown> = {}): StoredEvent => ({
+    id: `${type}-${seconds}`,
+    learnerId: "learner-1",
+    sessionId: "s",
+    seq: seconds,
+    type,
+    clientTime: new Date(start + seconds * 1000).toISOString(),
+    receivedAt: new Date(start + seconds * 1000).toISOString(),
+    payload,
+  });
+
   it("separates active, hidden, idle, and open time without adding overlaps", () => {
-    const start = Date.parse("2026-11-17T01:00:00.000Z");
-    const event = (seconds: number, type: string, payload: Record<string, unknown> = {}): StoredEvent => ({
-      id: `${type}-${seconds}`,
-      learnerId: "learner-1",
-      sessionId: "s",
-      seq: seconds,
-      type,
-      clientTime: new Date(start + seconds * 1000).toISOString(),
-      receivedAt: new Date(start + seconds * 1000).toISOString(),
-      payload,
-    });
     const result = measure([
       event(0, "item_shown"),
       event(10, "audio_play_end", { playedMs: 1200 }),
@@ -312,6 +364,58 @@ describe("time measures", () => {
     expect(result.openMs).toBe(140_000);
     expect(result.audioMs).toBe(1200);
     expect(result.visits).toHaveLength(2);
+  });
+
+  it("keeps the gap after a play end during a hidden screen as hidden time, then counts time after visible again as active", () => {
+    const result = measure([
+      event(0, "item_shown"),
+      event(10, "visibility_hidden"),
+      event(12, "audio_play_end", { playedMs: 1000 }),
+      event(52, "visibility_visible"),
+      event(62, "answer_submitted"),
+    ]);
+    // 10–12초와 12–52초(40초)는 숨김, 0–10초와 52–62초는 활동.
+    expect(result.hiddenMs).toBe(42_000);
+    expect(result.activeMs).toBe(20_000);
+    expect(result.idleMs).toBe(0);
+    expect(result.audioMs).toBe(1000);
+  });
+
+  it("does not carry hidden state into a new visit after a 30-minute gap", () => {
+    const later = 10 + 31 * 60;
+    const result = measure([
+      event(0, "item_shown"),
+      event(10, "visibility_hidden"),
+      event(later, "item_shown"),
+      event(later + 20, "answer_submitted"),
+    ]);
+    expect(result.visits).toHaveLength(2);
+    expect(result.hiddenMs).toBe(0);
+    expect(result.activeMs).toBe(30_000);
+  });
+
+  it("treats study events after reopening a tab within 30 minutes as active, not hidden", () => {
+    const result = measure([
+      event(0, "visibility_hidden"),
+      event(10 * 60, "item_shown"),
+      event(10 * 60 + 20, "word_viewed"),
+    ]);
+    expect(result.hiddenMs).toBe(10 * 60_000);
+    expect(result.activeMs).toBe(20_000);
+    expect(result.idleMs).toBe(0);
+  });
+
+  it("keeps hidden time through session_end and audio_play_end until a study event arrives", () => {
+    const result = measure([
+      event(0, "visibility_hidden"),
+      event(2, "session_end"),
+      event(2 + 5 * 60, "audio_play_end", { playedMs: 800 }),
+      event(2 + 5 * 60 + 60, "word_viewed"),
+    ]);
+    expect(result.hiddenMs).toBe(2_000 + 5 * 60_000 + 60_000);
+    expect(result.activeMs).toBe(0);
+    expect(result.idleMs).toBe(0);
+    expect(result.audioMs).toBe(800);
   });
 });
 

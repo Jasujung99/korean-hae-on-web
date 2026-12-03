@@ -35,6 +35,8 @@ export type StdictEntry = {
   definition: string;
   /** 출전(source)이 없는 용례만 남긴다. */
   examples: string[];
+  /** 몇 번째 뜻인지(1부터, 품사 묶음을 이어 붙인 차례). 사전 검수 화면에서 승인한 항목에만 있다. */
+  sense_order?: number;
 };
 
 export type DictEntry = {

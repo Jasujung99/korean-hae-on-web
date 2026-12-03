@@ -2,6 +2,7 @@
 // node:* 모듈을 쓰지 않으므로 Cloudflare 워커와 브라우저에서도 그대로 불러올 수 있다.
 import { coreWords, JCJ_PSEUDOWORDS, stageZeroCells } from "./core-table.ts";
 import { COURSE_ORDER, GROUP_CHOICES, type GroupId } from "./course-order.ts";
+import type { KrdictEntry, StdictEntry } from "./dict.ts";
 import { groupPseudowords, groupStageZero, groupWords, isOtherGroup } from "./group-tables.ts";
 
 export type ContentStage = "Stage 1" | "Stage 2" | "Stage 3" | "Stage 4" | "Stage 5";
@@ -55,13 +56,24 @@ export type SnapshotAudioEntry = {
   stylePrompt: string | null;
 };
 
+/** 사전 검수 화면에서 승인해 내보낸 사전 풀이. word는 승인한 낱말(낱말이 바뀌면 쓰지 않는다). */
+export type SnapshotDictEntry = { word: string; krdict: KrdictEntry | null; stdict: StdictEntry | null };
+
 export type ContentSnapshot = {
   seq: number;
   releasedAt: string;
   items: SnapshotWord[];
   stage0: SnapshotStageZero[];
   audio: Record<string, SnapshotAudioEntry>;
+  /**
+   * 단어표 id(legacyId ?? id) → 승인한 사전 풀이. 예전 게시본과 승인한 것이 없는 판에는 없다.
+   * 여기에 없는 낱말은 정적 자료(content/dict/entries.json)의 approved 항목을 쓴다.
+   */
+  dict?: Record<string, SnapshotDictEntry>;
 };
+
+/** 게시본에 넣을 사전 승인(phoneme_dict_reviews 한 줄) */
+export type ReleaseDictApproval = { itemId: string; word: string; card: { krdict: KrdictEntry | null; stdict: StdictEntry | null } };
 
 export type ReleaseCandidateItem = SnapshotWord & { status: "draft" | "approved" | "hidden" };
 
@@ -315,13 +327,31 @@ export function voiceLabelFromKey(voiceKey: string): string {
 }
 
 /** 승인된 단어와 유효한 approved 음원으로 게시 스냅샷을 만든다. 같은 audio_id가 여럿이면 가장 최근 approved를 고른다. */
+/** 이 단어들이 쓰는 음원의 기본 id(목소리 표시 앞부분). 단어 음원은 다른 묶음의 같은 단어와 함께 쓴다. */
+export function wordAudioBases(
+  words: readonly Pick<SnapshotWord, "id" | "entryId" | "word" | "groupId" | "example" | "extraExamples">[],
+): Set<string> {
+  const bases = new Set<string>();
+  for (const word of words) {
+    bases.add(snapshotWordAudioBase(word));
+    for (const slot of exampleSlots(word)) bases.add(slot.audioBase);
+  }
+  return bases;
+}
+
+/** 목소리 표시(`--charon`, `--charon--turns`)를 뗀 음원 기본 id */
+export function audioBaseOf(audioId: string): string {
+  return audioId.split("--", 1)[0]!;
+}
+
 export function buildReleaseSnapshot(
   items: readonly ReleaseCandidateItem[],
   stage0: readonly SnapshotStageZero[],
   assets: readonly ReleaseCandidateAsset[],
   seq: number,
   releasedAt: string,
-): { snapshot: ContentSnapshot; itemCount: number; audioCount: number } {
+  dictApprovals: readonly ReleaseDictApproval[] = [],
+): { snapshot: ContentSnapshot; itemCount: number; audioCount: number; dictCount: number } {
   const approvedItems: SnapshotWord[] = items
     .filter((item) => item.status === "approved")
     .map(({ status: _status, ...rest }) => rest)
@@ -332,10 +362,12 @@ export function buildReleaseSnapshot(
   );
 
   const approvedIds = new Set(approvedItems.map((item) => item.id));
+  const approvedBases = wordAudioBases(approvedItems);
   const latestByAudioId = new Map<string, ReleaseCandidateAsset>();
   for (const asset of assets) {
     if (asset.status !== "approved" || asset.stale) continue;
-    if (asset.itemId && !approvedIds.has(asset.itemId)) continue;
+    // 숨긴 단어에 연결돼 있어도, 다른 묶음의 승인된 같은 단어가 함께 쓰는 음원이면 남긴다.
+    if (asset.itemId && !approvedIds.has(asset.itemId) && !approvedBases.has(audioBaseOf(asset.audioId))) continue;
     const prev = latestByAudioId.get(asset.audioId);
     if (!prev || assetSortTime(asset) >= assetSortTime(prev)) {
       latestByAudioId.set(asset.audioId, asset);
@@ -362,10 +394,21 @@ export function buildReleaseSnapshot(
     };
   }
 
+  // 사전 풀이: 승인된 단어 가운데 승인할 때와 낱말이 같은 것만 넣는다.
+  const approvalByItem = new Map(dictApprovals.map((row) => [row.itemId, row] as const));
+  const dict: Record<string, SnapshotDictEntry> = {};
+  for (const item of approvedItems) {
+    const approval = approvalByItem.get(item.id);
+    if (!approval || approval.word !== item.word || (!approval.card.krdict && !approval.card.stdict)) continue;
+    dict[item.legacyId ?? item.id] = { word: item.word, krdict: approval.card.krdict, stdict: approval.card.stdict };
+  }
+  const dictCount = Object.keys(dict).length;
+
   return {
-    snapshot: { seq, releasedAt, items: approvedItems, stage0: sortedStage0, audio },
+    snapshot: { seq, releasedAt, items: approvedItems, stage0: sortedStage0, audio, ...(dictCount > 0 ? { dict } : {}) },
     itemCount: approvedItems.length,
     audioCount: Object.keys(audio).length,
+    dictCount,
   };
 }
 
