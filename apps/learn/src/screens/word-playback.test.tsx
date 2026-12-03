@@ -39,7 +39,6 @@ const fixtures = vi.hoisted(() => {
     partners: [{ consonant: "ㅊ", word: "차다", audioRef: "ref-partner" }],
     dict: null,
     extraExamples: [],
-    moreExamples: [],
   };
   return {
     word,
