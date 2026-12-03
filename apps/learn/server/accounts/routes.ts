@@ -30,7 +30,7 @@ import type {
 import { exampleDetail, EXAMPLE_LEARNER } from "../preview/example.ts";
 import { buildInventory } from "../preview/inventory.ts";
 import { detail, summarize } from "../preview/observe.ts";
-import { createAttemptLimiter, deviceTokenFor, makeHasher, randomToken, type TeacherAuth } from "./auth.ts";
+import { createSharedAttemptLimiter, deviceTokenFor, makeHasher, randomToken, type TeacherAuth } from "./auth.ts";
 import { createEventCache } from "./events.ts";
 import { isLive, type AccountsRepo, type InvitationRow, type LearnerRow } from "./repo.ts";
 
@@ -133,8 +133,8 @@ export function createAccountRoutes(deps: AccountsDeps) {
     if (deps.reloadEventCache) cache.forget(learnerId);
     return cache.forLearner(learnerId);
   };
-  const limitLogin = createAttemptLimiter();
-  const limitInvite = createAttemptLimiter(30, 10 * 60_000);
+  const limitLogin = createSharedAttemptLimiter({ scope: "login", store: repo, hash });
+  const limitInvite = createSharedAttemptLimiter({ scope: "invite", store: repo, hash, limit: 30 });
   const snapshotCache = deps.contentRepo ? (deps.snapshotCache ?? createSnapshotCache(deps.contentRepo)) : null;
   let refFallback: ContentSnapshot | null = null;
   // 게시본 음원 주소(PreviewAudio)는 만들 때 음원마다 HMAC을 계산해서(약 4,900번) 비싸다. 같은 게시본이면 다시 쓴다.
@@ -235,7 +235,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
 
   // ── 첫 연결 ──────────────────────────────────────────────
   app.post("/invitations/inspect", async (c) => {
-    if (!limitInvite(clientAddress(c))) return c.json({ error: "too_many_attempts" }, 429);
+    if (!(await limitInvite(clientAddress(c)))) return c.json({ error: "too_many_attempts" }, 429);
     const body = await readJson(c);
     const token = body?.token;
     if (typeof token !== "string" || !TOKEN.test(token)) {
@@ -255,7 +255,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
   });
 
   app.post("/invitations/claim", async (c) => {
-    if (!limitInvite(clientAddress(c))) return c.json({ error: "too_many_attempts" }, 429);
+    if (!(await limitInvite(clientAddress(c)))) return c.json({ error: "too_many_attempts" }, 429);
     const body = await readJson(c);
     const token = body?.token;
     const claimKey = body?.claimKey;
@@ -342,7 +342,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
 
   // ── 교사 ────────────────────────────────────────────────
   app.post("/teacher/login", async (c) => {
-    if (!limitLogin(clientAddress(c))) return c.json({ error: "too_many_attempts" }, 429);
+    if (!(await limitLogin(clientAddress(c)))) return c.json({ error: "too_many_attempts" }, 429);
     const body = await readJson(c);
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body?.password === "string" ? body.password : "";
