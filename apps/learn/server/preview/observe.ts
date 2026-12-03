@@ -11,6 +11,8 @@ import { isSessionFinished } from "../learn/session-finished.ts";
 
 export const IDLE_MS = 30_000;
 export const VISIT_GAP_MS = 30 * 60_000;
+// 화면을 가린 뒤에도 들어올 수 있는 기록. 이 종류는 숨김 상태를 바꾸지 않는다. 그 밖의 기록은 보임으로 본다.
+const KEEP_HIDDEN = new Set(["audio_play_end", "audio_error", "session_end"]);
 const CONSONANTS = ["ㅈ", "ㅊ", "ㅉ"];
 const TIME_ZONE = "Asia/Seoul";
 
@@ -37,7 +39,8 @@ export function measure(events: StoredEvent[]) {
 
   for (let index = 0; index < sorted.length; index += 1) {
     const event = sorted[index] as StoredEvent;
-    hidden = event.type === "visibility_hidden";
+    if (event.type === "visibility_hidden") hidden = true;
+    else if (!KEEP_HIDDEN.has(event.type)) hidden = false;
     const next = sorted[index + 1];
     if (!next) {
       openMs += at(event) - visitStart;
@@ -50,6 +53,7 @@ export function measure(events: StoredEvent[]) {
       if (visitFirst) visits.push({ start: visitStart, end: at(event), first: visitFirst, last: event });
       visitStart = at(next);
       visitFirst = next;
+      hidden = false;
       continue;
     }
     if (hidden) hiddenMs += gap;
