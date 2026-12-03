@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { CoreProgressView, CourseView } from "../../../server/preview/contract.ts";
 import { previewApi } from "../../preview/api";
+import { flushEvents } from "../../preview/telemetry";
 
 export type StageNo = 1 | 2 | 3 | 4 | 5;
 
@@ -74,8 +75,11 @@ export function useCoreStages(): {
   const [course, setCourse] = useState<CourseView | null>(null);
   useEffect(() => {
     let alive = true;
-    previewApi
-      .course()
+    // 방금 본 카드가 진도에 잡히도록, 쌓인 학습 기록을 먼저 보내고 끝나길 기다린 뒤 진도를 불러온다.
+    // 보내기가 실패해도 진도 불러오기는 막지 않는다(실패 처리와 재시도는 telemetry가 맡는다).
+    flushEvents()
+      .catch(() => {})
+      .then(() => previewApi.course())
       .then((view) => {
         if (alive) setCourse(view);
       })

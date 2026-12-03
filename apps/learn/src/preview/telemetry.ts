@@ -6,7 +6,8 @@ import { makeId, PreviewApiError, previewApi } from "./api";
 let seq = 0;
 let sessionId: string | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
-let inflight = false;
+// 지금 보내는 중인 전송. 끝나면 보냈는지(true)·못 보냈는지(false)를 알려 주고 절대 거부되지 않는다.
+let sending: Promise<boolean> | null = null;
 const queue: ClientEvent[] = [];
 
 export function setTelemetrySession(id: string | null) {
@@ -39,24 +40,44 @@ function schedule(delay = 1200) {
   }, delay);
 }
 
-export async function flushEvents(keepalive = false): Promise<void> {
-  if (inflight || queue.length === 0) return;
-  inflight = true;
+/** 한 묶음(최대 50개)을 보낸다. 실패 처리는 예전과 같다: 연결이 끊겼으면(401) 버리고, 그 밖에는 다시 쌓아 4초 뒤 재시도한다. */
+function sendBatch(keepalive: boolean): Promise<boolean> {
   const batch = queue.splice(0, 50);
-  try {
-    await previewApi.events(batch, keepalive);
-  } catch (error) {
-    // 기기 연결이 끊겼으면(401) 더 보내지 않는다. 그 밖의 실패는 잠시 뒤 다시 보낸다.
-    if (error instanceof PreviewApiError && error.status === 401) {
-      queue.length = 0;
-    } else {
-      queue.unshift(...batch);
-      schedule(4000);
+  const run = (async () => {
+    try {
+      await previewApi.events(batch, keepalive);
+      return true;
+    } catch (error) {
+      // 기기 연결이 끊겼으면(401) 더 보내지 않는다. 그 밖의 실패는 잠시 뒤 다시 보낸다.
+      if (error instanceof PreviewApiError && error.status === 401) {
+        queue.length = 0;
+      } else {
+        queue.unshift(...batch);
+        schedule(4000);
+      }
+      return false;
+    } finally {
+      sending = null;
     }
-  } finally {
-    inflight = false;
+  })();
+  sending = run;
+  return run;
+}
+
+/**
+ * 쌓인 기록을 지금 보내고, 다 보낼 때까지 기다린다. 예약된 전송은 취소하고 바로 보낸다.
+ * 이미 보내는 중이면 그 전송이 끝나길 기다린 뒤 그사이 쌓인 기록까지 이어서 보낸다.
+ * 보내지 못해도 거부하지 않는다(재시도는 sendBatch가 예약한다). 실패하면 더 밀어붙이지 않고 돌아온다.
+ */
+export async function flushEvents(keepalive = false): Promise<void> {
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
   }
-  if (queue.length > 0) schedule();
+  let ok = true;
+  while (ok && (sending || queue.length > 0)) {
+    ok = sending ? await sending : await sendBatch(keepalive);
+  }
 }
 
 export function pendingEvents(): number {
