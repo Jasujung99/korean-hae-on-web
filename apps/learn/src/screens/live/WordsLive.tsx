@@ -54,7 +54,6 @@ export function WordsLive() {
     );
   }
 
-  const saved = practice.saved.includes(word.id);
   const busy = practice.playing !== null;
   const play = (key: string, ref: string | null, role: "word" | "example" | "example_more", label: string) => {
     setActive(key);
@@ -174,9 +173,7 @@ export function WordsLive() {
             <p className="muted">{word.related}</p>
           </div>
         ) : null}
-        <button type="button" className={saved ? undefined : "primary"} onClick={() => practice.toggleWord(word.id)}>
-          {saved ? "✓ 내 단어에 담았어요" : "내 단어에 담기"}
-        </button>
+        {/* '내 단어에 담기'는 아직 서버에 저장되지 않아 새로고침하면 사라진다. 저장을 만들 때까지 숨긴다. */}
       </section>
     </LearnerFrame>
   );
