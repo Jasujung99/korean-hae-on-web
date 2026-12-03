@@ -16,6 +16,9 @@ import type { PreviewAudio } from "../preview/audio.ts";
 import { createPackedAudio, createR2AudioSource, EMPTY_MANIFEST } from "./packed-audio.ts";
 import { createR2AudioStore, type R2AudioBucket } from "./r2-audio-store.ts";
 
+/** Cloudflare의 ExecutionContext 중 앱이 쓰는 부분 */
+type WorkerContext = Parameters<ReturnType<typeof createLearnApp>["fetch"]>[2];
+
 type AssetFetcher = { fetch(input: Request | string): Promise<Response> };
 type R2Bucket = Parameters<ReturnType<typeof createR2AudioSource>>[0] & R2AudioBucket;
 
@@ -121,14 +124,15 @@ function buildApp(env: CloudEnv): ReadyApp {
 }
 
 export default {
-  async fetch(request: Request, env: CloudEnv): Promise<Response> {
+  async fetch(request: Request, env: CloudEnv, ctx?: WorkerContext): Promise<Response> {
     const url = new URL(request.url);
 
     if (url.pathname.startsWith("/api/") || url.pathname === "/robots.txt") {
       try {
         const ready = getApp(env);
         await ready.refreshAudio(env);
-        return await ready.app.fetch(request);
+        // ctx를 넘겨 라우트가 응답 뒤에 끝낼 일(기기 최근 접속 시각 등)을 waitUntil에 올릴 수 있게 한다.
+        return await ready.app.fetch(request, env, ctx);
       } catch {
         console.error("learn worker: configuration error");
         return documentHeaders(Response.json({ error: "internal" }, { status: 500 }));

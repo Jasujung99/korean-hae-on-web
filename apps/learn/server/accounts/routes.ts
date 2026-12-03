@@ -123,6 +123,20 @@ function deviceLabel(userAgent: string | undefined): string {
   return `${os} · ${app}`;
 }
 
+/**
+ * 응답이 나간 뒤에도 끝까지 돌아야 하는 작업(예: 기기 최근 접속 시각 갱신)을 등록한다. 실패는 삼키고 응답을 기다리게 하지 않는다.
+ * Cloudflare 워커에서는 executionCtx.waitUntil에 올려야 응답 뒤에 요청이 취소되지 않는다.
+ * 로컬 Node·시험에서는 executionCtx가 없어 Hono가 getter에서 예외를 던지므로, 그때는 예전처럼 띄워만 둔다.
+ */
+function runInBackground(c: Context, work: Promise<unknown>): void {
+  const settled = work.catch(() => {});
+  try {
+    c.executionCtx.waitUntil(settled);
+  } catch {
+    void settled;
+  }
+}
+
 export function createAccountRoutes(deps: AccountsDeps) {
   const { repo, auth, audio } = deps;
   const now = deps.now ?? (() => new Date());
@@ -297,7 +311,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
   app.get("/me", async (c) => {
     const found = await currentLearner(c);
     if (!found) return c.json({ error: "not_connected" }, 401);
-    void repo.touchDeviceSession(found.sessionId).catch(() => {});
+    runInBackground(c, repo.touchDeviceSession(found.sessionId));
     return c.json(await meView(found.learner));
   });
 
