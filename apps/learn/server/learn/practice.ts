@@ -34,6 +34,7 @@ import {
   CLIENT_EVENT_TYPES,
   type AbxAnswerResult,
   type AnswerResult,
+  type CoreProgressView,
   type CourseView,
   type ItemView,
   type ListenView,
@@ -284,7 +285,7 @@ export function createPracticeRoutes(deps: {
         status: group.status === "practice" && practiceAudioReady(s.audio) ? "practice" : "planned",
         stages: group.stages,
       })),
-      progress: { stage1Done: stage1Done(s.snapshot, s.events()) },
+      progress: coreProgress(s.snapshot, s.events(), now()),
     };
     return c.json(view);
   });
@@ -587,10 +588,62 @@ export function createPracticeRoutes(deps: {
   return app;
 }
 
-/** 1단계 마지막 낱말(새 단어 목록 끝)을 한 번이라도 열었으면 1단계를 마친 것으로 본다. */
-export function stage1Done(snapshot: ContentSnapshot, events: ReadonlyArray<{ type: string; payload: Record<string, unknown> }>): boolean {
-  const last = practiceWords(snapshot).at(-1)?.id;
-  return !!last && events.some((event) => event.type === "word_viewed" && event.payload.wordId === last);
+const CORE_STAGE_KEYS = ["Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5"] as const;
+
+/** 한국 시각 날짜(YYYY-MM-DD). 학습자가 다른 나라에 있어도 하루를 같은 기준으로 나눈다. */
+function seoulDay(iso: string): string | null {
+  const time = Date.parse(iso);
+  return Number.isNaN(time) ? null : new Date(time + 9 * 3600_000).toISOString().slice(0, 10);
+}
+
+/**
+ * ㅈ·ㅊ·ㅉ 새 단어 진도. 단계마다 카드를 한 번이라도 열었는지(word_viewed) 센다.
+ * 1단계는 카드를 모두 열어 봐야 마친 것으로 보고, 다섯 단계 카드를 모두 보면 다음 묶음으로 넘어갈 수 있다.
+ */
+export function coreProgress(
+  snapshot: ContentSnapshot,
+  events: ReadonlyArray<Pick<StoredEvent, "type" | "sessionId" | "payload" | "receivedAt">>,
+  now: Date,
+): CoreProgressView {
+  const viewed = new Set<string>();
+  const today = seoulDay(now.toISOString());
+  const todayViewed = new Set<string>();
+  const days = new Set<string>();
+  for (const event of events) {
+    const day = seoulDay(event.receivedAt);
+    if (day) days.add(day);
+    if (event.type !== "word_viewed" || typeof event.payload.wordId !== "string") continue;
+    viewed.add(event.payload.wordId);
+    if (day === today) todayViewed.add(event.payload.wordId);
+  }
+  const plans = CORE_STAGE_KEYS.map((key) => stageWordPlan(key, snapshot));
+  const stages = plans.map((cards, index) => ({
+    no: index + 1,
+    seen: cards.filter((card) => viewed.has(card.id)).length,
+    total: cards.length,
+    firstUnseen: cards.find((card) => !viewed.has(card.id))?.id ?? null,
+  }));
+  const cardIds = new Set(plans.flat().map((card) => card.id));
+  const seen = stages.reduce((sum, row) => sum + row.seen, 0);
+  const total = stages.reduce((sum, row) => sum + row.total, 0);
+  const quizRounds = events.filter(
+    (event) =>
+      event.type === "session_planned" &&
+      isSessionFinished(event.sessionId, (event.payload.itemIds as string[] | undefined) ?? [], events),
+  ).length;
+  const first = stages[0];
+  return {
+    stage1Done: !!first && first.total > 0 && first.seen === first.total,
+    stages,
+    seen,
+    total,
+    allSeen: total > 0 && seen === total,
+    history: {
+      days: days.size,
+      todayCards: [...todayViewed].filter((id) => cardIds.has(id)).length,
+      quizRounds,
+    },
+  };
 }
 
 /** 음원 응답. 연결된 학습자나 교사만 받는다(앞단에서 확인). */

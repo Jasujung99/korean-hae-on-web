@@ -1626,3 +1626,257 @@ b.p3 {
 .c-voice-btn.is-example .play-icon {
   color: color-mix(in srgb, var(--lavender-ink) 75%, var(--paper));
 }
+
+/* 학습 리포트 시안 R6a: 덩어리마다 가는 줄로 나누고, 본 단어 카드는 점수와 같은 꼴로 */
+.c-report-blk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.c-report-blk + .c-report-blk {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line-strong);
+}
+
+.c-report-blk .c-sum {
+  padding: var(--space-2) 0;
+}
+
+.c-ticks li {
+  display: block;
+}
+
+.c-ticks a {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.c-ticks b {
+  color: var(--ink-muted);
+  font: 400 13px/20px var(--font-serif);
+}
+
+.c-ticks em {
+  color: var(--ink-muted);
+  text-align: right;
+}
+
+.c-ticks .is-full b,
+.c-ticks .is-full em {
+  color: var(--olive);
+}
+
+.c-tick-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.c-tick-row i {
+  flex: 0 0 3px;
+  width: 3px;
+  height: 14px;
+  border-radius: 1.5px;
+  background: var(--wash-sage);
+}
+
+.c-tick-row i.on {
+  background: var(--olive);
+}
+
+.c-hist {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.c-hist p {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: var(--space-3) var(--space-1);
+}
+
+.c-hist p + p {
+  border-left: 1px solid var(--line);
+}
+
+.c-hist strong {
+  color: var(--olive);
+  font: 700 24px/28px var(--font-latin);
+}
+
+.c-hist small {
+  margin-left: 1px;
+  color: var(--ink-muted);
+  font: 400 13px/18px var(--font-serif);
+}
+
+.c-route {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--wash-sage);
+}
+
+.c-route b {
+  color: var(--olive);
+}
+
+.c-steps {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.c-step-wrap {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+}
+
+.c-step-wrap .c-stage-dot {
+  flex: 0 0 22px;
+  margin-top: 0;
+}
+
+.c-step-seg {
+  flex: 1 1 auto;
+  height: 2px;
+  margin: 0 4px;
+  border-radius: 1px;
+  background: var(--line-strong);
+}
+
+.c-step-seg.is-on {
+  background: var(--olive);
+}
+
+.c-step-seg.is-dash {
+  height: 0;
+  border-top: 2px dashed var(--line-strong);
+  border-radius: 0;
+  background: none;
+}
+
+.c-step-dest {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.c-step-lock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px dashed var(--ink-muted);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink-muted);
+}
+
+.c-step-lock svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+.c-step-dest b {
+  color: var(--ink-muted);
+  font: 600 13px/1 var(--font-serif);
+  white-space: nowrap;
+}
+
+.c-step-dest.is-open .c-step-lock {
+  border: 1px solid var(--olive);
+  background: var(--olive);
+  color: var(--paper);
+}
+
+.c-step-dest.is-open b {
+  color: var(--olive);
+}
+
+.c-todo {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.c-todo a,
+.c-todo button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-3) 0;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.c-todo strong {
+  display: block;
+  font: 700 17px/26px var(--font-serif);
+}
+
+.c-todo small {
+  display: block;
+  color: var(--ink-muted);
+  font: var(--text-doc-label);
+}
+
+.c-todo-arr {
+  color: var(--olive);
+  font: 400 24px/1 var(--font-latin);
+}
+
+.c-todo .is-go {
+  margin-bottom: var(--space-1);
+  padding: var(--space-3) var(--space-4) var(--space-3) 20px;
+  border-bottom: 0;
+  background: var(--olive);
+  color: var(--on-olive);
+}
+
+.c-todo .is-go strong {
+  font-weight: 500;
+}
+
+.c-todo .is-go small,
+.c-todo .is-go .c-todo-arr {
+  color: var(--on-olive);
+}
+
+.c-todo .is-end strong {
+  color: var(--ink-muted);
+  font-weight: 400;
+}

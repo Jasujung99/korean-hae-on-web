@@ -6,7 +6,7 @@ import { createEventCache } from "../accounts/events.ts";
 import { createMemoryRepo } from "../accounts/memory-repo.ts";
 import { createTestAccounts, type TestApp } from "../accounts/test-kit.ts";
 import { createFixtureAudio } from "../preview/audio.ts";
-import type { SessionView } from "../preview/contract.ts";
+import type { CourseView, SessionView } from "../preview/contract.ts";
 import { measure } from "../preview/observe.ts";
 import type { StoredEvent } from "../preview/store.ts";
 import { createPracticeRoutes, type LearnVars } from "./practice.ts";
@@ -269,20 +269,38 @@ describe("preview API", () => {
     }
     expect((await words("/api/learn/words?stage=x")).words.map((row) => row.id)).toEqual(stage1.map((row) => row.id));
 
-    const course = () => app.request("/api/learn/course").then((res) => res.json() as Promise<{ progress?: { stage1Done: boolean } }>);
-    expect((await course()).progress).toEqual({ stage1Done: false });
+    const course = () => app.request("/api/learn/course").then((res) => res.json() as Promise<CourseView>);
+    const start = (await course()).progress!;
+    expect(start.stage1Done).toBe(false);
+    expect(start.seen).toBe(0);
+    expect(start.stages.map((row) => row.no)).toEqual([1, 2, 3, 4, 5]);
+    expect(start.stages[0]).toMatchObject({ seen: 0, total: stage1.length, firstUnseen: stage1[0]!.id });
+    expect(start.total).toBe(start.stages.reduce((sum, row) => sum + row.total, 0));
+    expect(start.allSeen).toBe(false);
+    expect(start.history).toEqual({ days: 0, todayCards: 0, quizRounds: 0 });
+
     const viewed = (seq: number, wordId: string) => ({
-      id: `event-00${seq}0-word`,
+      id: `event-${String(seq).padStart(4, "0")}-word`,
       sessionId: null,
       seq,
       type: "word_viewed",
       clientTime: new Date().toISOString(),
       payload: { wordId },
     });
-    await post(app, "/api/learn/events", { events: [viewed(1, stage1[0]!.id)] });
-    expect((await course()).progress).toEqual({ stage1Done: false });
-    await post(app, "/api/learn/events", { events: [viewed(2, stage1.at(-1)!.id)] });
-    expect((await course()).progress).toEqual({ stage1Done: true });
+    // 마지막 낱말만 열어서는 1단계를 마친 것이 아니다(카드를 모두 봐야 한다).
+    await post(app, "/api/learn/events", { events: [viewed(1, stage1.at(-1)!.id), viewed(2, stage1.at(-1)!.id)] });
+    const one = (await course()).progress!;
+    expect(one.stage1Done).toBe(false);
+    expect(one.stages[0]).toMatchObject({ seen: 1, firstUnseen: stage1[0]!.id });
+    expect(one.history).toMatchObject({ days: 1, todayCards: 1 });
+
+    await post(app, "/api/learn/events", { events: stage1.map((row, index) => viewed(10 + index, row.id)) });
+    const all1 = (await course()).progress!;
+    expect(all1.stage1Done).toBe(true);
+    expect(all1.stages[0]).toMatchObject({ seen: stage1.length, firstUnseen: null });
+    expect(all1.seen).toBe(stage1.length);
+    expect(all1.history.todayCards).toBe(stage1.length);
+    expect(all1.allSeen).toBe(false);
   });
 
   it("plays the learner's chosen practice voice and falls back to the draft file when it is missing", async () => {

@@ -1,7 +1,7 @@
 // ㅈ·ㅊ·ㅉ 새 단어 단계. 1-A·1-B는 학습자에게 '1단계' 하나로 보인다.
 // 다섯 단계 모두 결과와 상관없이 낱말 화면을 연다(2026-12-02 결정: 기준을 못 넘어도 다음 단계를 열 수 있게).
 import { useEffect, useState } from "react";
-import type { CourseView } from "../../../server/preview/contract.ts";
+import type { CoreProgressView, CourseView } from "../../../server/preview/contract.ts";
 import { previewApi } from "../../preview/api";
 
 export type StageNo = 1 | 2 | 3 | 4 | 5;
@@ -64,10 +64,11 @@ export function nextGroupOf(course: CourseView | null): { label: string; ready: 
   return next ? { label: next.label, ready: next.status === "practice" } : null;
 }
 
-/** 단계 다섯 줄과, 1단계 마지막 낱말을 본 적이 있는지(서버가 학습 기록 word_viewed로 센다). */
+/** 단계 다섯 줄과 학습자 진도(1단계 카드를 모두 봤는지, 단계별 본 카드 수 — 서버가 학습 기록 word_viewed로 센다). */
 export function useCoreStages(): {
   rows: StageRow[];
   stage1Done: boolean;
+  progress: CoreProgressView | null;
   nextGroup: { label: string; ready: boolean } | null;
 } | null {
   const [course, setCourse] = useState<CourseView | null>(null);
@@ -84,5 +85,12 @@ export function useCoreStages(): {
     };
   }, []);
   const rows = coreStageRows(course);
-  return rows ? { rows, stage1Done: course?.progress?.stage1Done === true, nextGroup: nextGroupOf(course) } : null;
+  return rows
+    ? {
+        rows,
+        stage1Done: course?.progress?.stage1Done === true,
+        progress: Array.isArray(course?.progress?.stages) ? course.progress : null,
+        nextGroup: nextGroupOf(course),
+      }
+    : null;
 }
