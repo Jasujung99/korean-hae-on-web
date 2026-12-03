@@ -1,7 +1,7 @@
 -- #14 교사 로그인·초대 시도 제한을 isolate 밖으로 세기 위한 초안.
 -- 어린이 앱과 같은 데이터베이스이므로 phoneme_ 접두사 객체만 추가한다.
 -- 기존 테이블·정책·역할 함수는 바꾸지 않고, 외래 키도 만들지 않는다.
--- 원격 데이터베이스에는 적용하지 않았다. 적용은 사용자 승인 뒤에 한다.
+-- 2026-12-04 사용자 승인 뒤 운영 데이터베이스에 적용했다(supabase db push).
 
 create table public.phoneme_rate_limits (
   key text not null check (char_length(key) between 1 and 200),
