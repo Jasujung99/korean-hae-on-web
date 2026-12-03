@@ -344,14 +344,26 @@ export function createAccountRoutes(deps: AccountsDeps) {
   app.route("/learn", learn);
 
   // 음원: 연결된 학습자나 로그인한 교사만.
+  // 학습자는 게시본 음원에서만 받는다. 기본 음원 목록(R2 전체, 초안·거절 포함)으로 폴백하는 건 교사뿐이다
+  // (교사 '만든 음원'·검수 화면이 쓴다). 학습자·교사 쿠키가 함께 있으면 교사로 본다.
   app.get("/sound/:ref", async (c) => {
-    if (!(await currentLearner(c)) && !(await currentTeacher(c))) return c.json({ error: "not_connected" }, 401);
+    const learner = await currentLearner(c);
+    const teacher = await currentTeacher(c);
+    if (!learner && !teacher) return c.json({ error: "not_connected" }, 401);
     const ref = c.req.param("ref");
     const { audio: resolvedAudio } = await resolveContent();
     const body =
-      (await serveAudio(resolvedAudio, ref)) ?? (resolvedAudio !== audio ? await serveAudio(audio, ref) : null);
+      (await serveAudio(resolvedAudio, ref)) ??
+      (teacher && resolvedAudio !== audio ? await serveAudio(audio, ref) : null);
     if (!body) return c.json({ error: "audio_not_ready", display: "아직 준비 중" }, 404);
     return c.body(body.bytes.slice().buffer, 200, { "content-type": body.type, "cache-control": "private, max-age=3600" });
+  });
+
+  // 배포본 음원 주소(/api/audio/:id, server/app.ts)는 계정이 설정된 앱에서는 연결된 학습자나 로그인한 교사만 받는다.
+  // 이 앞단을 통과하면 app.ts의 처리기가 이어서 응답한다(계정이 없는 로컬 미리보기에서는 이 앞단이 없다).
+  app.use("/audio/:id", async (c, next) => {
+    if (!(await currentLearner(c)) && !(await currentTeacher(c))) return c.json({ error: "not_connected" }, 401);
+    await next();
   });
 
   // ── 교사 ────────────────────────────────────────────────
