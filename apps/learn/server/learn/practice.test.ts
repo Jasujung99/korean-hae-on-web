@@ -393,6 +393,30 @@ describe("time measures", () => {
     expect(result.hiddenMs).toBe(0);
     expect(result.activeMs).toBe(30_000);
   });
+
+  it("treats study events after reopening a tab within 30 minutes as active, not hidden", () => {
+    const result = measure([
+      event(0, "visibility_hidden"),
+      event(10 * 60, "item_shown"),
+      event(10 * 60 + 20, "word_viewed"),
+    ]);
+    expect(result.hiddenMs).toBe(10 * 60_000);
+    expect(result.activeMs).toBe(20_000);
+    expect(result.idleMs).toBe(0);
+  });
+
+  it("keeps hidden time through session_end and audio_play_end until a study event arrives", () => {
+    const result = measure([
+      event(0, "visibility_hidden"),
+      event(2, "session_end"),
+      event(2 + 5 * 60, "audio_play_end", { playedMs: 800 }),
+      event(2 + 5 * 60 + 60, "word_viewed"),
+    ]);
+    expect(result.hiddenMs).toBe(2_000 + 5 * 60_000 + 60_000);
+    expect(result.activeMs).toBe(0);
+    expect(result.idleMs).toBe(0);
+    expect(result.audioMs).toBe(800);
+  });
 });
 
 describe("word contrast items", () => {
