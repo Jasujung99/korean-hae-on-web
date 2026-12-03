@@ -1735,7 +1735,7 @@ b.p3 {
   color: var(--olive);
 }
 
-.c-steps {
+.c-route-steps {
   display: flex;
   align-items: center;
   margin: 0;

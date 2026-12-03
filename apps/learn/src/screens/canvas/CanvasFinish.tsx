@@ -167,7 +167,7 @@ export function CanvasFinish() {
             {progress ? (
               <div className="c-route">
                 <ol
-                  className="c-steps"
+                  className="c-route-steps"
                   aria-label={
                     nowStage
                       ? `5단계 가운데 ${progress.stages.filter((row) => row.seen === row.total).length}단계 마침, ${nowStage.no}단계 차례`
