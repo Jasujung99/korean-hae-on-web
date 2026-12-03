@@ -1,14 +1,16 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { usePractice } from "../../preview/PracticeContext";
 import { useLearner } from "../../preview/settings";
 import { ScreenTitle } from "../../ui";
 import { Sticker, StripLink } from "./parts";
+import { StageLine } from "./StageLine";
 
 export function CanvasHome() {
   const practice = usePractice();
   const learner = useLearner();
   const navigate = useNavigate();
+  const [wordsOpen, setWordsOpen] = useState(false);
 
   useEffect(() => {
     practice.ensureSession();
@@ -48,15 +50,38 @@ export function CanvasHome() {
         ))}
       </div>
       <ol className="c-steps">
-        {steps.map((step) => (
-          <li key={step.num}>
-            <Link to={step.to}>
-              <span className="c-num">{step.num}</span>
-              <strong>{step.title}</strong>
-              <small>{step.num === "01" && started ? `${answered} / ${total} 이어서` : step.note}</small>
-            </Link>
-          </li>
-        ))}
+        {steps.map((step) =>
+          step.num === "03" ? (
+            // 03 새 단어는 누르면 그 자리 아래로 다섯 단계가 펼쳐진다.
+            <li key={step.num}>
+              <button
+                type="button"
+                className="c-step-toggle"
+                aria-expanded={wordsOpen}
+                aria-controls="c-stage-line"
+                onClick={() => setWordsOpen((open) => !open)}
+              >
+                <span className="c-num">{step.num}</span>
+                <strong>{step.title}</strong>
+                <small className="c-step-more">
+                  {step.note}
+                  <svg className={wordsOpen ? "c-chev is-up" : "c-chev"} viewBox="0 0 12 12" aria-hidden="true">
+                    <path d="M2.5 4.5 6 8 9.5 4.5" />
+                  </svg>
+                </small>
+              </button>
+              {wordsOpen ? <StageLine id="c-stage-line" /> : null}
+            </li>
+          ) : (
+            <li key={step.num}>
+              <Link to={step.to}>
+                <span className="c-num">{step.num}</span>
+                <strong>{step.title}</strong>
+                <small>{step.num === "01" && started ? `${answered} / ${total} 이어서` : step.note}</small>
+              </Link>
+            </li>
+          ),
+        )}
       </ol>
       <div className="c-sticker-row">
         <Sticker>나답게, 천천히</Sticker>

@@ -48,6 +48,7 @@ const year = new Date().getFullYear();
     <div class="page">
       <header class="site-header">
         <HaeonLogo />
+        <slot name="header" />
       </header>
       <main class="site-main">
         <slot />
@@ -70,6 +71,10 @@ const year = new Date().getFullYear();
   }
 
   .site-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
     padding: 42px 84px 0;
   }
 

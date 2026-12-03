@@ -1,0 +1,232 @@
+---
+import { site } from "../lib/site";
+
+/**
+ * 해온 방(bang.haeonkorean.com) 입구.
+ * - door: PC 첫 화면. 방 전체 화면 캡처.
+ * - card: 휴대폰 첫 화면. 대화 창 캡처.
+ * - text: 맛보기(/sori/). 글만.
+ * 캡처 속 대화는 예시다(실제 학습자 글이 아니다).
+ */
+interface Props {
+  look: "door" | "card" | "text";
+}
+
+const { look } = Astro.props;
+---
+
+<a class:list={["room", `room--${look}`]} href={site.links.room}>
+  <div class="room-text">
+    <p class="room-kicker">
+      <span><span class="room-numeral" lang="en">03</span>함께 공부하기</span>
+      <span class="room-tag">시험 운영 중</span>
+    </p>
+    <h2 class="room-title">같이 말하고, <br class="room-break" />같이 집중해요.</h2>
+    {look === "door" && <p class="room-latin" lang="en">Study together, quietly.</p>}
+    <p class="room-body">한국어로 이야기하고 함께 집중하는 방이에요.</p>
+    <p class="room-meta">이메일 없이<span aria-hidden="true">/</span>이름만 정하고<span aria-hidden="true">/</span>만&nbsp;18세&nbsp;이상</p>
+    <span class="room-go">방에 들어가기 <span aria-hidden="true">↗</span></span>
+  </div>
+  {
+    look === "door" && (
+      <div class="room-shot">
+        <img src="/room/room-pc.png" width="968" height="620" loading="lazy" decoding="async" alt="해온 방 화면 예시. 대화 창, 지금 여기, 공동 책장, 집중 타이머가 보여요." />
+      </div>
+    )
+  }
+  {
+    look === "card" && (
+      <div class="room-shot">
+        <img src="/room/room-chat.png" width="336" height="248" loading="lazy" decoding="async" alt="해온 방 대화 예시. 해온이 하루 중 제일 편안한 순간을 묻고, 미나와 유키가 답해요." />
+      </div>
+    )
+  }
+</a>
+
+<style>
+  .room {
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-serif);
+    word-break: keep-all;
+    transition: background 0.4s ease;
+  }
+
+  .room:hover {
+    background: var(--wash-sage);
+    color: var(--ink);
+  }
+
+  .room:focus-visible {
+    outline: 2px solid var(--olive);
+    outline-offset: 2px;
+  }
+
+  .room p,
+  .room h2 {
+    margin: 0;
+  }
+
+  .room-text {
+    display: flex;
+    flex-direction: column;
+    padding: 22px 20px;
+  }
+
+  .room .room-kicker {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px 8px;
+    font: 500 15px/22px var(--font-serif);
+  }
+
+  .room-numeral {
+    margin-right: 6px;
+    color: var(--olive);
+    font: 500 17px/1 var(--font-latin);
+  }
+
+  .room-tag {
+    flex: none;
+    padding: 0 6px;
+    border: 1px solid var(--lavender-ink);
+    color: var(--lavender-ink);
+    font: 400 12px/18px var(--font-serif);
+  }
+
+  .room .room-title {
+    margin-top: 12px;
+    font: 600 22px/32px var(--font-serif);
+  }
+
+  .room-break {
+    display: none;
+  }
+
+  .room .room-latin {
+    margin-top: 4px;
+    color: var(--ink-muted);
+    font: 400 17px/24px var(--font-latin);
+  }
+
+  .room .room-body {
+    margin-top: 6px;
+    color: var(--ink-muted);
+    font: 400 15px/24px var(--font-serif);
+  }
+
+  .room .room-meta {
+    margin: 8px 0 16px;
+    font: 400 14px/22px var(--font-serif);
+  }
+
+  .room-meta span {
+    margin: 0 6px;
+    color: var(--line-strong);
+  }
+
+  .room-go {
+    position: relative;
+    align-self: flex-start;
+    padding-bottom: 6px;
+    color: var(--olive);
+    font: 500 16px/24px var(--font-serif);
+  }
+
+  .room-go::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 18px;
+    height: 1.5px;
+    background: var(--olive);
+    transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .room:hover .room-go::after,
+  .room:focus-visible .room-go::after {
+    width: 100%;
+  }
+
+  .room-shot img {
+    display: block;
+    height: auto;
+  }
+
+  /* 휴대폰: 카드 아래에 대화 창이 바닥까지 이어진다. */
+  .room--card .room-shot {
+    margin: 0 10px;
+  }
+
+  .room--card .room-shot img {
+    width: 336px;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+
+  /* PC: 왼쪽 글, 오른쪽 방 전체 화면. */
+  .room--door {
+    display: flex;
+    align-items: stretch;
+    gap: 40px;
+    padding: 32px;
+  }
+
+  .room--door .room-text {
+    flex: 1 1 240px;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .room--door .room-kicker {
+    justify-content: flex-start;
+    gap: 4px 12px;
+    font: 500 16px/24px var(--font-serif);
+  }
+
+  .room--door .room-numeral {
+    font-size: 18px;
+  }
+
+  .room--door .room-title {
+    margin-top: auto;
+    padding-top: 28px;
+    font: 600 24px/34px var(--font-serif);
+  }
+
+  .room--door .room-break {
+    display: inline;
+  }
+
+  .room--door .room-body {
+    margin-top: 14px;
+  }
+
+  .room--door .room-meta {
+    margin: 6px 0 24px;
+  }
+
+  .room--door .room-shot {
+    flex: 0 1 680px;
+    align-self: center;
+    border: 1px solid var(--ink);
+  }
+
+  .room--door .room-shot img {
+    width: 100%;
+  }
+
+  @media (max-width: 1100px) {
+    .room--door {
+      gap: 28px;
+      padding: 28px;
+    }
+  }
+</style>

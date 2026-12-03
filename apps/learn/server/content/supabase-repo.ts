@@ -18,12 +18,31 @@ import {
   type ContentProposalStatus,
   type ContentReleaseRow,
   type ContentRepo,
+  type DictReviewCard,
+  type DictReviewRow,
   type NewAudioAssetInput,
   type ReplaceMarkRow,
   type StageZeroRow,
 } from "./repo.ts";
 
 type Row = Record<string, unknown>;
+
+const optionalInt = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value));
+
+function dictReviewFrom(row: Row): DictReviewRow {
+  const card = (row.card && typeof row.card === "object" ? row.card : {}) as Partial<DictReviewCard>;
+  return {
+    itemId: String(row.item_id),
+    word: String(row.word ?? ""),
+    krdictCode: optionalInt(row.krdict_code),
+    krdictSense: optionalInt(row.krdict_sense),
+    stdictCode: optionalInt(row.stdict_code),
+    stdictSense: optionalInt(row.stdict_sense),
+    card: { krdict: card.krdict ?? null, stdict: card.stdict ?? null },
+    decidedBy: (row.decided_by as string | null) ?? null,
+    decidedAt: String(row.decided_at),
+  };
+}
 
 export function isMissingContentTableError(error: unknown): boolean {
   if (!(error instanceof DbError)) return false;
@@ -453,6 +472,11 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
       const rows = await call("GET", "phoneme_content_releases?order=seq.desc&limit=1");
       return rows[0] ? releaseFrom(rows[0]) : null;
     },
+    async latestReleaseSeq() {
+      const rows = await call("GET", "phoneme_content_releases?select=seq&order=seq.desc&limit=1");
+      const seq = Number(rows[0]?.seq);
+      return Number.isFinite(seq) ? seq : null;
+    },
     async createRelease(input) {
       const latest = await this.latestRelease();
       const nextSeq = (latest?.seq ?? 0) + 1;
@@ -630,7 +654,8 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
       const rows = await selectAll("phoneme_audio_replace_marks?order=created_at.asc,id.asc");
       return rows.map((row) => ({
         id: String(row.id),
-        itemId: String(row.item_id),
+        itemId: row.item_id ? String(row.item_id) : null,
+        partnerWord: String(row.partner_word ?? ""),
         kind: row.kind as ReplaceMarkRow["kind"],
         exampleIndex: Number(row.example_index ?? 1),
         voiceKey: String(row.voice_key),
@@ -639,13 +664,14 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
       }));
     },
     async addReplaceMark(target, markedBy) {
-      if (!/^[0-9a-f-]{36}$/i.test(target.itemId)) return;
+      if (target.itemId !== null && !/^[0-9a-f-]{36}$/i.test(target.itemId)) return;
       await call(
         "POST",
-        "phoneme_audio_replace_marks?on_conflict=item_id,kind,example_index,voice_key",
+        "phoneme_audio_replace_marks?on_conflict=item_id,partner_word,kind,example_index,voice_key",
         [
           {
             item_id: target.itemId,
+            partner_word: target.partnerWord,
             kind: target.kind,
             example_index: target.exampleIndex,
             voice_key: target.voiceKey,
@@ -656,10 +682,14 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
       );
     },
     async removeReplaceMark(target) {
-      if (!/^[0-9a-f-]{36}$/i.test(target.itemId)) return 0;
+      if (target.itemId !== null && !/^[0-9a-f-]{36}$/i.test(target.itemId)) return 0;
+      const who =
+        target.itemId !== null
+          ? `item_id=eq.${target.itemId}`
+          : `item_id=is.null&partner_word=eq.${encodeURIComponent(target.partnerWord)}`;
       const rows = await call(
         "DELETE",
-        `phoneme_audio_replace_marks?item_id=eq.${target.itemId}&kind=eq.${encodeURIComponent(target.kind)}&example_index=eq.${target.exampleIndex}&voice_key=eq.${encodeURIComponent(target.voiceKey)}`,
+        `phoneme_audio_replace_marks?${who}&kind=eq.${encodeURIComponent(target.kind)}&example_index=eq.${target.exampleIndex}&voice_key=eq.${encodeURIComponent(target.voiceKey)}`,
         undefined,
         "return=representation",
       );
@@ -667,6 +697,37 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
     },
     async clearReplaceMarks() {
       const rows = await call("DELETE", "phoneme_audio_replace_marks?id=not.is.null", undefined, "return=representation");
+      return rows.length;
+    },
+    async listDictReviews() {
+      const rows = await selectAll("phoneme_dict_reviews?order=decided_at.asc,item_id.asc");
+      return rows.map(dictReviewFrom);
+    },
+    async saveDictReview(input) {
+      if (!/^[0-9a-f-]{36}$/i.test(input.itemId)) throw new DbError(400, "invalid_item_id");
+      const rows = await call(
+        "POST",
+        "phoneme_dict_reviews?on_conflict=item_id",
+        [
+          {
+            item_id: input.itemId,
+            word: input.word,
+            krdict_code: input.krdictCode,
+            krdict_sense: input.krdictSense,
+            stdict_code: input.stdictCode,
+            stdict_sense: input.stdictSense,
+            card: input.card,
+            decided_by: input.decidedBy,
+            decided_at: nowIso(),
+          },
+        ],
+        "resolution=merge-duplicates,return=representation",
+      );
+      return dictReviewFrom(rows[0] as Row);
+    },
+    async deleteDictReview(itemId) {
+      if (!/^[0-9a-f-]{36}$/i.test(itemId)) return 0;
+      const rows = await call("DELETE", `phoneme_dict_reviews?item_id=eq.${itemId}`, undefined, "return=representation");
       return rows.length;
     },
   };

@@ -6,6 +6,7 @@ import { CONTENT_VOICES } from "../../../content/practice-voices.ts";
 import type {
   ContentAudioCell,
   ContentItemView,
+  ContentPartnerRow,
   ContentReleaseStatusView,
   ContentStageSection,
   ContentStageZeroRow,
@@ -57,15 +58,21 @@ type ConfirmGen = {
   stalePlayUrl: string | null;
   origin: "cell" | "draft";
   draftAssetId?: string;
+  /** 단어 카드 비교 낱말(단어표에 없는 낱말)이면 그 낱말. 이때 itemId는 "" */
+  partnerWord?: string;
 };
 
 /** 교체 표시의 열쇠: 단어·목소리·판·몇 번 예문 */
 function replaceKey(target: ConfirmGen): string {
+  if (target.partnerWord) return `partner:${target.partnerWord}:${target.voiceKey}`;
   return `${target.itemId}:${target.kind}:${target.exampleIndex ?? 1}:${target.voiceKey}`;
 }
 
 /** 서버에 보내는 표시 칸 */
 function markBody(target: ConfirmGen) {
+  if (target.partnerWord) {
+    return { itemId: null, partnerWord: target.partnerWord, kind: "word" as const, exampleIndex: 1, voiceKey: target.voiceKey };
+  }
   return {
     itemId: target.itemId,
     kind: target.kind,
@@ -314,6 +321,115 @@ function AudioVoiceRow({
         );
       })}
     </div>
+  );
+}
+
+/** 단어 카드 "비교해 보세요." 줄의 상대 낱말 중 단어표에 없는 것. 단어 칸처럼 듣기·⟳ 교체·초안 검수를 한다. */
+function PartnerTable({
+  rows,
+  drafts,
+  busy,
+  readOnly,
+  ttsReady,
+  generatingKey,
+  reviewBusyId,
+  onPlay,
+  onRequestGenerate,
+  onApprove,
+  onReject,
+}: {
+  rows: ContentPartnerRow[];
+  drafts: DraftAudioReviewRow[];
+  busy: boolean;
+  readOnly: boolean;
+  ttsReady: boolean;
+  generatingKey: string | null;
+  reviewBusyId: string | null;
+  onPlay: (url: string, label: string) => void;
+  onRequestGenerate: (confirm: ConfirmGen) => void;
+  onApprove: (assetId: string) => void;
+  onReject: (assetId: string) => void;
+}) {
+  if (rows.length === 0) return null;
+  const target = (row: ContentPartnerRow, voiceKey: string, voiceName: string): ConfirmGen => ({
+    itemId: "",
+    partnerWord: row.word,
+    word: row.word,
+    kind: "word",
+    voiceKey,
+    voiceName,
+    stalePlayUrl: null,
+    origin: "cell",
+  });
+  return (
+    <section className="tc-section co-partners" aria-labelledby="partners-title">
+      <details open={drafts.length > 0}>
+        <summary>
+          <h3 id="partners-title">
+            <span>비교 낱말</span>
+            <small>
+              단어표 밖 · {rows.length}개{drafts.length > 0 ? ` · 음원 초안 ${drafts.length}` : ""}
+            </small>
+          </h3>
+        </summary>
+        <p className="co-sub">단어 카드 "비교해 보세요." 줄에서 들려주는 낱말이에요. 단어표에 없어서 여기서 따로 관리해요.</p>
+        <div className="tc-table-wrap">
+          <table className="tc-table co-partners-table">
+            <caption className="visually-hidden">비교 낱말 목록</caption>
+            <thead>
+              <tr>
+                <th scope="col">낱말</th>
+                <th scope="col">자음</th>
+                <th scope="col">쓰이는 카드</th>
+                <th scope="col">음원 E · S · C</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const prefix = `partner:${row.word}:`;
+                const generatingVoice = generatingKey?.startsWith(prefix) ? generatingKey.slice(prefix.length) : null;
+                return (
+                  <tr key={row.word}>
+                    <th scope="row">{row.word}</th>
+                    <td>{row.consonant}</td>
+                    <td>{row.usedBy.join(", ")}</td>
+                    <td>
+                      <AudioVoiceRow
+                        kindLabel={`${row.word} 비교 낱말`}
+                        cells={row.audio}
+                        busy={busy}
+                        readOnly={readOnly}
+                        ttsReady={ttsReady}
+                        generatingVoice={generatingVoice}
+                        onPlay={onPlay}
+                        onRequestGenerate={(voiceKey, voiceName) => onRequestGenerate(target(row, voiceKey, voiceName))}
+                        replaceTarget={(voiceKey, voiceName) => target(row, voiceKey, voiceName)}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <DraftReviewList
+          drafts={drafts}
+          busy={busy}
+          readOnly={readOnly}
+          ttsReady={ttsReady}
+          reviewBusyId={reviewBusyId}
+          generatingKey={generatingKey}
+          confirmGen={null}
+          genError={null}
+          onPlay={onPlay}
+          onRequestRegenerate={onRequestGenerate}
+          onConfirmGenerate={() => undefined}
+          onCancelGenerate={() => undefined}
+          onApprove={onApprove}
+          onReject={onReject}
+        />
+      </details>
+    </section>
   );
 }
 
@@ -1146,13 +1262,14 @@ function DraftReviewList({
           const isRowBusy = reviewBusyId === row.assetId;
           const isRegenHere =
             confirmGen?.origin === "draft" && confirmGen.draftAssetId === row.assetId;
-          const isGenerating =
-            Boolean(row.itemId && generatingKey === `${row.itemId}:${row.kind}:${row.voiceKey}`);
+          const isGenerating = row.partnerWord
+            ? generatingKey === `partner:${row.partnerWord}:${row.voiceKey}`
+            : Boolean(row.itemId && generatingKey === `${row.itemId}:${row.kind}:${row.voiceKey}`);
           const kindSuffix = row.kind === "sentence" ? " 예문" : row.kind === "sentence_turns" ? " 예문 또박또박" : "";
           const canRegen =
             !readOnly &&
             ttsReady &&
-            Boolean(row.itemId) &&
+            Boolean(row.itemId || row.partnerWord) &&
             (row.kind === "word" || row.kind === "sentence" || row.kind === "sentence_turns");
 
           return (
@@ -1192,7 +1309,8 @@ function DraftReviewList({
                       disabled={Boolean(generatingKey) || isRowBusy}
                       onClick={() =>
                         onRequestRegenerate({
-                          itemId: row.itemId as string,
+                          itemId: row.itemId ?? "",
+                          ...(row.partnerWord ? { partnerWord: row.partnerWord } : {}),
                           word: row.word,
                           kind: row.kind as "word" | "sentence" | "sentence_turns",
                           ...(row.exampleIndex ? { exampleIndex: row.exampleIndex } : {}),
@@ -1448,7 +1566,8 @@ export function ContentOpsScreen() {
       .then(({ marks }) =>
         setReplaceMarks(
           marks.map((mark) => ({
-            itemId: mark.itemId,
+            itemId: mark.itemId ?? "",
+            ...(mark.partnerWord ? { partnerWord: mark.partnerWord } : {}),
             word: mark.word,
             kind: mark.kind,
             exampleIndex: mark.exampleIndex,
@@ -1543,8 +1662,9 @@ export function ContentOpsScreen() {
 
   /** 만들면 null, 못 만들면 오류 문구를 돌려준다. */
   const confirmGenerate = async (target: ConfirmGen, reload = true): Promise<string | null> => {
-    const key =
-      target.kind === "sentence_turns"
+    const key = target.partnerWord
+      ? `partner:${target.partnerWord}:${target.voiceKey}`
+      : target.kind === "sentence_turns"
         ? `${target.itemId}:turns${target.exampleIndex ?? 1}:${target.voiceKey}`
         : target.kind === "sentence" && (target.exampleIndex ?? 1) > 1
           ? `${target.itemId}:sentence${target.exampleIndex}:${target.voiceKey}`
@@ -1552,11 +1672,15 @@ export function ContentOpsScreen() {
     setGeneratingKey(key);
     setGenError(null);
     try {
-      await teacherApi.generateContentAudio(target.itemId, {
-        kind: target.kind,
-        voice: target.voiceKey,
-        ...(target.kind !== "word" ? { exampleIndex: target.exampleIndex ?? 1 } : {}),
-      });
+      if (target.partnerWord) {
+        await teacherApi.generatePartnerAudio(target.partnerWord, target.voiceKey);
+      } else {
+        await teacherApi.generateContentAudio(target.itemId, {
+          kind: target.kind,
+          voice: target.voiceKey,
+          ...(target.kind !== "word" ? { exampleIndex: target.exampleIndex ?? 1 } : {}),
+        });
+      }
       setConfirmGen(null);
       if (reload) load();
       return null;
@@ -1741,6 +1865,23 @@ export function ContentOpsScreen() {
             onReject={(assetId) => void rejectDraft(assetId)}
           />
 
+          <PartnerTable
+            rows={view.partners ?? []}
+            drafts={view.partnerDraftAudios ?? []}
+            busy={busy}
+            readOnly={!view.writable}
+            ttsReady={view.ttsReady}
+            generatingKey={generatingKey}
+            reviewBusyId={reviewBusyId}
+            onPlay={playUrl}
+            onRequestGenerate={(confirm) => {
+              setGenError(null);
+              void confirmGenerate(confirm);
+            }}
+            onApprove={(assetId) => void approveDraft(assetId)}
+            onReject={(assetId) => void rejectDraft(assetId)}
+          />
+
           {displayedStages.map((stage) => (
             <StageAccordion
               key={stage.key}
@@ -1805,12 +1946,16 @@ export function ContentOpsScreen() {
   );
 }
 
-function ReleaseBar({
+/** 학습자에게 내보내기. 콘텐츠 화면과 사전 검수 화면이 함께 쓴다. */
+export function ReleaseBar({
   release,
   onPublished,
+  pendingLabel = "검수 대기",
 }: {
   release: ContentReleaseStatusView;
   onPublished: () => void;
+  /** 사전 검수 화면에서는 그 화면의 검수 대기와 헷갈리지 않게 '콘텐츠 검수 대기'로 쓴다 */
+  pendingLabel?: string;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [note, setNote] = useState("");
@@ -1840,7 +1985,7 @@ function ReleaseBar({
       <div className="co-release-head">
         <div className="co-release-summary">
           <p className="co-release-counts">
-            검수 대기 {release.pendingReviewCount} · 승인했지만 아직 안 나간 것 {release.unpublishedApprovedCount}
+            {pendingLabel} {release.pendingReviewCount} · 승인했지만 아직 안 나간 것 {release.unpublishedApprovedCount}
             {release.staleAudioCount > 0 ? ` · 다시 만들 음원 ${release.staleAudioCount}` : ""}
           </p>
           <p className="co-sub">
@@ -1867,7 +2012,8 @@ function ReleaseBar({
       {confirming ? (
         <div className="co-release-confirm" role="region" aria-label="내보내기 확인">
           <p>
-            단어 {release.nextItemCount}개, 음원 {release.nextAudioCount}개가 학습자 화면에 반영돼요.
+            단어 {release.nextItemCount}개, 음원 {release.nextAudioCount}개
+            {release.nextDictCount ? `, 사전 검수에서 승인한 사전 풀이 ${release.nextDictCount}개` : ""}가 학습자 화면에 반영돼요.
           </p>
           <div className="co-release-confirm-row">
             <input

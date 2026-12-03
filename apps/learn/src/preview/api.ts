@@ -13,7 +13,9 @@ import type {
   ContentReleaseStatusView,
   ContentVersionRow,
   CourseView,
+  DictApproveInput,
   DictLanguage,
+  DictReviewView,
   InviteInspectView,
   InviteIssued,
   ItemKind,
@@ -91,7 +93,7 @@ export const previewApi = {
     postJson<{ result: AbxAnswerResult; duplicate: boolean }>("/api/learn/abx/answers", request),
   events: (events: ClientEvent[], keepalive = false) =>
     postJson<{ accepted: number; duplicates: number }>("/api/learn/events", { events }, keepalive),
-  words: () => getJson<{ words: WordView[] }>("/api/learn/words"),
+  words: (stage = 1) => getJson<{ words: WordView[] }>(stage > 1 ? `/api/learn/words?stage=${stage}` : "/api/learn/words"),
   listen: () => getJson<ListenView>("/api/learn/listen"),
 };
 
@@ -142,9 +144,9 @@ export const teacherApi = {
   content: (group: string) => getJson<TeacherContentView>(`/api/teacher/content?group=${encodeURIComponent(group)}`),
   ttsUsage: () => getJson<TtsUsageView>("/api/teacher/content/usage"),
   replaceMarks: () => getJson<{ marks: ReplaceMarkView[] }>("/api/teacher/content/replace-marks"),
-  addReplaceMark: (body: { itemId: string; kind: ReplaceMarkView["kind"]; exampleIndex: number; voiceKey: string }) =>
+  addReplaceMark: (body: { itemId: string | null; partnerWord?: string; kind: ReplaceMarkView["kind"]; exampleIndex: number; voiceKey: string }) =>
     postJson<{ ok: true }>("/api/teacher/content/replace-marks", body),
-  removeReplaceMark: (body: { itemId: string; kind: ReplaceMarkView["kind"]; exampleIndex: number; voiceKey: string }) =>
+  removeReplaceMark: (body: { itemId: string | null; partnerWord?: string; kind: ReplaceMarkView["kind"]; exampleIndex: number; voiceKey: string }) =>
     postJson<{ removed: number }>("/api/teacher/content/replace-marks/remove", body),
   clearReplaceMarks: () => postJson<{ removed: number }>("/api/teacher/content/replace-marks/clear", {}),
   createContentItem: (input: {
@@ -207,6 +209,11 @@ export const teacherApi = {
       `/api/teacher/content/proposals/${encodeURIComponent(id)}/dismiss`,
       {},
     ),
+  generatePartnerAudio: (word: string, voice: string) =>
+    postJson<{
+      asset: { id: string; audioId: string; status: string; durationMs: number | null; playUrl: string };
+      usage: TtsUsageView;
+    }>("/api/teacher/content/partners/audio", { word, voice }),
   generateContentAudio: (
     itemId: string,
     body: { kind: "word" | "sentence" | "sentence_turns"; voice: string; exampleIndex?: number },
@@ -219,6 +226,14 @@ export const teacherApi = {
     postJson<{ asset: { id: string; status: string } }>(`/api/teacher/content/audio/${encodeURIComponent(assetId)}/approve`, {}),
   rejectContentAudio: (assetId: string) =>
     postJson<{ asset: { id: string; status: string } }>(`/api/teacher/content/audio/${encodeURIComponent(assetId)}/reject`, {}),
+  dictReview: () => getJson<DictReviewView>("/api/teacher/content/dict"),
+  approveDict: (itemId: string, input: DictApproveInput) =>
+    postJson<{ review: { itemId: string; word: string; decidedAt: string } }>(
+      `/api/teacher/content/dict/${encodeURIComponent(itemId)}/approve`,
+      input,
+    ),
+  reopenDict: (itemId: string) =>
+    postJson<{ removed: number }>(`/api/teacher/content/dict/${encodeURIComponent(itemId)}/reopen`, {}),
   releaseStatus: () => getJson<ContentReleaseStatusView>("/api/teacher/content/release-status"),
   publishRelease: (note?: string) =>
     postJson<{

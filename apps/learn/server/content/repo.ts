@@ -1,6 +1,7 @@
 // 콘텐츠·음원·게시본·TTS 사용량 저장소 계약.
 // 운영은 Supabase(phoneme_content_*, phoneme_audio_assets, phoneme_tts_usage), 시험은 메모리 구현을 쓴다.
 import type { GroupId } from "../../content/course-order.ts";
+import type { KrdictEntry, StdictEntry } from "../../content/dict.ts";
 import type { ContentSnapshot, ContentStage, ContentSubstage, StageZeroContext } from "../../content/snapshot.ts";
 
 export type ContentItemSource = "roadmap_seed" | "teacher";
@@ -152,7 +153,10 @@ export type ReplaceMarkKind = "word" | "sentence" | "sentence_turns";
 
 export type ReplaceMarkRow = {
   id: string;
-  itemId: string;
+  /** 단어표 단어. 비교 낱말이면 null */
+  itemId: string | null;
+  /** 단어 카드 비교 낱말(word-pair- 음원). 단어표 단어면 "" */
+  partnerWord: string;
   kind: ReplaceMarkKind;
   exampleIndex: number;
   voiceKey: string;
@@ -160,7 +164,25 @@ export type ReplaceMarkRow = {
   createdAt: string;
 };
 
-export type ReplaceMarkTarget = Pick<ReplaceMarkRow, "itemId" | "kind" | "exampleIndex" | "voiceKey">;
+export type ReplaceMarkTarget = Pick<ReplaceMarkRow, "itemId" | "partnerWord" | "kind" | "exampleIndex" | "voiceKey">;
+
+/** 사전 검수 화면에서 승인한 사전 풀이(낱말 하나에 하나). 다음 내보내기 때 게시본에 들어간다. 승인 취소하면 지운다. */
+export type DictReviewCard = { krdict: KrdictEntry | null; stdict: StdictEntry | null };
+
+export type DictReviewRow = {
+  itemId: string;
+  /** 승인할 때의 낱말. 낱말을 고치면 이 승인은 쓰지 않는다. */
+  word: string;
+  krdictCode: number | null;
+  krdictSense: number | null;
+  stdictCode: number | null;
+  stdictSense: number | null;
+  card: DictReviewCard;
+  decidedBy: string | null;
+  decidedAt: string;
+};
+
+export type NewDictReviewInput = Omit<DictReviewRow, "decidedAt">;
 
 export type ContentProposalKind = "fill" | "cleanup";
 export type ContentProposalStatus = "pending" | "applied" | "dismissed";
@@ -226,6 +248,8 @@ export type ContentRepo = {
   reviewAudioAsset(id: string, status: "approved" | "rejected", reviewedBy: string): Promise<AudioAssetRow | null>;
 
   latestRelease(): Promise<ContentReleaseRow | null>;
+  /** 최신 게시본의 판 번호만(스냅샷 본문 없이). 게시본 캐시가 판이 바뀌었는지 가볍게 확인할 때 쓴다. 없으면 null. */
+  latestReleaseSeq?(): Promise<number | null>;
   createRelease(input: {
     releasedBy: string | null;
     note: string | null;
@@ -254,6 +278,11 @@ export type ContentRepo = {
   addReplaceMark(target: ReplaceMarkTarget, markedBy: string | null): Promise<void>;
   removeReplaceMark(target: ReplaceMarkTarget): Promise<number>;
   clearReplaceMarks(): Promise<number>;
+
+  listDictReviews(): Promise<DictReviewRow[]>;
+  /** 같은 낱말의 승인이 있으면 새 내용으로 바꾼다 */
+  saveDictReview(input: NewDictReviewInput): Promise<DictReviewRow>;
+  deleteDictReview(itemId: string): Promise<number>;
 };
 
 export function itemSnapshotRecord(item: ContentItemRow): Record<string, unknown> {

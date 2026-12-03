@@ -305,6 +305,62 @@ describe("teacher navigation and read-only content ops screen", () => {
     expect(calls.some((c) => c.method === "POST" && c.path === "/api/teacher/content/items")).toBe(true);
   });
 
+  it("shows comparison partner words and makes a missing one in one click", async () => {
+    const view = makeContentView("j_ch_jj");
+    view.writable = true;
+    view.ttsReady = true;
+    const missing = { state: "missing" as const, assetId: null, audioId: "", playUrl: null, durationMs: null, generatedAt: null, source: null };
+    view.partners = [
+      {
+        word: "아직",
+        consonant: "ㅈ",
+        usedBy: ["아침"],
+        audio: {
+          erinome: { state: "approved", assetId: "p1", audioId: "word-pair-아직--erinome", playUrl: "/api/teacher/content/audio/p1", durationMs: 600, generatedAt: null, source: "pc_batch" },
+          sulafat: missing,
+          charon: missing,
+        },
+      },
+    ];
+    const calls: Array<{ method: string; path: string; body?: unknown }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(typeof input === "string" ? input : input.toString(), "http://127.0.0.1:4174");
+        const method = (init?.method ?? "GET").toUpperCase();
+        calls.push({ method, path: url.pathname, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+        if (url.pathname === "/api/me") return new Response(JSON.stringify({ error: "not_connected" }), { status: 401 });
+        if (url.pathname === "/api/teacher/learners") return new Response(JSON.stringify(teacherView), { status: 200 });
+        if (url.pathname === "/api/teacher/content/usage") return new Response(JSON.stringify(usageView), { status: 200 });
+        if (url.pathname === "/api/teacher/content") return new Response(JSON.stringify(view), { status: 200 });
+        if (url.pathname === "/api/teacher/content/replace-marks" && method === "GET") return new Response(JSON.stringify({ marks: [] }), { status: 200 });
+        if (url.pathname === "/api/teacher/content/replace-marks" && method === "POST") return new Response(JSON.stringify({ ok: true }), { status: 200 });
+        if (method === "POST" && url.pathname === "/api/teacher/content/partners/audio") {
+          return new Response(
+            JSON.stringify({ asset: { id: "p2", audioId: "word-pair-아직--charon", status: "draft", durationMs: 500, playUrl: "/api/teacher/content/audio/p2" }, usage: usageView }),
+            { status: 201 },
+          );
+        }
+        return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
+      }),
+    );
+
+    renderTeacher("/teach/content");
+    const table = await screen.findByRole("table", { name: "비교 낱말 목록" });
+    expect(table).toHaveTextContent("아침");
+    fireEvent.click(screen.getByRole("button", { name: "Charon 아직 비교 낱말 음원, 없음, 생성" }));
+    await vi.waitFor(() => {
+      const made = calls.find((c) => c.method === "POST" && c.path === "/api/teacher/content/partners/audio");
+      expect(made?.body).toEqual({ word: "아직", voice: "charon" });
+    });
+    // 승인된 칸은 ⟳로 교체 표시한다(비교 낱말로 저장).
+    fireEvent.click(screen.getByRole("button", { name: "Erinome 아직 비교 낱말 교체 표시" }));
+    await vi.waitFor(() => {
+      const marked = calls.find((c) => c.method === "POST" && c.path === "/api/teacher/content/replace-marks");
+      expect(marked?.body).toEqual({ itemId: null, partnerWord: "아직", kind: "word", exampleIndex: 1, voiceKey: "erinome" });
+    });
+  });
+
   it("marks an approved sound for replacement, makes all marked ones, and compares the draft with the old sound", async () => {
     const view = makeContentView("j_ch_jj");
     view.writable = true;

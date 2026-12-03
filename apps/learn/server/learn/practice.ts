@@ -1,9 +1,9 @@
 // 학습자 연습 API (/api/learn/*). 앞단 미들웨어가 기기 세션 쿠키로 학습자를 정해 둔다.
 // 화면이 보내는 learner id는 받지 않는다. 정오답은 서버가 문항 정의로 판단한다.
+import { partnerWordAudioBase } from "../../content/partner-audio.ts";
 import { randomUUID } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { COURSE_ORDER_NOTE, COURSE_SOURCE, courseGroups, roadmapPriority } from "../../content/course.ts";
-import { GROUP_LABELS } from "../../content/course-order.ts";
 import {
   CONSONANTS,
   PRACTICE_GROUP_ID,
@@ -17,6 +17,7 @@ import {
   planPracticeSession,
   practiceItem,
   practiceWords,
+  stageWordPlan,
   type Consonant,
   type ItemKind,
 } from "../../content/practice.ts";
@@ -33,6 +34,7 @@ import {
   CLIENT_EVENT_TYPES,
   type AbxAnswerResult,
   type AnswerResult,
+  type CoreProgressView,
   type CourseView,
   type ItemView,
   type ListenView,
@@ -40,7 +42,7 @@ import {
   type WordView,
 } from "../preview/contract.ts";
 import type { StoredEvent } from "../preview/store.ts";
-import { wordDictView } from "./dict-view.ts";
+import { publishedDictView, wordDictView } from "./dict-view.ts";
 
 export type LearnVars = { Variables: { learner: LearnerRow; store: LearnerStore } };
 
@@ -283,6 +285,7 @@ export function createPracticeRoutes(deps: {
         status: group.status === "practice" && practiceAudioReady(s.audio) ? "practice" : "planned",
         stages: group.stages,
       })),
+      progress: coreProgress(s.snapshot, s.events(), now()),
     };
     return c.json(view);
   });
@@ -532,7 +535,9 @@ export function createPracticeRoutes(deps: {
 
   app.get("/words", async (c) => {
     const s = await use(c);
-    const cards = practiceWords(s.snapshot);
+    // ?stage=2 처럼 단계를 고르면 그 단계 낱말을, 없거나 잘못되면 1단계 낱말을 보낸다.
+    const stage = c.req.query("stage");
+    const cards = stage && /^[2-5]$/.test(stage) ? stageWordPlan(`Stage ${stage}` as "Stage 2", s.snapshot) : practiceWords(s.snapshot);
     // 학습자에게는 승인된 사전 풀이만. 개발 미리보기와 교사가 만든 시험 학습자에게는 검수 전 항목도 보낸다.
     const dictReview = deps.dictReview === true || c.get("learner").isTest;
     const words: WordView[] = cards.map((word) => ({
@@ -566,24 +571,79 @@ export function createPracticeRoutes(deps: {
       contrastTier: word.contrast?.tier ?? null,
       partners: (word.contrast?.partners ?? []).map((partner) => {
         const card = cards.find((row) => row.word === partner.word && row.consonant === partner.consonant);
-        return { ...partner, audioRef: card ? s.refOf(card.wordAudioId, card.legacyWordAudioId) : null };
+        if (card) return { ...partner, audioRef: s.refOf(card.wordAudioId, card.legacyWordAudioId) };
+        // 이 화면 밖 단계의 단어나 단어표에 없는 대립쌍 낱말
+        return { ...partner, audioRef: s.refOf(partnerWordAudioBase(s.snapshot.items, PRACTICE_GROUP_ID, partner)) };
       }),
-      dict: wordDictView(word.tableId, dictReview),
+      dict: publishedDictView(s.snapshot, word.tableId, word.word) ?? wordDictView(word.tableId, dictReview, undefined, word.word),
       extraExamples: word.extraExamples.map((extra) => ({
         index: extra.index,
         text: extra.text,
         audioRef: s.exampleRefOf(extra.audioId),
-      })),
-      moreExamples: word.moreExamples.map((more) => ({
-        groupLabel: GROUP_LABELS[more.groupId],
-        text: more.text,
-        audioRef: s.exampleRefOf(more.audioId),
       })),
     }));
     return c.json({ words });
   });
 
   return app;
+}
+
+const CORE_STAGE_KEYS = ["Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5"] as const;
+
+/** 한국 시각 날짜(YYYY-MM-DD). 학습자가 다른 나라에 있어도 하루를 같은 기준으로 나눈다. */
+function seoulDay(iso: string): string | null {
+  const time = Date.parse(iso);
+  return Number.isNaN(time) ? null : new Date(time + 9 * 3600_000).toISOString().slice(0, 10);
+}
+
+/**
+ * ㅈ·ㅊ·ㅉ 새 단어 진도. 단계마다 카드를 한 번이라도 열었는지(word_viewed) 센다.
+ * 1단계는 카드를 모두 열어 봐야 마친 것으로 보고, 다섯 단계 카드를 모두 보면 다음 묶음으로 넘어갈 수 있다.
+ */
+export function coreProgress(
+  snapshot: ContentSnapshot,
+  events: ReadonlyArray<Pick<StoredEvent, "type" | "sessionId" | "payload" | "receivedAt">>,
+  now: Date,
+): CoreProgressView {
+  const viewed = new Set<string>();
+  const today = seoulDay(now.toISOString());
+  const todayViewed = new Set<string>();
+  const days = new Set<string>();
+  for (const event of events) {
+    const day = seoulDay(event.receivedAt);
+    if (day) days.add(day);
+    if (event.type !== "word_viewed" || typeof event.payload.wordId !== "string") continue;
+    viewed.add(event.payload.wordId);
+    if (day === today) todayViewed.add(event.payload.wordId);
+  }
+  const plans = CORE_STAGE_KEYS.map((key) => stageWordPlan(key, snapshot));
+  const stages = plans.map((cards, index) => ({
+    no: index + 1,
+    seen: cards.filter((card) => viewed.has(card.id)).length,
+    total: cards.length,
+    firstUnseen: cards.find((card) => !viewed.has(card.id))?.id ?? null,
+  }));
+  const cardIds = new Set(plans.flat().map((card) => card.id));
+  const seen = stages.reduce((sum, row) => sum + row.seen, 0);
+  const total = stages.reduce((sum, row) => sum + row.total, 0);
+  const quizRounds = events.filter(
+    (event) =>
+      event.type === "session_planned" &&
+      isSessionFinished(event.sessionId, (event.payload.itemIds as string[] | undefined) ?? [], events),
+  ).length;
+  const first = stages[0];
+  return {
+    stage1Done: !!first && first.total > 0 && first.seen === first.total,
+    stages,
+    seen,
+    total,
+    allSeen: total > 0 && seen === total,
+    history: {
+      days: days.size,
+      todayCards: [...todayViewed].filter((id) => cardIds.has(id)).length,
+      quizRounds,
+    },
+  };
 }
 
 /** 음원 응답. 연결된 학습자나 교사만 받는다(앞단에서 확인). */
