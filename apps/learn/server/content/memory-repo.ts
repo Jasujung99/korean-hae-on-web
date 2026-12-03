@@ -256,6 +256,9 @@ export function createMemoryContentRepo(options: { now?: () => Date } = {}): Con
       const top = sorted[0];
       return top ? { ...top, snapshot: structuredClone(top.snapshot) } : null;
     },
+    async latestReleaseSeq() {
+      return releases.reduce<number | null>((max, row) => (max === null || row.seq > max ? row.seq : max), null);
+    },
     async createRelease(input) {
       const maxSeq = releases.reduce((max, row) => Math.max(max, row.seq), 0);
       const row: ContentReleaseRow = {
