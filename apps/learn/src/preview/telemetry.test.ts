@@ -105,6 +105,24 @@ describe("flushEvents", () => {
     expect(sent.batches).toHaveLength(0);
   });
 
+  it("keepalive면 앞선 전송이 끝나기를 기다리지 않고 남은 기록을 바로 보낸다", async () => {
+    sent.hold = true;
+    track("word_viewed", { n: 1 });
+    void flushEvents();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent.gates).toHaveLength(1); // 첫 전송이 응답을 기다리는 중
+
+    sent.hold = false;
+    track("word_viewed", { n: 2 });
+    await flushEvents(true); // 화면을 떠날 때
+    expect(ids(sent.batches)).toEqual([2]);
+    expect(pendingEvents()).toBe(0);
+
+    sent.gates.shift()!();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ids(sent.batches)).toEqual([2, 1]);
+  });
+
   it("50개가 넘게 쌓였으면 나눠서 모두 보낸다", async () => {
     for (let n = 1; n <= 120; n += 1) track("word_viewed", { n });
     await flushEvents();

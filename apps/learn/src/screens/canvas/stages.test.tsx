@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushEvents, resetTelemetry, track } from "../../preview/telemetry";
-import { useCoreStages } from "./stages";
+import { FLUSH_WAIT_MS, useCoreStages } from "./stages";
 
 function Probe() {
   const stages = useCoreStages();
@@ -77,6 +77,23 @@ describe("useCoreStages", () => {
     render(<Probe />);
     await waitFor(() => expect(screen.getByText("stage1Done=true")).toBeInTheDocument());
     expect(calls).toEqual(["POST /api/learn/events", "GET /api/learn/course"]);
+  });
+
+  it("기록 전송이 오래 걸리면 기다림을 끊고 진도를 먼저 불러온다", async () => {
+    let finish: (() => void) | null = null;
+    const calls = stubFetch({
+      events: () =>
+        new Promise<Response>((resolve) => {
+          finish = () => resolve(new Response(JSON.stringify({ accepted: 1, duplicates: 0 }), { status: 200 }));
+        }),
+    });
+    track("word_viewed", { wordId: "w-1" });
+    render(<Probe />);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(calls).toEqual(["POST /api/learn/events"]);
+    await waitFor(() => expect(screen.getByText("stage1Done=true")).toBeInTheDocument(), { timeout: FLUSH_WAIT_MS + 1000 });
+    expect(calls).toEqual(["POST /api/learn/events", "GET /api/learn/course"]);
+    finish!();
   });
 
   it("보낼 기록이 없으면 바로 진도를 불러온다", async () => {

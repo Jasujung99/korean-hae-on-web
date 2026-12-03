@@ -7,6 +7,9 @@ import { flushEvents } from "../../preview/telemetry";
 
 export type StageNo = 1 | 2 | 3 | 4 | 5;
 
+/** 진도를 불러오기 전에 쌓인 학습 기록 전송을 기다리는 최대 시간 */
+export const FLUSH_WAIT_MS = 1500;
+
 export type StageRow = {
   no: StageNo;
   name: string;
@@ -77,9 +80,18 @@ export function useCoreStages(): {
     let alive = true;
     // 방금 본 카드가 진도에 잡히도록, 쌓인 학습 기록을 먼저 보내고 끝나길 기다린 뒤 진도를 불러온다.
     // 보내기가 실패해도 진도 불러오기는 막지 않는다(실패 처리와 재시도는 telemetry가 맡는다).
-    flushEvents()
-      .catch(() => {})
-      .then(() => previewApi.course())
+    // 네트워크가 느려도 단계 줄이 오래 비지 않게 FLUSH_WAIT_MS까지만 기다린다. 늦게 간 기록은 다음 진도 갱신 때 잡힌다.
+    let waited: ReturnType<typeof setTimeout> | null = null;
+    Promise.race([
+      flushEvents().catch(() => {}),
+      new Promise<void>((resolve) => {
+        waited = setTimeout(resolve, FLUSH_WAIT_MS);
+      }),
+    ])
+      .then(() => {
+        if (waited) clearTimeout(waited);
+        return previewApi.course();
+      })
       .then((view) => {
         if (alive) setCourse(view);
       })

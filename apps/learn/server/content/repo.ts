@@ -248,6 +248,8 @@ export type ContentRepo = {
   reviewAudioAsset(id: string, status: "approved" | "rejected", reviewedBy: string): Promise<AudioAssetRow | null>;
 
   latestRelease(): Promise<ContentReleaseRow | null>;
+  /** 최신 게시본의 판 번호만(스냅샷 본문 없이). 게시본 캐시가 판이 바뀌었는지 가볍게 확인할 때 쓴다. 없으면 null. */
+  latestReleaseSeq?(): Promise<number | null>;
   createRelease(input: {
     releasedBy: string | null;
     note: string | null;

@@ -23,7 +23,8 @@ export function createSnapshotCache(
   ttlMs = 60_000,
   now: () => number = () => Date.now(),
 ): SnapshotCache {
-  let cached: { at: number; value: CachedRelease } | null = null;
+  /** releaseSeq: 들고 있는 게시본 줄의 판 번호(참고 JSON으로 대신했으면 null) */
+  let cached: { at: number; value: CachedRelease; releaseSeq: number | null } | null = null;
   let fallbackSnapshot: ContentSnapshot | null = null;
 
   return {
@@ -31,10 +32,19 @@ export function createSnapshotCache(
       const ts = now();
       if (cached && ts - cached.at < ttlMs) return cached.value;
       try {
+        // 게시본 본문은 2MB가 넘는다. 이미 게시본을 들고 있으면 판 번호만 먼저 보고, 같으면 그대로 다시 쓴다.
+        // 게시본 줄은 만든 뒤 고치지 않으므로 판 번호가 같으면 내용도 같다. 같은 객체를 돌려주면 음원 주소 캐시도 그대로 맞는다.
+        if (cached?.releaseSeq != null && repo.latestReleaseSeq) {
+          const seq = await repo.latestReleaseSeq();
+          if (seq === cached.releaseSeq) {
+            cached.at = ts;
+            return cached.value;
+          }
+        }
         const release = await repo.latestRelease();
         if (release) {
           const value: CachedRelease = { snapshot: release.snapshot, fromRelease: true };
-          cached = { at: ts, value };
+          cached = { at: ts, value, releaseSeq: release.seq };
           return value;
         }
       } catch (error) {
@@ -43,7 +53,7 @@ export function createSnapshotCache(
       }
       if (!fallbackSnapshot) fallbackSnapshot = snapshotFromReferenceJson();
       const value: CachedRelease = { snapshot: fallbackSnapshot, fromRelease: false };
-      cached = { at: ts, value };
+      cached = { at: ts, value, releaseSeq: null };
       return value;
     },
     invalidate() {
