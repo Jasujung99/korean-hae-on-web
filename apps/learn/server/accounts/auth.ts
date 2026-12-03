@@ -8,7 +8,7 @@ export function randomToken(): string {
 
 export function makeHasher(secret: string) {
   if (secret.length < 32) throw new Error("LEARN_SESSION_SECRET must be at least 32 characters");
-  return (purpose: "invite" | "device" | "teacher" | "claim", value: string) =>
+  return (purpose: "invite" | "device" | "teacher" | "claim" | "rate", value: string) =>
     createHmac("sha256", secret).update(`${purpose}:${value}`).digest("hex");
 }
 
@@ -66,6 +66,52 @@ export function createAttemptLimiter(limit = 10, windowMs = 10 * 60_000, now: ()
     }
     list.push(now());
     hits.set(key, list);
+    // 운영에서는 이 메모리가 오래 남는다. 주소가 많이 쌓이면 지난 것을 치운다.
+    if (hits.size > 5000) {
+      for (const [other, times] of hits) if (!times.some((time) => time > since)) hits.delete(other);
+    }
     return true;
+  };
+}
+
+export type SharedRateStore = {
+  /** (key, 창 시작)의 횟수를 1 올리고 올린 뒤의 값을 돌려준다. */
+  hitRateLimit?(key: string, windowStart: string): Promise<number>;
+  /** 이 시각보다 앞선 창을 지운다. */
+  purgeRateLimits?(before: string): Promise<void>;
+};
+
+/**
+ * 서버 전체에서 세는 시도 제한.
+ * - 메모리 제한을 먼저 본다. 거기서 막히면 DB를 부르지 않는다.
+ * - DB 횟수는 정해진 창(10분) 단위로 센다. DB가 안 되면 메모리 제한만으로 판단한다.
+ * - 주소는 그대로 저장하지 않고 서버 비밀값으로 만든 HMAC만 key에 넣는다.
+ */
+export function createSharedAttemptLimiter(options: {
+  scope: "login" | "invite";
+  store: SharedRateStore;
+  hash: Hasher;
+  limit?: number;
+  windowMs?: number;
+  now?: () => number;
+}) {
+  const { scope, store, hash, limit = 10, windowMs = 10 * 60_000, now = Date.now } = options;
+  const local = createAttemptLimiter(limit, windowMs, now);
+  return async (address: string): Promise<boolean> => {
+    if (!local(address)) return false;
+    if (!store.hitRateLimit) return true;
+    const start = Math.floor(now() / windowMs) * windowMs;
+    let count: number;
+    try {
+      count = await store.hitRateLimit(`${scope}:${hash("rate", address)}`, new Date(start).toISOString());
+    } catch {
+      return true;
+    }
+    if (!Number.isFinite(count)) return true;
+    // 새 주소가 창을 처음 열 때만 가끔 하루 지난 창을 치운다. 실패해도 요청은 그대로 간다.
+    if (count === 1 && Math.random() < 0.05) {
+      await store.purgeRateLimits?.(new Date(start - 24 * 60 * 60_000).toISOString()).catch(() => {});
+    }
+    return count <= limit;
   };
 }

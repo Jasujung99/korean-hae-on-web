@@ -216,6 +216,16 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
       const status = String(row?.status ?? "invalid") as ClaimStatus;
       return { status, learnerId: (row?.learner_id as string | null) ?? null };
     },
+    async hitRateLimit(key, windowStart) {
+      const rows = (await call("POST", "rpc/phoneme_hit_rate_limit", {
+        p_key: key,
+        p_window_start: windowStart,
+      })) as unknown[];
+      return rows.length > 0 ? Number(rows[0]) : NaN;
+    },
+    async purgeRateLimits(before) {
+      await call("POST", "rpc/phoneme_purge_rate_limits", { p_before: before });
+    },
     async deviceSession(tokenHash) {
       const rows = await call(
         "GET",
