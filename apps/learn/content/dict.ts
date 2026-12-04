@@ -9,7 +9,7 @@ export type DictStatus = "draft" | "needs_review" | "approved";
 export const DICT_STATUSES: readonly DictStatus[] = ["draft", "needs_review", "approved"];
 export const DICT_LANGUAGES = ["ru", "en", "es", "fr"] as const;
 export type DictEntryLanguage = (typeof DICT_LANGUAGES)[number];
-/** 예전에 받은 자료에는 ru·en만 있다. es·fr 칸은 다시 받기 전에는 없거나 null일 수 있다. */
+/** 게시본(승인 카드)에는 ru·en만 있을 수 있다. entries.json은 네 칸 모두 있어야 한다(validateDictFile). */
 export const REQUIRED_DICT_LANGUAGES = ["ru", "en"] as const;
 
 export type DictTranslation = { word: string; definition: string };
@@ -114,9 +114,9 @@ export function validateDictFile(file: DictFile, wordIds: string[], raw: string 
       if (!isText(kr.definition) || !kr.definition) add(`${at}.krdict.definition`, "뜻풀이가 비었어요");
       for (const key of ["pos", "grade", "origin", "pronunciation"] as const) if (!isText(kr[key])) add(`${at}.krdict.${key}`, "문자열이어야 해요");
       const langs = Object.keys(kr.translations ?? {});
-      // ru·en 칸은 꼭 있어야 하고, es·fr 칸은 없거나 null이어도 된다(다시 받기 전 자료). 그 밖의 칸은 안 돼요.
-      if (!REQUIRED_DICT_LANGUAGES.every((lang) => langs.includes(lang)) || !langs.every((lang) => (DICT_LANGUAGES as readonly string[]).includes(lang))) {
-        add(`${at}.krdict.translations`, "ru, en 칸이 있어야 하고 es, fr 칸만 더 있을 수 있어요");
+      // 2026-12-05 es·fr 자료를 다 받았다: 네 칸(ru·en·es·fr)이 모두 있어야 하고 그 밖의 칸은 안 된다. 값은 null이어도 된다.
+      if (langs.length !== DICT_LANGUAGES.length || !DICT_LANGUAGES.every((lang) => langs.includes(lang))) {
+        add(`${at}.krdict.translations`, "ru, en, es, fr 네 칸이어야 해요");
       }
       for (const lang of DICT_LANGUAGES) {
         const row = (kr.translations as Partial<Record<string, DictTranslation | null>> | undefined)?.[lang];

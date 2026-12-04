@@ -20,7 +20,7 @@ const entry = (status: DictEntry["status"]): DictEntry => ({
     pronunciation: "모자",
     sense_order: 1,
     definition: "예의를 차리거나 추위나 더위 등을 막기 위해 머리에 쓰는 물건.",
-    translations: { ru: null, en: { word: "hat", definition: "An object worn on the head." } },
+    translations: { ru: null, en: { word: "hat", definition: "An object worn on the head." }, es: null, fr: null },
     examples: ["그는 자리에서 일어나 머리에 모자를 쓰더니 밖으로 나갔다."],
   },
   stdict: null,
@@ -68,17 +68,18 @@ describe("dictionary entries", () => {
     expect(issues.map((issue) => issue.path)).toEqual(expect.arrayContaining(["entries.jcj-2067", "entries.jcj-1871.status"]));
   });
 
-  it("accepts ru·en with es·fr missing, null or filled, and flags other languages or a missing ru·en", () => {
+  it("needs all four language slots (null allowed) and flags other languages or a missing slot", () => {
     const withTranslations = (translations: unknown) =>
       fileWith({ a: { ...entry("approved"), krdict: { ...entry("approved").krdict!, translations: translations as never } } });
     const issuesFor = (translations: unknown) => validateDictFile(withTranslations(translations), ["a"]).map((issue) => issue.path);
     const hat = { word: "hat", definition: "An object worn on the head." };
-    expect(issuesFor({ ru: null, en: hat })).toEqual([]);
+    expect(issuesFor({ ru: null, en: hat })).toContain("entries.a.krdict.translations");
+    expect(issuesFor({ ru: null, en: hat, es: null })).toContain("entries.a.krdict.translations");
     expect(issuesFor({ ru: null, en: hat, es: null, fr: null })).toEqual([]);
     expect(issuesFor({ ru: null, en: hat, es: { word: "sombrero", definition: "" }, fr: { word: "chapeau", definition: "" } })).toEqual([]);
-    expect(issuesFor({ ru: null, en: hat, de: null })).toContain("entries.a.krdict.translations");
+    expect(issuesFor({ ru: null, en: hat, es: null, fr: null, de: null })).toContain("entries.a.krdict.translations");
     expect(issuesFor({ ru: null, es: null, fr: null })).toContain("entries.a.krdict.translations");
-    expect(issuesFor({ ru: null, en: hat, es: { word: 1, definition: "" } })).toContain("entries.a.krdict.translations.es");
+    expect(issuesFor({ ru: null, en: hat, es: { word: 1, definition: "" }, fr: null })).toContain("entries.a.krdict.translations.es");
   });
 
   it("shows only approved entries to learners and unreviewed ones only in review mode", () => {
