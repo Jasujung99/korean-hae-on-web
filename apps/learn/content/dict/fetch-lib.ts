@@ -98,7 +98,7 @@ export function textOf(node: XmlNode | undefined, name: string): string {
 
 // ---- 응답 모양 ----
 
-export type DictLang = "ru" | "en";
+export type DictLang = "ru" | "en" | "es" | "fr";
 export type Translation = { word: string; definition: string };
 
 export type KrSense = { order: number; definition: string; translations: Record<DictLang, Translation | null> };
@@ -121,10 +121,10 @@ function xmlError(root: XmlNode): ApiError | null {
   return { code: textOf(error, "error_code"), message: textOf(error, "message") };
 }
 
-const LANG_NAMES: Record<string, DictLang> = { 영어: "en", 러시아어: "ru" };
+const LANG_NAMES: Record<string, DictLang> = { 영어: "en", 러시아어: "ru", 프랑스어: "fr", 스페인어: "es" };
 
 function translationsOf(node: XmlNode): Record<DictLang, Translation | null> {
-  const out: Record<DictLang, Translation | null> = { ru: null, en: null };
+  const out: Record<DictLang, Translation | null> = { ru: null, en: null, es: null, fr: null };
   for (const row of kids(node, "translation")) {
     const lang = LANG_NAMES[textOf(row, "trans_lang")];
     if (!lang) continue;

@@ -8,11 +8,14 @@ import type { DictLanguage, WordDictView } from "../../../server/preview/contrac
 import { useLearner } from "../../preview/settings";
 import { track } from "../../preview/telemetry";
 
-// 사전 대역어 언어는 러시아어·영어 두 가지. 학습자 한 사람에게는 설정의 한 언어만 보인다(2026-12-04).
-// nation·nationCode는 한국어기초사전 다국어 화면이 스스로 쓰는 값이다(rus=5, eng=6. API의 trans_lang 번호와는 다르다).
+// 사전 대역어 언어. 학습자 한 사람에게는 설정의 한 언어만 보인다(2026-12-04). 설정에서 고를 수 있는 언어는 아직 러시아어·영어뿐이다.
+// nation·nationCode는 한국어기초사전 다국어 화면이 스스로 쓰는 값이다(rus=5, eng=6, fra=8, spa=9. API의 trans_lang 번호와는 다르다).
+// es·fr 값은 다국어 사이트(/spa/, /fra/ 의 mainAction)의 nationCode 입력값으로 확인했다.
 export const LANGUAGES: Array<{ key: DictLanguage; label: string; name: string; nation: string; nationCode: number }> = [
   { key: "ru", label: "Русский", name: "러시아어", nation: "rus", nationCode: 5 },
   { key: "en", label: "English", name: "영어", nation: "eng", nationCode: 6 },
+  { key: "es", label: "Español", name: "스페인어", nation: "spa", nationCode: 9 },
+  { key: "fr", label: "Français", name: "프랑스어", nation: "fra", nationCode: 8 },
 ];
 
 export const DICT_LICENSE = {

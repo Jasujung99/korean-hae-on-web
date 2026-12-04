@@ -102,7 +102,7 @@ export const CLIENT_EVENT_TYPES = [
   "item_skipped",
   "word_viewed",
   "dictionary_opened",
-  /** 사전 풀이의 새 창 링크(↗). payload { wordId, target: "krdict" | "stdict" | "naver", lang?: "ru" | "en" }. lang은 다국어 한국어기초사전 화면일 때만 붙는다. */
+  /** 사전 풀이의 새 창 링크(↗). payload { wordId, target: "krdict" | "stdict" | "naver", lang?: "ru" | "en" | "es" | "fr" }. lang은 다국어 한국어기초사전 화면일 때만 붙는다. */
   "dictionary_link_opened",
   "word_saved",
   "word_unsaved",
@@ -163,7 +163,7 @@ export type WordDictView = {
     definition: string;
     /** 기초사전 문장 용례 하나(보조). 주 예문은 우리 단어표의 예문이다. */
     example: string | null;
-    translations: Record<DictLanguage, DictTranslationView | null>;
+    translations: DictTranslationsView;
   } | null;
   stdict: { targetCode: number; origin: string; pos: string; pronunciation: string; definition: string } | null;
 };
@@ -295,7 +295,10 @@ export type LearnerDetail = {
 
 export type PreviewStyle = "proto" | "canvas";
 export type ItemKind = "word" | "pseudo";
-export type DictLanguage = "ru" | "en";
+/** 사전 대역어 언어. 학습자 설정에서 고를 수 있는 언어는 아직 ru·en뿐이다(es·fr은 자료만 받아 둔다). */
+export type DictLanguage = "ru" | "en" | "es" | "fr";
+/** 서버는 네 칸을 모두 보낸다. 옛 응답에는 es·fr 칸이 없을 수 있어 비워 둘 수 있게 한다. */
+export type DictTranslationsView = Record<"ru" | "en", DictTranslationView | null> & Partial<Record<"es" | "fr", DictTranslationView | null>>;
 /** 학습자 설정. 학습자 id에 저장하므로 기기를 바꿔도 이어진다. */
 /** 예문 읽기: spoken = 말하듯이(기본), turns = 또박또박 */
 export type ExampleReading = "spoken" | "turns";
@@ -589,7 +592,7 @@ export type DictPickView = {
   /** 사전 용례(둘까지). 기초사전 첫 용례가 학습자 카드에 보인다. */
   examples: string[];
   /** 기초사전만: 학습자 카드의 '내 언어' 대역어 */
-  translations: Record<DictLanguage, DictTranslationView | null> | null;
+  translations: DictTranslationsView | null;
   /** 사전 사이트 낱말 화면 */
   href: string;
 };
@@ -600,7 +603,7 @@ export type DictCandidateSenseView = {
   pos: string;
   definition: string;
   examples: string[];
-  translations: Record<DictLanguage, DictTranslationView | null> | null;
+  translations: DictTranslationsView | null;
 };
 
 export type DictCandidateHeadView = {

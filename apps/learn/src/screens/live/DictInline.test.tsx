@@ -182,5 +182,8 @@ describe("DictInline", () => {
     expect(dictShortcuts("모자", approved).map((link) => link.target)).toEqual(["stdict", "naver"]);
     expect(dictShortcuts("김치찌개", null)[0]?.href).toBe("https://ko.dict.naver.com/#/search?query=%EA%B9%80%EC%B9%98%EC%B0%8C%EA%B0%9C");
     expect(krdictHref(69297)).toBe("https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=69297");
+    // 한국어기초사전 다국어 사이트의 nationCode(spa=9, fra=8)
+    expect(krdictHref(69297, "es")).toBe("https://krdict.korean.go.kr/spa/dicSearch/SearchView?ParaWordNo=69297&nation=spa&nationCode=9");
+    expect(krdictHref(69297, "fr")).toBe("https://krdict.korean.go.kr/fra/dicSearch/SearchView?ParaWordNo=69297&nation=fra&nationCode=8");
   });
 });

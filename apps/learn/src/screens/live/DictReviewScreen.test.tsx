@@ -177,6 +177,34 @@ function renderTeacher(path: string) {
   );
 }
 
+describe("dictionary review screen: Spanish and French", () => {
+  it("hides Spanish and French when the data has none, and shows them when it does", async () => {
+    stubFetch(makeView());
+    const first = renderTeacher("/teach/dict");
+    await screen.findByRole("heading", { name: /가지/, level: 4 });
+    expect(first.container.textContent).toContain("러시아어");
+    expect(first.container.textContent).not.toContain("스페인어");
+    expect(first.container.textContent).not.toContain("프랑스어");
+    cleanup();
+
+    const view = makeView();
+    const row = view.rows[0]!;
+    view.rows[0] = {
+      ...row,
+      krdict: row.krdict ? { ...row.krdict, translations: { ru: null, en: { word: "eggplant", definition: "" }, es: { word: "berenjena", definition: "" }, fr: { word: "aubergine", definition: "" } } } : null,
+    };
+    stubFetch(view);
+    const second = renderTeacher("/teach/dict");
+    await screen.findByRole("heading", { name: /가지/, level: 4 });
+    const item = screen.getByRole("heading", { name: /가지/, level: 4 }).closest("li")!;
+    expect(item).toHaveTextContent("스페인어");
+    expect(item).toHaveTextContent("berenjena");
+    expect(item).toHaveTextContent("프랑스어");
+    expect(item).toHaveTextContent("aubergine");
+    expect(second.container.textContent).toContain("eggplant");
+  });
+});
+
 describe("dictionary review screen", () => {
   it("shows which sense each dictionary gave, with examples, next to the content tab", async () => {
     stubFetch(makeView());

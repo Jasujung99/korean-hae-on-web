@@ -31,9 +31,25 @@ describe("dictionary fetch helpers", () => {
     expect(items[0]?.senses[0]?.translations).toEqual({
       en: { word: "hat", definition: "An object worn on the head." },
       ru: { word: "шапка", definition: "Головной убор." },
+      es: null,
+      fr: null,
     });
     expect(items[1]?.senses[0]?.translations.ru).toEqual({ word: "", definition: "Мать и сын." });
     expect(items[1]?.senses[0]?.translations.en).toBeNull();
+  });
+
+  it("reads French and Spanish translations when the request asks for them", () => {
+    const xml = `<channel><item><target_code>69297</target_code><word>모자</word><sup_no>2</sup_no><pos>명사</pos>
+<sense><sense_order>1</sense_order><definition>머리에 쓰는 물건.</definition>
+<translation><trans_lang>프랑스어</trans_lang><trans_word><![CDATA[chapeau]]></trans_word><trans_dfn><![CDATA[Objet porté sur la tête.]]></trans_dfn></translation>
+<translation><trans_lang> 스페인어 </trans_lang><trans_word><![CDATA[sombrero]]></trans_word><trans_dfn><![CDATA[Prenda de vestir.]]></trans_dfn></translation></sense></item></channel>`;
+    const translations = parseKrdictSearch(xml, "모자").items[0]?.senses[0]?.translations;
+    expect(translations).toEqual({
+      ru: null,
+      en: null,
+      es: { word: "sombrero", definition: "Prenda de vestir." },
+      fr: { word: "chapeau", definition: "Objet porté sur la tête." },
+    });
   });
 
   it("reports API errors instead of items", () => {
@@ -83,8 +99,8 @@ describe("dictionary fetch helpers", () => {
     grade: "초급",
     pos: "명사",
     senses: [
-      { order: 1, definition: "짠맛을 내는 하얀 가루.", translations: { ru: null, en: null } },
-      { order: 2, definition: "(비유적으로) 꼭 필요한 사람.", translations: { ru: null, en: null } },
+      { order: 1, definition: "짠맛을 내는 하얀 가루.", translations: { ru: null, en: null, es: null, fr: null } },
+      { order: 2, definition: "(비유적으로) 꼭 필요한 사람.", translations: { ru: null, en: null, es: null, fr: null } },
     ],
   });
 

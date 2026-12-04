@@ -25,6 +25,14 @@
                 "en": {
                   "word": "sometimes",
                   "definition": "Once in a while."
+                },
+                "es": {
+                  "word": "a veces, algunas veces",
+                  "definition": "Una vez cada tanto."
+                },
+                "fr": {
+                  "word": "parfois, quelquefois, de temps en temps, occasionnellement",
+                  "definition": "De temps à autre."
                 }
               },
               "examples": [
@@ -79,6 +87,14 @@
                 "en": {
                   "word": "branch; sprig; bough; twig",
                   "definition": "A small twig broken off from a branch of a tree or blade of grass."
+                },
+                "es": {
+                  "word": "rama",
+                  "definition": "Pequeña parte que nace de un tallo de un árbol o una hierba."
+                },
+                "fr": {
+                  "word": "branche, branchage, ramure",
+                  "definition": "Petite branche qui sort d'une grande branche d’un arbre ou de l'herbe."
                 }
               },
               "examples": [
@@ -97,6 +113,14 @@
                 "en": {
                   "word": "branch",
                   "definition": "Something deriving from a certain thing that is the basis."
+                },
+                "es": {
+                  "word": "rama, ramificación",
+                  "definition": "Lo que se resulta o nace de un mismo tronco o base."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Partie se séparant du tronc de quelque chose."
                 }
               },
               "examples": [
@@ -126,6 +150,14 @@
                 "en": {
                   "word": "eggplant",
                   "definition": "A long, purple-black, cylinder-like fruit, cooked as a side dish, or the plant bearing this fruit."
+                },
+                "es": {
+                  "word": "berenjena",
+                  "definition": "Fruto de forma cilíndrica y con color morado oscuro que se consume cocido como plato acompañante, o planta que da dicho fruto."
+                },
+                "fr": {
+                  "word": "aubergine",
+                  "definition": "Fruit de forme cylindrique et longue et de couleur violet sombre qui se mange cuit comme plat d'accompagnement ; plante donnant ce fruit."
                 }
               },
               "examples": [
@@ -155,6 +187,14 @@
                 "en": {
                   "word": "kind; sort",
                   "definition": "A bound noun used to indicate the type of a thing."
+                },
+                "es": {
+                  "word": "tipo, clase, especie",
+                  "definition": "Sustantivo dependiente que indica tipos de objetos."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Nom dépendant, quantificateur de types d'objet."
                 }
               },
               "examples": [
@@ -333,6 +373,14 @@
                 "en": {
                   "word": "galbi",
                   "definition": "Short ribs of cows, pigs, chickens, etc., and the flesh attached to these bones, used as an ingredient for food; or food made from these bones and their flesh."
+                },
+                "es": {
+                  "word": "costilla",
+                  "definition": "Hueso del pecho de vaca, cerdo o pollo que se utiliza como ingrediente de comida. Carne adherida a dicha parte, o comida que se prepara con ello."
+                },
+                "fr": {
+                  "word": "côte, côtelette, travers",
+                  "definition": "Os du sternum et chair qui y est rattachée du bœuf, du porc, du poulet, etc. utilisés comme ingrédient culinaire ; plat préparé avec cet ingrédient."
                 }
               },
               "examples": [
@@ -351,6 +399,14 @@
                 "en": {
                   "word": "rib",
                   "definition": "Several bow-shaped bones attached to both sides of the spine which surround the heart and lungs."
+                },
+                "es": {
+                  "word": "costilla",
+                  "definition": "Cada uno de los huesos largos y encorvados que nacen en las vértebras dorsales humanas y van hacia el pecho."
+                },
+                "fr": {
+                  "word": "côte",
+                  "definition": "Ensemble d'os rattachés à l'échine, et embrassant le cœur et les poumons, sur les côtés."
                 }
               },
               "examples": [
@@ -369,6 +425,14 @@
                 "en": {
                   "word": "living skeleton; skeleton",
                   "definition": "(teasing) A very skinny, bony person."
+                },
+                "es": {
+                  "word": "esqueleto",
+                  "definition": "(BURLESCO) Persona muy delgada o que está en los puros huesos."
+                },
+                "fr": {
+                  "word": "squelette",
+                  "definition": "(moqueur) Personne tellement maigre qu'elle donne l'impression de n'avoir que les os."
                 }
               },
               "examples": [
@@ -462,6 +526,14 @@
                 "en": {
                   "word": "potato",
                   "definition": "A ball-shaped stem growing underground with pale yellow flesh and light brown skin."
+                },
+                "es": {
+                  "word": "papa, patata",
+                  "definition": "Tallo con forma de bulto redondo que crece bajo tierra y tiene la piel de color marrón claro y el interior de color amarillo claro."
+                },
+                "fr": {
+                  "word": "pomme de terre",
+                  "definition": "Tubercule à peau brune pâle et à chair jaune pâle, qui pousse dans le sol."
                 }
               },
               "examples": [
@@ -491,6 +563,14 @@
                 "en": {
                   "word": "capital reduction",
                   "definition": "A company reduces its capital to cover losses on assets or to correct capital that is calculated to be higher than actual capital."
+                },
+                "es": {
+                  "word": "reducción de capital",
+                  "definition": "Recorte de capital de una empresa con el objetivo de compensar las pérdidas o rectificar la sobreevaluación de los activos con respecto al valor real."
+                },
+                "fr": {
+                  "word": "réduction de capital",
+                  "definition": "Réduction du capital par une société afin de compenser des pertes d’actifs ou de rectifier un capital comptabilisé à un montant supérieur à la réalité."
                 }
               },
               "examples": [
@@ -636,6 +716,14 @@
                 "en": {
                   "word": "factory worker",
                   "definition": "A person who works at a factory."
+                },
+                "es": {
+                  "word": "obrero fabril",
+                  "definition": "Persona que trabaja en una fábrica."
+                },
+                "fr": {
+                  "word": "ouvrier (d'usine)",
+                  "definition": "Personne qui travaille dans une usine."
                 }
               },
               "examples": [
@@ -665,6 +753,14 @@
                 "en": {
                   "word": "park",
                   "definition": "A large place with grass, trees, and flowers where people can rest and do light exercise."
+                },
+                "es": {
+                  "word": "parque",
+                  "definition": "Lugar amplio con césped, árboles y flores donde la gente puede descansar o hacer ejercicio ligero."
+                },
+                "fr": {
+                  "word": "parc, jardin public",
+                  "definition": "Grande surface d'herbe, d'arbres, de fleurs et d'autres espaces paysagers où les gens peuvent se reposer ou faire de l'exercice léger."
                 }
               },
               "examples": [
@@ -782,6 +878,14 @@
                 "en": {
                   "word": "shoes",
                   "definition": "Dress shoes made of leather or synthetic leather, worn with a suit."
+                },
+                "es": {
+                  "word": "zapatos",
+                  "definition": "Calzado que se pone cuando se lleva traje formal, hecho de materiales como cuero, vinilo, etc."
+                },
+                "fr": {
+                  "word": "chaussure, soulier",
+                  "definition": "Chaussures confectionnées en cuir ou en vinyle, qu’on porte avec un costume."
                 }
               },
               "examples": [
@@ -811,6 +915,14 @@
                 "en": {
                   "word": "being oral",
                   "definition": "Being spoken."
+                },
+                "es": {
+                  "word": "palabra oral, palabra hablada, expresión oral",
+                  "definition": "Lenguaje que se produce mediante la boca."
+                },
+                "fr": {
+                  "word": "oral",
+                  "definition": "Paroles qui sortent de la bouche."
                 }
               },
               "examples": [
@@ -932,6 +1044,14 @@
                 "en": {
                   "word": "in the manner of taking trouble",
                   "definition": "In the manner of caring about something specially."
+                },
+                "es": {
+                  "word": "intencionalmente, adrede, a propósito",
+                  "definition": "Molestándose a propósito."
+                },
+                "fr": {
+                  "word": "exprès",
+                  "definition": "Délibérément avec une intention spécifique."
                 }
               },
               "examples": [
@@ -950,6 +1070,14 @@
                 "en": {
                   "word": "obstinately; persistently",
                   "definition": "Insistently."
+                },
+                "es": {
+                  "word": "tercamente, tenazmente, obstinadamente",
+                  "definition": "Con terquedad."
+                },
+                "fr": {
+                  "word": "obstinément, opiniâtrement, assidûment",
+                  "definition": "Avec entêtement."
                 }
               },
               "examples": [
@@ -1010,6 +1138,14 @@
                 "en": {
                   "word": "of course; that's right",
                   "definition": "An exclamation used when the speaker is impressed that a certain fact is not different from he or she had thought."
+                },
+                "es": {
+                  "word": "eso es",
+                  "definition": "Exclamación para expresar emoción por coincidencia entre un hecho y el pensamiento de uno mismo."
+                },
+                "fr": {
+                  "word": "voilà, c'est ça",
+                  "definition": "Exclamation qu'on pousse lorsque quelque chose coïncide avec ce qu'on imaginait."
                 }
               },
               "examples": [
@@ -1028,6 +1164,14 @@
                 "en": {
                   "word": "oh right",
                   "definition": "An exclamation used when something that the speaker has forgotten, comes to his/her mind."
+                },
+                "es": {
+                  "word": "eso es",
+                  "definition": "Exclamación que se usa al acordarse de algo olvidado momentáneamente."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Exclamation qu'on pousse lorsque quelque chose qu'on a oublié revient soudainement à l'esprit."
                 }
               },
               "examples": [
@@ -1057,6 +1201,14 @@
                 "en": {
                   "word": "geureochi",
                   "definition": "An abbreviated word for '그러하지' (a conjugated form of '그러하다' (be so))."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Forma abreviada de ‘그러하지’."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Abréviation du terme '그러하지'(forme conjuguée de '그러하다')."
                 }
               },
               "examples": [
@@ -1121,6 +1273,14 @@
                 "en": {
                   "word": "moon",
                   "definition": "A bright, round celestial body that apprears in the sky at night."
+                },
+                "es": {
+                  "word": "luna",
+                  "definition": "Astro circular y luminoso que aparece en el cielo durante la noche."
+                },
+                "fr": {
+                  "word": "lune",
+                  "definition": "Astre rond se levant dans le ciel à la tombée de la nuit émettant une lumière claire."
                 }
               },
               "examples": [
@@ -1139,6 +1299,14 @@
                 "en": {
                   "word": "month",
                   "definition": "A period in a year divided by twelve."
+                },
+                "es": {
+                  "word": "mes",
+                  "definition": "Una de las partes o períodos de los doce en que se divide un año."
+                },
+                "fr": {
+                  "word": "mois",
+                  "definition": "Période issue de la division d'une année en douze."
                 }
               },
               "examples": [
@@ -1168,6 +1336,14 @@
                 "en": {
                   "word": "month",
                   "definition": "A bound noun that serves as a unit for counting one of 12 divisions of a year."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Unidad de conteo de una de las doce partes en que se divide el año."
+                },
+                "fr": {
+                  "word": "mois",
+                  "definition": "Nom dépendant, quantificateur pour compter une partie de l'année divisée en 12."
                 }
               },
               "examples": [
@@ -1365,6 +1541,14 @@
                 "en": {
                   "word": "hot",
                   "definition": "For one's body to feel that the air is hot and the temperature high."
+                },
+                "es": {
+                  "word": "caliente, cálido, caluroso",
+                  "definition": "Ser alta la temperatura que siente uno."
+                },
+                "fr": {
+                  "word": "chaud",
+                  "definition": "(Température) Élevée, selon ce que l'on sent par le corps."
                 }
               },
               "examples": [
@@ -1383,6 +1567,14 @@
                 "en": {
                   "word": "hot; warm",
                   "definition": "Something being warm."
+                },
+                "es": {
+                  "word": "caliente, cálido, caluroso",
+                  "definition": "Ser alta la temperatura de algo."
+                },
+                "fr": {
+                  "word": "chaud",
+                  "definition": "(Température d'une chose) Élevée et chaude."
                 }
               },
               "examples": [
@@ -1462,6 +1654,14 @@
                 "en": {
                   "word": "cover",
                   "definition": "To put an object over something in order for it not to be revealed or visible."
+                },
+                "es": {
+                  "word": "tapar",
+                  "definition": "Cubrir algo con una cosa de modo que quede oculto o no sea visto."
+                },
+                "fr": {
+                  "word": "couvrir, recouvrir, envelopper",
+                  "definition": "Placer une chose sur une autre ou sur quelqu'un pour ne pas être découvert ou vu."
                 }
               },
               "examples": [
@@ -1480,6 +1680,14 @@
                 "en": {
                   "word": "cover",
                   "definition": "To cover or close an object with an open top with a cap, etc."
+                },
+                "es": {
+                  "word": "tapar",
+                  "definition": "Ocultar o cerrar con una tapa una abertura."
+                },
+                "fr": {
+                  "word": "couvrir, recouvrir, mettre (un couvercle)",
+                  "definition": "Fermer ou boucher l'ouverture supérieure de quelque chose avec un couvercle etc."
                 }
               },
               "examples": [
@@ -1498,6 +1706,14 @@
                 "en": {
                   "word": "fill up",
                   "definition": "For a form of energy to fill up a space completely."
+                },
+                "es": {
+                  "word": "cubrirse, llenarse",
+                  "definition": "Ocuparse un espacio o un ambiente."
+                },
+                "fr": {
+                  "word": "couvrir, recouvrir, combler",
+                  "definition": "(Ambiance) Remplir complètement un espace donné."
                 }
               },
               "examples": [
@@ -1516,6 +1732,14 @@
                 "en": {
                   "word": "close; shut",
                   "definition": "To close an open book, etc."
+                },
+                "es": {
+                  "word": "cerrar",
+                  "definition": "Dícese de la acción de juntar las páginas de un libro abierto, etc…"
+                },
+                "fr": {
+                  "word": "refermer",
+                  "definition": "Refermer un livre ouvert."
                 }
               },
               "examples": [
@@ -1534,6 +1758,14 @@
                 "en": {
                   "word": "hide; conceal",
                   "definition": "Not to reveal a fact or content, but to leave it as it is or hide it."
+                },
+                "es": {
+                  "word": "encubrir",
+                  "definition": "Ocultar una cosa o no manifestarla. O Impedir que llegue a saberse algo."
+                },
+                "fr": {
+                  "word": "couvrir, dissimuler, cacher, celer, voiler, fermer les yeux sur (la faute), passer sur (la faute)",
+                  "definition": "Laisser un fait tel quel ou le cacher sans l'examiner ni le révéler."
                 }
               },
               "examples": [
@@ -1552,6 +1784,14 @@
                 "en": {
                   "word": "suppress",
                   "definition": "To suppress a power, ability, etc."
+                },
+                "es": {
+                  "word": "enfriar",
+                  "definition": "Debilitar una fuerza, una actividad, un afecto."
+                },
+                "fr": {
+                  "word": "affaiblir, refouler, contrôler",
+                  "definition": "Contenir une énergie, une capacité etc."
                 }
               },
               "examples": [
@@ -1654,6 +1894,14 @@
                 "en": {
                   "word": "help; assist",
                   "definition": "To help someone with something, or give support."
+                },
+                "es": {
+                  "word": "ayudar",
+                  "definition": "Dar una mano, asistir."
+                },
+                "fr": {
+                  "word": "aider, assister, secourir, seconder",
+                  "definition": "Apporter son concours ou son soutien à quelqu'un pour faire quelque chose."
                 }
               },
               "examples": [
@@ -1708,6 +1956,14 @@
                 "en": {
                   "word": "come in; get in; enter",
                   "definition": "To go or come inside from outside."
+                },
+                "es": {
+                  "word": "entrar",
+                  "definition": "Pasar de afuera adentro."
+                },
+                "fr": {
+                  "word": "entrer, s'introduire, pénétrer",
+                  "definition": "Aller ou venir de l'extérieur à l'intérieur."
                 }
               },
               "examples": [
@@ -1726,6 +1982,14 @@
                 "en": {
                   "word": "come in; get in; enter",
                   "definition": "For light or water to come inside."
+                },
+                "es": {
+                  "word": "entrar",
+                  "definition": "Penetrar o introducirse por un resquicio un rayo del sol, lluvia, viento, etc."
+                },
+                "fr": {
+                  "word": "être ensoleillé, atteindre, s'infiltrer",
+                  "definition": "(Lumière, eau, etc.) Entrer à l'intérieur d'un lieu."
                 }
               },
               "examples": [
@@ -1744,6 +2008,14 @@
                 "en": {
                   "word": "move to; get in; stay",
                   "definition": "To decide an accommodation such as a room or house to stay in."
+                },
+                "es": {
+                  "word": "alojarse",
+                  "definition": "Quedarse en un lugar determinado."
+                },
+                "fr": {
+                  "word": "descendre dans",
+                  "definition": "Déterminer un lieu tel qu’une pièce, une maison ou autre, où demeurer."
                 }
               },
               "examples": [
@@ -1762,6 +2034,14 @@
                 "en": {
                   "word": "get on; take",
                   "definition": "To take a certain road."
+                },
+                "es": {
+                  "word": "tomar algún camino",
+                  "definition": "Ingresar en cierto sendero."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Emprunter un chemin."
                 }
               },
               "examples": [
@@ -1780,6 +2060,14 @@
                 "en": {
                   "word": "get into",
                   "definition": "To go or come to a place to sleep."
+                },
+                "es": {
+                  "word": "acostarse",
+                  "definition": "Ir a la cama para dormir."
+                },
+                "fr": {
+                  "word": "se mettre au lit, aller au lit, aller se coucher",
+                  "definition": "Aller ou venir dans le lit dans lequel on doit dormir."
                 }
               },
               "examples": [
@@ -1798,6 +2086,14 @@
                 "en": {
                   "word": "be spent; be used; be poured; be invested",
                   "definition": "For money, time, efforts, etc., to be used for something."
+                },
+                "es": {
+                  "word": "gastar, costar",
+                  "definition": "Consumir dinero, tiempo, esfuerzos, etc. para conseguir algún fin."
+                },
+                "fr": {
+                  "word": "falloir, exiger, demander, réclamer, coûter, nécessiter, être nécessaire, se dépenser",
+                  "definition": "(Argent, temps, effort, etc.) Être utilisé pour quelque chose."
                 }
               },
               "examples": [
@@ -1816,6 +2112,14 @@
                 "en": {
                   "word": "get in; permeate; saturate with",
                   "definition": "For color, flavor, or moisture to permeate or saturate."
+                },
+                "es": {
+                  "word": "infiltrarse, colorearse",
+                  "definition": "Aplicarse un líquido, un color, etc."
+                },
+                "fr": {
+                  "word": "prendre une teinte, se colorer",
+                  "definition": "(Couleur, saveur, humidité, etc.) S'infiltrer ou s'imprégner."
                 }
               },
               "examples": [
@@ -1834,6 +2138,14 @@
                 "en": {
                   "word": "reach; be in; come in",
                   "definition": "To fall within a certain range or standard."
+                },
+                "es": {
+                  "word": "tipificarse",
+                  "definition": "Incluirse o encontrarse una cosa en un ámbito o corresponderse a un estándar determinado."
+                },
+                "fr": {
+                  "word": "être contenu, être compris, être inclus, être englobé, figurer",
+                  "definition": "Être inclus dans un domaine ou un critère."
                 }
               },
               "examples": [
@@ -1852,6 +2164,14 @@
                 "en": {
                   "word": "be contained; fill",
                   "definition": "To be contained inside or consist of something."
+                },
+                "es": {
+                  "word": "contenerse",
+                  "definition": "Llevarse dentro de sí una cosa a otra o formar una parte de ella."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Être mis à l'intérieur de quelque chose ou en faire partie."
                 }
               },
               "examples": [
@@ -1870,6 +2190,14 @@
                 "en": {
                   "word": "get in; land in; be put under; enter into",
                   "definition": "To be put in certain circumstances or become a certain state."
+                },
+                "es": {
+                  "word": "resultar, caerse",
+                  "definition": "Venir a parar o dejarse arrastrar a una condición o un estado."
+                },
+                "fr": {
+                  "word": "avoir, prendre, attraper, contracter, être atteint d'une maladie, tomber malade",
+                  "definition": "Se trouver dans une certaine situation ou se transformer en un certain état."
                 }
               },
               "examples": [
@@ -1888,6 +2216,14 @@
                 "en": {
                   "word": "be drawn to; be attracted to",
                   "definition": "To have a positive feeling or impression toward something."
+                },
+                "es": {
+                  "word": "gustar",
+                  "definition": "Agradarle algo a alguien."
+                },
+                "fr": {
+                  "word": "plaire à, aimer",
+                  "definition": "(Quelque chose) Être considéré comme bon."
                 }
               },
               "examples": [
@@ -1906,6 +2242,14 @@
                 "en": {
                   "word": "have; be hit; be struck",
                   "definition": "For a certain meteorological phenomenon to occur."
+                },
+                "es": {
+                  "word": "hacer un tiempo determinado",
+                  "definition": "Producirse un buen o mal tiempo como resultado o a causa de un fenómeno climático"
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "(Évènement ou phénomène lié au temps) Se produire."
                 }
               },
               "examples": [
@@ -1924,6 +2268,14 @@
                 "en": {
                   "word": "start; fall; enter into",
                   "definition": "To reach a certain timing."
+                },
+                "es": {
+                  "word": "llegar un tiempo",
+                  "definition": "Encontrarse en un tiempo o periodo determinado."
+                },
+                "fr": {
+                  "word": "avoir",
+                  "definition": "(Certaine période) Arriver."
                 }
               },
               "examples": [
@@ -1942,6 +2294,14 @@
                 "en": {
                   "word": "join",
                   "definition": "To join a certain organization."
+                },
+                "es": {
+                  "word": "ingresar, unirse",
+                  "definition": "Entrar a formar parte de una organización"
+                },
+                "fr": {
+                  "word": "adhérer, s'inscrire à, participer à, s'affilier à, se joindre à",
+                  "definition": "Adhérer à un groupe."
                 }
               },
               "examples": [
@@ -1960,6 +2320,14 @@
                 "en": {
                   "word": "open; take out",
                   "definition": "To open an installment savings account or take out an insurance policy."
+                },
+                "es": {
+                  "word": "concertar, pactar",
+                  "definition": "Adquirir una póliza de seguros o abrir una cuenta bancaria de ahorros."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Prendre une épargne, une assurance, etc."
                 }
               },
               "examples": [
@@ -1978,6 +2346,14 @@
                 "en": {
                   "word": "get in",
                   "definition": "To become a new family member through a marriage."
+                },
+                "es": {
+                  "word": "ser nuevo miembro de una familia",
+                  "definition": "Hacerse nuevo miembro de una familia por matrimonio, etc."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Devenir le nouveau membre d'une famille par le mariage, etc."
                 }
               },
               "examples": [
@@ -1996,6 +2372,14 @@
                 "en": {
                   "word": "come; fall",
                   "definition": "For a certain time or season to come or return."
+                },
+                "es": {
+                  "word": "volver, llegar un tiempo determinado",
+                  "definition": "Aproximarse un tiempo o una estación."
+                },
+                "fr": {
+                  "word": "avoir",
+                  "definition": "(Moment ou saison) Venir ou revenir."
                 }
               },
               "examples": [
@@ -2014,6 +2398,14 @@
                 "en": {
                   "word": "fall",
                   "definition": "To fall into a sleep."
+                },
+                "es": {
+                  "word": "dormirse",
+                  "definition": "Quedarse dormido."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Sombrer dans le sommeil."
                 }
               },
               "examples": [
@@ -2032,6 +2424,14 @@
                 "en": {
                   "word": "become; grow; get",
                   "definition": "To get older."
+                },
+                "es": {
+                  "word": "envejecerse, madurarse",
+                  "definition": "Hacerse más viejo."
+                },
+                "fr": {
+                  "word": "prendre de l'âge, avoir de l'âge",
+                  "definition": "(Âge) Augmenter."
                 }
               },
               "examples": [
@@ -2050,6 +2450,14 @@
                 "en": {
                   "word": "ripen; mature",
                   "definition": "For food, fruits, etc., to become tasty as they ripen."
+                },
+                "es": {
+                  "word": "madurar, sazonar",
+                  "definition": "Ponerse maduros frutos o comidas de tal manera que estén en su punto y con buen sabor."
+                },
+                "fr": {
+                  "word": "prendre du goût, prendre de la saveur, devenir bon, devenir savoureux",
+                  "definition": "prendre du goût, prendre de la saveur, devenir bon, devenir savoureux"
                 }
               },
               "examples": [
@@ -2068,6 +2476,14 @@
                 "en": {
                   "word": "get; have; catch; develop",
                   "definition": "For a disease or symptom to develop in the body."
+                },
+                "es": {
+                  "word": "enfermarse",
+                  "definition": "Caer enfermo."
+                },
+                "fr": {
+                  "word": "avoir une maladie, contracter une maladie, être atteint d'une maladie, tomber malade",
+                  "definition": "(Maladie ou symptôme) Apparaître dans le corps."
                 }
               },
               "examples": [
@@ -2086,6 +2502,14 @@
                 "en": {
                   "word": "recover; regain",
                   "definition": "For consciousness to return."
+                },
+                "es": {
+                  "word": "despertarse",
+                  "definition": "Recuperar conciencia."
+                },
+                "fr": {
+                  "word": "reprendre connaissance, reprendre conscience",
+                  "definition": "(Conscience) Revenir."
                 }
               },
               "examples": [
@@ -2104,6 +2528,14 @@
                 "en": {
                   "word": "strike; occur to",
                   "definition": "For an opinion or feeling to arise toward a certain thing."
+                },
+                "es": {
+                  "word": "sentir",
+                  "definition": "Percibir sensaciones o impresionarse por alguna cosa."
+                },
+                "fr": {
+                  "word": "penser à",
+                  "definition": "Avoir une pensée ou un sentiment au sujet de quelque chose."
                 }
               },
               "examples": [
@@ -2122,6 +2554,14 @@
                 "en": {
                   "word": "develop",
                   "definition": "To get into a habit."
+                },
+                "es": {
+                  "word": "acostumbrarse",
+                  "definition": "Adquirir un hábito o costumbre."
+                },
+                "fr": {
+                  "word": "prendre une habitude, s'habituer à",
+                  "definition": "S'accoutumer à une habitude ou à une coutume."
                 }
               },
               "examples": [
@@ -2140,6 +2580,14 @@
                 "en": {
                   "word": "bear",
                   "definition": "To get pregnant with a baby or young."
+                },
+                "es": {
+                  "word": "embarazar",
+                  "definition": "Quedarse embarazada"
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Avoir un enfant ou un petit."
                 }
               },
               "examples": [
@@ -2158,6 +2606,14 @@
                 "en": {
                   "word": "ripen",
                   "definition": "For roots or fruits to become hard as the core ripens."
+                },
+                "es": {
+                  "word": "madurar",
+                  "definition": "Adquirir pleno desarrollo las plantas de tal manera que sus frutos o raíces engruesen y se hagan compactos."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "(Racine ou fruit) Devenir mûr et dur."
                 }
               },
               "examples": [
@@ -2176,6 +2632,14 @@
                 "en": {
                   "word": "be possessed by",
                   "definition": "To meet with something such as a ghost."
+                },
+                "es": {
+                  "word": "estar endemoniado, estar poseído",
+                  "definition": "Introducirse el demonio en el cuerpo de una persona."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Être possédé par un démon."
                 }
               },
               "examples": [
@@ -2194,6 +2658,14 @@
                 "en": {
                   "word": "do; take; arrange",
                   "definition": "To do a certain task or behavior for others."
+                },
+                "es": {
+                  "word": "contribuir",
+                  "definition": "Ayudar a otras personas de modo que logren algún fin determinado."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Faire une chose ou une action pour quelqu'un."
                 }
               },
               "examples": [
@@ -2212,6 +2684,14 @@
                 "en": {
                   "word": "marry",
                   "definition": "For a man to get married to a woman."
+                },
+                "es": {
+                  "word": "casarse un varón",
+                  "definition": "Dícese del hombre que contrae nupcias."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Se marier."
                 }
               },
               "examples": [
@@ -2230,6 +2710,14 @@
                 "en": {
                   "word": "live in",
                   "definition": "To get and live in a rented house."
+                },
+                "es": {
+                  "word": "alquilar",
+                  "definition": "Tomar en arriendo una casa o habitación para residir en ella por un tiempo y precio determinados."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Louer une maison et y vivre."
                 }
               },
               "examples": [
@@ -2259,6 +2747,14 @@
                 "en": {
                   "word": "cut well; be sharp",
                   "definition": "For a blade to be so sharp that it cuts everything very easily."
+                },
+                "es": {
+                  "word": "estar afilado",
+                  "definition": "Dícese de una hoja muy filosa que corta bien las cosas."
+                },
+                "fr": {
+                  "word": "bien couper, être tranchant",
+                  "definition": "(Quelque chose) Être coupé avec facilité du fait qu'une lame est aiguisée."
                 }
               },
               "examples": [
@@ -2288,6 +2784,14 @@
                 "en": {
                   "word": "hold; take; carry",
                   "definition": "To have something in hand."
+                },
+                "es": {
+                  "word": "tomar",
+                  "definition": "Coger, asir con la mano una cosa."
+                },
+                "fr": {
+                  "word": "avoir, porter, tenir",
+                  "definition": "Prendre quelque chose dans ses mains."
                 }
               },
               "examples": [
@@ -2306,6 +2810,14 @@
                 "en": {
                   "word": "raise; lift",
                   "definition": "To lift something from below in an upward motion."
+                },
+                "es": {
+                  "word": "levantar",
+                  "definition": "Mover una cosa de abajo hacia arriba."
+                },
+                "fr": {
+                  "word": "porter, tenir",
+                  "definition": "Monter quelque chose"
                 }
               },
               "examples": [
@@ -2324,6 +2836,14 @@
                 "en": {
                   "word": "take; give",
                   "definition": "To find and give a certain fact or example."
+                },
+                "es": {
+                  "word": "ejemplificar",
+                  "definition": "Demostrar, ilustrar con pruebas o ejemplos o aclarar."
+                },
+                "fr": {
+                  "word": "prendre, citer, apporter",
+                  "definition": "Citer un fait ou un exemple."
                 }
               },
               "examples": [
@@ -2342,6 +2862,14 @@
                 "en": {
                   "word": "have; eat",
                   "definition": "(honorific) To eat."
+                },
+                "es": {
+                  "word": "alimentarse",
+                  "definition": "(TRATAMIENTO HONORÍFICO) Comer"
+                },
+                "fr": {
+                  "word": "manger, prendre, boire, se servir",
+                  "definition": "(forme honorifique) Manger."
                 }
               },
               "examples": [
@@ -2371,6 +2899,14 @@
                 "en": {
                   "word": "deulda",
                   "definition": "An auxiliary verb used when actively doing an action in the preceding statement."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Verbo auxiliar que muestra la realización activa de la acción indicada en la palabra anterior."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Verbe auxiliaire indiquant que l'on cherche à faire activement la chose désignée précédemment."
                 }
               },
               "examples": [
@@ -2389,6 +2925,14 @@
                 "en": {
                   "word": "deulda",
                   "definition": "An auxiliary verb used when doing the preceding action as if to rush someone into doing it."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Verbo auxiliar que muestra que la acción anterior es apremiada y acosada."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Verbe auxiliaire indiquant que le sujet semble brusquer quelqu'un en le pressant de faire l'action mentionnée précédemment."
                 }
               },
               "examples": [
@@ -2407,6 +2951,14 @@
                 "en": {
                   "word": "deulda",
                   "definition": "A word that indicates reaching the situation indicated by the preceding word."
+                },
+                "es": {
+                  "word": "acercarse, llegar",
+                  "definition": "Verbo auxiliar que indica llegar a la situación indicada por lo previamente dicho."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Énoncé qui indique que l’énoncé précédente se rapproche de la situation à laquelle elle se réfère."
                 }
               },
               "examples": [
@@ -2836,6 +3388,14 @@
                 "en": {
                   "word": "mankeum",
                   "definition": "An expression used to indicate that something is of the same quantity or level as the preceding statement."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Palabra que muestra la igualdad de cantidad o grado del contenido anterior."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Nom dépendant indiquant que la quantité ou le degré sont plus ou moins égaux à ceux mentionnés précédemment."
                 }
               },
               "examples": [
@@ -2854,6 +3414,14 @@
                 "en": {
                   "word": "mankeum",
                   "definition": "An expression used to indicate that the preceding statement is the cause or basis for the following statement."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Palabra que muestra que el contenido anterior es la causa o el fundamento del contenido posterior."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Nom dépendant indiquant que ce qui est mentionné précédemment est une raison ou une cause de la suite."
                 }
               },
               "examples": [
@@ -2883,6 +3451,14 @@
                 "en": {
                   "word": "mankeum",
                   "definition": "A postpositional particle indicating what is of a similar level or limit to the preceding words."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Posposición que indica el ser de similar grado o límite respecto al contenido comentado anteriormente."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Particule indiquant que le degré ou la limite sont similaires à ce qui est dit précédemment."
                 }
               },
               "examples": [
@@ -2901,6 +3477,14 @@
                 "en": {
                   "word": "mankeum",
                   "definition": "A postpositional particle indicating what is limited to the preceding words."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Posposición que limita la afirmación previamente hecha."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Particule indiquant la limite de ce qui a été dit précédemment.."
                 }
               },
               "examples": [
@@ -2985,6 +3569,14 @@
                 "en": {
                   "word": "all",
                   "definition": "Everything without anything missing or remaining."
+                },
+                "es": {
+                  "word": "la totalidad, el todo",
+                  "definition": "El conjunto de una clase o especie, sin que falte ninguno."
+                },
+                "fr": {
+                  "word": "tout, tous toutes, tout le monde",
+                  "definition": "Tout sans rien laisser ni oublier."
                 }
               },
               "examples": [
@@ -3014,6 +3606,14 @@
                 "en": {
                   "word": "all of",
                   "definition": "Everyone or everything without exception."
+                },
+                "es": {
+                  "word": "todo, todos, totalmente, enteramente, completamente",
+                  "definition": "Todos, sin excepción."
+                },
+                "fr": {
+                  "word": "tout",
+                  "definition": "Tout sans exception."
                 }
               },
               "examples": [
@@ -3032,6 +3632,14 @@
                 "en": {
                   "word": "altogether",
                   "definition": "With all added up."
+                },
+                "es": {
+                  "word": "en total, en suma",
+                  "definition": "Al sumarlos todos."
+                },
+                "fr": {
+                  "word": "en tout",
+                  "definition": "Au total."
                 }
               },
               "examples": [
@@ -3146,6 +3754,14 @@
                 "en": {
                   "word": "gourd",
                   "definition": "Big, round fruit that grows from vines, of which the inside is eaten as namul, seasoned vegetables, and the outside is cut in half to make bowls."
+                },
+                "es": {
+                  "word": "calabaza",
+                  "definition": "Fruto de la calabacera que se abre en tallos rastreros, cuya carne se usa para preparar ensalada curtida y, su cáscara, partida en dos mitades, se usa como cucharón."
+                },
+                "fr": {
+                  "word": "courge, gourde",
+                  "definition": "Grand fruit rond qui pousse sur une tige rampante, dont on consomme l'intérieur comme fines herbes et on utilise l'enveloppe extérieure coupée en deux comme une calebasse."
                 }
               },
               "examples": [
@@ -3175,6 +3791,14 @@
                 "en": {
                   "word": "night",
                   "definition": "A bound noun that serves as a unit for counting the number of nights a person stays away from home."
+                },
+                "es": {
+                  "word": "noche",
+                  "definition": "Unidad de conteo del número de veces que pasa la noche en un lugar fuera de casa."
+                },
+                "fr": {
+                  "word": "nuitée",
+                  "definition": "Nom dépendant indiquant le nombre de jours passés en dehors de chez soi."
                 }
               },
               "examples": [
@@ -3483,6 +4107,14 @@
                 "en": {
                   "word": "light",
                   "definition": "Rays that emanate from objects such as the sun, fire or an electric lamp and illuminate other objects and their surroundings."
+                },
+                "es": {
+                  "word": "luz",
+                  "definition": "Lo que ilumina brillantemente un objeto que surge del sol, la luna, la lámpara o el fuego."
+                },
+                "fr": {
+                  "word": "lumière, lumière du jour, rayons du soleil",
+                  "definition": "Ce qui est émis par le soleil, la lune, une lampe, un feu, etc., et qui éclaire des objets."
                 }
               },
               "examples": [
@@ -3501,6 +4133,14 @@
                 "en": {
                   "word": "color; complexion",
                   "definition": "The color that an object is shown in."
+                },
+                "es": {
+                  "word": "color, tinte, tono",
+                  "definition": "Color que denota un objeto."
+                },
+                "fr": {
+                  "word": "lumière, couleur, coloris",
+                  "definition": "Couleur que manifeste un objet."
                 }
               },
               "examples": [
@@ -3519,6 +4159,14 @@
                 "en": {
                   "word": "look",
                   "definition": "The look on one's face."
+                },
+                "es": {
+                  "word": "rasgo fácil, expresión facial",
+                  "definition": "Expresión que se denota en la cara."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Expression que manifeste le visage."
                 }
               },
               "examples": [
@@ -3537,6 +4185,14 @@
                 "en": {
                   "word": "ambience",
                   "definition": "An atmosphere that evokes a certain feeling."
+                },
+                "es": {
+                  "word": "ambiente, entorno, atmósfera",
+                  "definition": "Ambiente que hace percibir cierto sentimiento."
+                },
+                "fr": {
+                  "word": "expression, mine, air",
+                  "definition": "Ambiance qui prête à un certain sentiment."
                 }
               },
               "examples": [
@@ -3555,6 +4211,14 @@
                 "en": {
                   "word": "glitter; glisten",
                   "definition": "The bright and radiant light that is reflected off a glittering object."
+                },
+                "es": {
+                  "word": "luz, brillo",
+                  "definition": "Sensación brillante y radiante que aparece en un objeto que brilla."
+                },
+                "fr": {
+                  "word": "éclat, lueur",
+                  "definition": "Impression claire et lumineuse donnée par un objet étincelant."
                 }
               },
               "examples": [
@@ -3573,6 +4237,14 @@
                 "en": {
                   "word": "recognition; hope; ray",
                   "definition": "(figurative) Hope or glory."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "(FIGURADO) Honor o esperanza."
+                },
+                "fr": {
+                  "word": "lueur d'espoir",
+                  "definition": "(figuré) Espoir ou gloire."
                 }
               },
               "examples": [
@@ -3591,6 +4263,14 @@
                 "en": {
                   "word": "color",
                   "definition": "The word that means 'color.'"
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Palabra que expresa el significado de ‘빛깔’."
+                },
+                "fr": {
+                  "word": "lumière, couleur, coloris, teinte",
+                  "definition": "Terme signifiant « couleur »."
                 }
               },
               "examples": []
@@ -3701,6 +4381,14 @@
                 "en": {
                   "word": "ppun",
                   "definition": "A bound noun indicating that there is nothing more than that."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Palabra que indica que es solo eso y nada más que eso."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Nom dépendant indiquant qu'il n'y a que la chose indiquée, et pas plus."
                 }
               },
               "examples": [
@@ -3719,6 +4407,14 @@
                 "en": {
                   "word": "ppun",
                   "definition": "A bound noun indicating that a person only acts a certain way or that he/she is confined to doing just as he/she does."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Palabra que indica que solo hace eso o limita lo que corresponde a eso."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Nom dépendant indiquant qu'on se limite à ne faire que ce qui est indiqué, ou qu'il n'y a que cette chose."
                 }
               },
               "examples": [
@@ -3748,6 +4444,14 @@
                 "en": {
                   "word": "ppun",
                   "definition": "A postpositional particle used when there is nothing more than the content of the preceding statement or when it is only so."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Posposición que muestra no haber más contenidos que indica la palabra anterior o ser solo así."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Particule indiquant qu'il n'y a rien en plus de ce que est indiqué dans la proposition précédente, ou qu'il n'y a que cette chose."
                 }
               },
               "examples": [
@@ -3831,6 +4535,14 @@
                 "en": {
                   "word": "flesh; weight",
                   "definition": "The tender part of the human or animal body that covers the bones."
+                },
+                "es": {
+                  "word": "piel, carne, cutis",
+                  "definition": "Parte suave que cubre los huesos del cuerpo de una persona o un animal."
+                },
+                "fr": {
+                  "word": "chair",
+                  "definition": "Partie douce entourant les os humain ou animal."
                 }
               },
               "examples": [
@@ -3849,6 +4561,14 @@
                 "en": {
                   "word": "meat",
                   "definition": "The tender part contained inside the shell of a crab, a clam, etc."
+                },
+                "es": {
+                  "word": "piel, carne",
+                  "definition": "Parte tierna en el interior de la cáscara o pata de un cangrejo o una almeja."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Chair se trouvant dans la coquillage ou dans la patte d'un coquillage, d'un crabe, etc."
                 }
               },
               "examples": [
@@ -3867,6 +4587,14 @@
                 "en": {
                   "word": "flesh",
                   "definition": "The part other than the seed under the skin of a fruit or plant."
+                },
+                "es": {
+                  "word": "pulpa",
+                  "definition": "Parte interna de frutas o legumbres excluyendo las semillas."
+                },
+                "fr": {
+                  "word": "chair",
+                  "definition": "Partie (charnue) qui reste dans un fruit, une fois la peau et les graines ou les pépins enlevés."
                 }
               },
               "examples": [
@@ -3885,6 +4613,14 @@
                 "en": {
                   "word": "skin",
                   "definition": "The outer surface of human or animal flesh."
+                },
+                "es": {
+                  "word": "cuero",
+                  "definition": "Parte externa de la piel de una persona o un animal."
+                },
+                "fr": {
+                  "word": "peau",
+                  "definition": "Surface de la peau humaine ou animale. Épiderme."
                 }
               },
               "examples": [
@@ -3903,6 +4639,14 @@
                 "en": {
                   "word": "meat",
                   "definition": "The part other than the fat, tendons, bones, etc., of an animal or fish."
+                },
+                "es": {
+                  "word": "carne",
+                  "definition": "Parte que sobra tras excluir la grasa, los tendones y los huesos de un animal o un pescado."
+                },
+                "fr": {
+                  "word": "viande, chair",
+                  "definition": "Chez les animaux ou les poissons, partie restante une fois la graisse, les tendons, les os, etc enlevés."
                 }
               },
               "examples": [
@@ -3932,6 +4676,14 @@
                 "en": {
                   "word": "rib; stretcher; spoke",
                   "definition": "One of the parts that constitute the frame of a window, fan, kite, wheel, etc."
+                },
+                "es": {
+                  "word": "sal, costilla, radio, reja",
+                  "definition": "Parte que constituye la estructura de algo como ventana, abanico, cometa, rueda de carreta, etc."
+                },
+                "fr": {
+                  "word": "sal, barreau (d'une fenêtre), baleine (de parapluie), rayon (d'une roue)",
+                  "definition": "Cadre d'une fenêtre, branche de l'armature d'un éventail, d'un cerf-volant ou du moyeux d'une roue de charrette."
                 }
               },
               "examples": [
@@ -3950,6 +4702,14 @@
                 "en": {
                   "word": "sal",
                   "definition": "A pattern on tteok, rice cake, which has been printed by putting the rice cake into a rice cake mold."
+                },
+                "es": {
+                  "word": "sal, diseño de decoración de tarta",
+                  "definition": "Forma que se da a la tarta de arroz tras prensarla."
+                },
+                "fr": {
+                  "word": "sal, dessin sur un gâteau de riz",
+                  "definition": "Motif déposé sur un gâteau de riz grâce à une empreinte spécialement conçue à cet effet."
                 }
               },
               "examples": [
@@ -3968,6 +4728,14 @@
                 "en": {
                   "word": "beam; ray; flow",
                   "definition": "The strong energy of the sun, sunshine, fire, flowing water, etc."
+                },
+                "es": {
+                  "word": "sal, corriente, rayo",
+                  "definition": "Fuerza que emana del sol, luz, fuego, agua corriente, etc."
+                },
+                "fr": {
+                  "word": "rayon, courant",
+                  "definition": "Énergie issue du soleil, du feu ou de l'eau qui coule."
                 }
               },
               "examples": [
@@ -3986,6 +4754,14 @@
                 "en": {
                   "word": "line",
                   "definition": "A line of wrinkles or creases."
+                },
+                "es": {
+                  "word": "sal, arruga, pliegue, doblez",
+                  "definition": "Líneas que se forman por arruga o pliegue."
+                },
+                "fr": {
+                  "word": "ride, pli",
+                  "definition": "Ligne créée par un sillon ou un froissement."
                 }
               },
               "examples": [
@@ -4004,6 +4780,14 @@
                 "en": {
                   "word": "tooth",
                   "definition": "One of the fine parts that project from the shaft of a comb."
+                },
+                "es": {
+                  "word": "sal, púa, diente",
+                  "definition": "Cada una de las partes finas en que se divide el peine."
+                },
+                "fr": {
+                  "word": "dent",
+                  "definition": "Chacune des pointes garnissant un peigne."
                 }
               },
               "examples": [
@@ -4022,6 +4806,14 @@
                 "en": {
                   "word": "fishing weir; fishgarth",
                   "definition": "A barrier for catching fish, which is made by installing a wooden fence across a river and then hanging a net in the middle of it."
+                },
+                "es": {
+                  "word": "sal, red de pesca",
+                  "definition": "Instrumento con el que se atrapan peces cercando con una valla de madera y colocando una red en el medio."
+                },
+                "fr": {
+                  "word": "sal, filet",
+                  "definition": "Dispositif composé d'un filet de corde monté sur un cadre en bois et destiné à attraper des poissons."
                 }
               },
               "examples": [
@@ -4040,6 +4832,14 @@
                 "en": {
                   "word": "arrow",
                   "definition": "A thin, long, and sharp stick that is put on the bow string and pulled back and that, upon release, travels a great distance."
+                },
+                "es": {
+                  "word": "sal, flecha",
+                  "definition": "Varilla fina y larga con punta aguda, hecha para disparar hasta lo lejos por la fuerza producida tras soltar la cuerda estirada."
+                },
+                "fr": {
+                  "word": "sal, flèche",
+                  "definition": "Tige de bois mince et longue, muni d'une pointe aiguë et qui est lancée grâce à un arc dont la corde est tendue puis lâchée."
                 }
               },
               "examples": [
@@ -4069,6 +4869,14 @@
                 "en": {
                   "word": "years old",
                   "definition": "A bound noun that serves as a unit for counting years of age."
+                },
+                "es": {
+                  "word": "año",
+                  "definition": "Unidad para calcular la edad."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Nom dépendant servant de quantificateur pour compter l'âge."
                 }
               },
               "examples": [
@@ -4346,6 +5154,14 @@
                 "en": {
                   "word": "order",
                   "definition": "To make a person do something."
+                },
+                "es": {
+                  "word": "ordenar",
+                  "definition": "Mandar que se realice algún trabajo o acción."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Faire faire une chose ou une action à quelqu'un."
                 }
               },
               "examples": [
@@ -4364,6 +5180,14 @@
                 "en": {
                   "word": "order",
                   "definition": "To order food, alcohol, beverages, etc."
+                },
+                "es": {
+                  "word": "pedir",
+                  "definition": "Solicitar alguna comida o bebida."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Commander un plat, de l'alcool, une boisson, etc."
                 }
               },
               "examples": [
@@ -4382,6 +5206,14 @@
                 "en": {
                   "word": "",
                   "definition": "To make somebody play a certain role."
+                },
+                "es": {
+                  "word": "designar a un cargo, dar algún rol",
+                  "definition": "Hacer que alguien ejecute un determinado rol."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Faire jouer un rôle à quelqu'un."
                 }
               },
               "examples": [
@@ -4465,6 +5297,14 @@
                 "en": {
                   "word": "bread",
                   "definition": "Square-shaped, plain bread for eating."
+                },
+                "es": {
+                  "word": "pan de molde",
+                  "definition": "Pan sencillo de forma rectangular que se sirve en la comida."
+                },
+                "fr": {
+                  "word": "pain de mie",
+                  "definition": "Pain d'un goût frais et de forme carrée que l'on mange comme repas."
                 }
               },
               "examples": [
@@ -4518,6 +5358,14 @@
                 "en": {
                   "word": "wrap",
                   "definition": "To wrap an object or person with paper, fabric, etc."
+                },
+                "es": {
+                  "word": "envolver, empaquetar, empapelar, forrar",
+                  "definition": "Envolver a alguien o algo con papel o tela."
+                },
+                "fr": {
+                  "word": "envelopper",
+                  "definition": "Entourer un objet ou une personne d'un papier, d'un tissu, etc."
                 }
               },
               "examples": [
@@ -4536,6 +5384,14 @@
                 "en": {
                   "word": "surround",
                   "definition": "To hide or block an object or person by surrounding it/him/her."
+                },
+                "es": {
+                  "word": "envolver, cubrir, tapar, ocultar",
+                  "definition": "Cercar a alguien o algo para tapar o cubrirlo."
+                },
+                "fr": {
+                  "word": "entourer",
+                  "definition": "Envelopper ou encercler un objet ou une personne, pour le(la) cacher ou le(la) bloquer."
                 }
               },
               "examples": [
@@ -4554,6 +5410,14 @@
                 "en": {
                   "word": "pack",
                   "definition": "To pack an object with a box, string, fabric, etc., in order to move it somewhere."
+                },
+                "es": {
+                  "word": "envolver, empaquetar, empapelar, forrar",
+                  "definition": "Embalar algo que ha de transportarse, usando cajas, cuerdas o pedazo de tela."
+                },
+                "fr": {
+                  "word": "emballer",
+                  "definition": "Empaqueter un objet à l'aide de carton, de corde, de tissu, etc. pour le déplacer."
                 }
               },
               "examples": [
@@ -4583,6 +5447,14 @@
                 "en": {
                   "word": "discharge",
                   "definition": "For a person, usually a child, to relieve oneself because one is unable to resist the urge to defecate or urinate."
+                },
+                "es": {
+                  "word": "cagarse, hacerse pis",
+                  "definition": "Dicho principalmente de un niño: Hacer necesidades sin conseguir aguantar."
+                },
+                "fr": {
+                  "word": "faire pipi ou caca (dans sa couche, sa culotte, etc.)",
+                  "definition": "(généralement pour un enfant) Déféquer ou uriner du fait de ne pas avoir pu se retenir."
                 }
               },
               "examples": [
@@ -4601,6 +5473,14 @@
                 "en": {
                   "word": "discharge",
                   "definition": "To defecate or urinate."
+                },
+                "es": {
+                  "word": "evacuar, orinar",
+                  "definition": "Evacuar u orinar."
+                },
+                "fr": {
+                  "word": "faire (ses besoins)",
+                  "definition": "Déféquer ou uriner."
                 }
               },
               "examples": [
@@ -4630,6 +5510,14 @@
                 "en": {
                   "word": "cheap",
                   "definition": "Lower than usual in price."
+                },
+                "es": {
+                  "word": "barato, asequible, económico, módico",
+                  "definition": "Precio inferior a lo normal."
+                },
+                "fr": {
+                  "word": "avantageux, bas, abordable, modéré, maigre",
+                  "definition": "(Prix) Inférieur à la moyenne."
                 }
               },
               "examples": [
@@ -4648,6 +5536,14 @@
                 "en": {
                   "word": "deserving",
                   "definition": "Worthy of being in a bad situation as what one did does not warrant any sympahty or pity."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Que no merece la pena lamentar su mala situación en comparación a los terribles actos que ha realizado."
+                },
+                "fr": {
+                  "word": "(adj.) mériter, (adj.) bien mériter de, (adj.) être bien fait pour, (adj.) l'avoir bien mérité,",
+                  "definition": "(Fait que quelqu'un se retrouve dans une mauvaise situation) Qui n'est ni déplorable, ni regrettable, mais tout à fait normal, vu ce qu’il a commis."
                 }
               },
               "examples": [
@@ -4841,6 +5737,14 @@
                 "en": {
                   "word": "write",
                   "definition": "To write some letters by drawing strokes on paper with a writing instrument such as a pencil, pen, etc."
+                },
+                "es": {
+                  "word": "escribir, anotar, apuntar",
+                  "definition": "Escribir determinadas letras trazando caracteres en un papel con el uso de utensilios para escribir como lápiz, bolígrafo, etc."
+                },
+                "fr": {
+                  "word": "écrire, noter, inscrire",
+                  "definition": "Tracer des traits d'un certain système d'écriture sur un papier ou autre à l'aide d'un outil spécifique comme un crayon ou un stylo."
                 }
               },
               "examples": [
@@ -4859,6 +5763,14 @@
                 "en": {
                   "word": "write; compose; put down",
                   "definition": "To express one's thoughts, feelings, etc., by writing them on paper, etc."
+                },
+                "es": {
+                  "word": "escribir, describir, redactar",
+                  "definition": "Representar en papel por escrito pensamientos o sensaciones interiores."
+                },
+                "fr": {
+                  "word": "écrire, composer, rédiger",
+                  "definition": "Exprimer par le langage écrit pensées ou sentiments sur du papier ou autre support."
                 }
               },
               "examples": [
@@ -4877,6 +5789,14 @@
                 "en": {
                   "word": "write; make",
                   "definition": "To draw up a document of a certain form such as an application, contract, etc."
+                },
+                "es": {
+                  "word": "escribir, formular",
+                  "definition": "Elaborar documentos según determinado formato tales como solicitud, contrato, etc."
+                },
+                "fr": {
+                  "word": "écrire, formuler, établir",
+                  "definition": "Rédiger un texte répondant à une forme définie comme une demande d'admission ou un contrat."
                 }
               },
               "examples": [
@@ -4895,6 +5815,14 @@
                 "en": {
                   "word": "write; compose",
                   "definition": "To write notes of a song that has come across one's mind on a musical note."
+                },
+                "es": {
+                  "word": "componer",
+                  "definition": "Representar una canción surgida en la mente por notas musicales en la partitura."
+                },
+                "fr": {
+                  "word": "écrire, composer",
+                  "definition": "Transcrire une chanson qui vient à l'esprit sous forme de notes musicales."
                 }
               },
               "examples": [
@@ -4924,6 +5852,14 @@
                 "en": {
                   "word": "wear; put on",
                   "definition": "To cover one's head with a hat, wig, etc."
+                },
+                "es": {
+                  "word": "ponerse, aderezarse",
+                  "definition": "Ponerse en la cabeza sombrero, peluca, etc."
+                },
+                "fr": {
+                  "word": "porter, mettre, prendre, se couvrir, se coiffer (d'un chapeau)",
+                  "definition": "Avoir sur sa tête un chapeau ou une perruque."
                 }
               },
               "examples": [
@@ -4942,6 +5878,14 @@
                 "en": {
                   "word": "wear; put on",
                   "definition": "To hang something on one's face or cover one's face with it."
+                },
+                "es": {
+                  "word": "ponerse, taparse",
+                  "definition": "Ponerse o cubrirse la cara con cierto objeto."
+                },
+                "fr": {
+                  "word": "porter, prendre, se masquer",
+                  "definition": "Mettre sur le visage quelque chose ou le couvrir."
                 }
               },
               "examples": [
@@ -4960,6 +5904,14 @@
                 "en": {
                   "word": "be covered with",
                   "definition": "To be in a state of all of one's body being coated with dust, powder, etc."
+                },
+                "es": {
+                  "word": "cubrirse",
+                  "definition": "Llegar a cubrirse todo el cuerpo de suciedad, polvo, etc."
+                },
+                "fr": {
+                  "word": "être couvert de, se couvrir de",
+                  "definition": "(Tout le corps) Être recouvert de poussière ou de poudre."
                 }
               },
               "examples": [
@@ -4978,6 +5930,14 @@
                 "en": {
                   "word": "put up; hold; raise",
                   "definition": "To hold an umbrella, parasol, etc., over one's head."
+                },
+                "es": {
+                  "word": "llevarse",
+                  "definition": "Llevar desplegado sobre la cabeza el paraguas, la sombrilla, etc."
+                },
+                "fr": {
+                  "word": "porter",
+                  "definition": "Ouvrir et tenir un parapluie ou un parasol sur la tête."
                 }
               },
               "examples": [
@@ -4996,6 +5956,14 @@
                 "en": {
                   "word": "be falsely charged; be falsely accused",
                   "definition": "To be blamed for or wrongly accused of a crime."
+                },
+                "es": {
+                  "word": "sufrir",
+                  "definition": "Ser imputado por un crimen o deshonor."
+                },
+                "fr": {
+                  "word": "être faussement accusé, être l'objet d'une fausse accusation, prendre sur soi (la faute d'autrui), se voir imputer (la faute d'autrui)",
+                  "definition": "Être faussement soupçonné ou à tort l'objet d'une réputation infamante."
                 }
               },
               "examples": [
@@ -5025,6 +5993,14 @@
                 "en": {
                   "word": "use; work with; make use of",
                   "definition": "To take a certain material, tool, method, etc., to do something."
+                },
+                "es": {
+                  "word": "usar",
+                  "definition": "Utilizar materiales, herramientas, medios, etc. para hacer algo."
+                },
+                "fr": {
+                  "word": "utiliser, employer, se servir de, faire usage de, user de",
+                  "definition": "Recourir à un matériel, un instrument ou un moyen pour faire quelque chose."
                 }
               },
               "examples": [
@@ -5043,6 +6019,14 @@
                 "en": {
                   "word": "employ; hire; engage",
                   "definition": "To give someone a certain amount of money and have him/her work."
+                },
+                "es": {
+                  "word": "emplear",
+                  "definition": "Hacer que una persona realice cierto trabajo pagándole cierta cantidad de dinero."
+                },
+                "fr": {
+                  "word": "employer, faire travailler, embaucher, engager",
+                  "definition": "Faire travailler quelqu'un pour son compte en échange d'une rémunération."
                 }
               },
               "examples": [
@@ -5061,6 +6045,14 @@
                 "en": {
                   "word": "employ; put",
                   "definition": "To give someone a certain position or task and have him/her work."
+                },
+                "es": {
+                  "word": "emplear",
+                  "definition": "Hacer que una persona trabaje encargándole determinado puesto o cargo."
+                },
+                "fr": {
+                  "word": "employer, faire travailler, embaucher, engager, prendre quelqu'un à son service",
+                  "definition": "Faire travailler quelqu'un en lui donnant un poste ou une fonction déterminé."
                 }
               },
               "examples": [
@@ -5079,6 +6071,14 @@
                 "en": {
                   "word": "give a treat; treat someone",
                   "definition": "To give someone a party or pay the bill for him/her."
+                },
+                "es": {
+                  "word": "ofrecer",
+                  "definition": "Invitar a comida a otra persona o pagar el gasto de la comida que le ha invitado a alguien."
+                },
+                "fr": {
+                  "word": "faire preuve de générosité, inviter quelqu'un (à dîner)",
+                  "definition": "Offrir ou payer un repas à quelqu'un."
                 }
               },
               "examples": [
@@ -5097,6 +6097,14 @@
                 "en": {
                   "word": "spend; consume",
                   "definition": "To put time or money into something."
+                },
+                "es": {
+                  "word": "usar, emplear",
+                  "definition": "Gastar tiempo o dinero para realizar algo."
+                },
+                "fr": {
+                  "word": "dépenser",
+                  "definition": "Employer du temps ou de l'argent pour faire quelque chose."
                 }
               },
               "examples": [
@@ -5115,6 +6123,14 @@
                 "en": {
                   "word": "exert; use; exercise",
                   "definition": "To put one's energies or efforts into doing something."
+                },
+                "es": {
+                  "word": "dedicar",
+                  "definition": "Poner fuerza o esfuerzo para realizar algo."
+                },
+                "fr": {
+                  "word": "dépenser, déployer, prodiguer, s'efforcer de, s'appliquer à, faire un effort, tout faire pour",
+                  "definition": "Consacrer son énergie ou ses efforts pour faire quelque chose."
                 }
               },
               "examples": [
@@ -5133,6 +6149,14 @@
                 "en": {
                   "word": "be unreasonable; insist",
                   "definition": "To strongly demand something unreasonable."
+                },
+                "es": {
+                  "word": "exigir algo irracional",
+                  "definition": "Reclamar con tenacidad algo irracional."
+                },
+                "fr": {
+                  "word": "insister pour faire quelque chose, s'entêter à vouloir faire quelque chose, casser les pieds à quelqu'un, s'obstiner, froncer les sourcils, se renfrogner",
+                  "definition": "Exprimer avec force une demande déraisonnable."
                 }
               },
               "examples": [
@@ -5151,6 +6175,14 @@
                 "en": {
                   "word": "use; put in motion",
                   "definition": "To move a part of the body properly."
+                },
+                "es": {
+                  "word": "usar, utilizar",
+                  "definition": "Mover debidamente una parte del cuerpo."
+                },
+                "fr": {
+                  "word": "utiliser, faire travailler, mouvoir",
+                  "definition": "Bouger une partie du corps comme il faut."
                 }
               },
               "examples": [
@@ -5169,6 +6201,14 @@
                 "en": {
                   "word": "use",
                   "definition": "To make use of a certain building or place for a certain period of time."
+                },
+                "es": {
+                  "word": "usar, alquilar",
+                  "definition": "Utilizar por cierto periodo de tiempo un edificio o lugar."
+                },
+                "fr": {
+                  "word": "utiliser, user de, se servir de, tenir lieu de",
+                  "definition": "Recourir à un bâtiment ou à un endroit pour un temps déterminé."
                 }
               },
               "examples": [
@@ -5187,6 +6227,14 @@
                 "en": {
                   "word": "speak",
                   "definition": "To use a certain language or certain words."
+                },
+                "es": {
+                  "word": "usar",
+                  "definition": "Utilizar cierta palabra o lengua."
+                },
+                "fr": {
+                  "word": "utiliser, employer, parler, dire",
+                  "definition": "Faire usage d'une langue ou d'un langage."
                 }
               },
               "examples": [
@@ -5205,6 +6253,14 @@
                 "en": {
                   "word": "be suitable; be all right",
                   "definition": "To be in a reasonable or right state."
+                },
+                "es": {
+                  "word": "actuar",
+                  "definition": "Llegar a ser un estado conveniente o correcto."
+                },
+                "fr": {
+                  "word": "être raisonnable, être juste, être fondé",
+                  "definition": "Être conforme à un état convenable ou correct."
                 }
               },
               "examples": [
@@ -5234,6 +6290,14 @@
                 "en": {
                   "word": "bitter",
                   "definition": "Tasting like medicine."
+                },
+                "es": {
+                  "word": "amargo",
+                  "definition": "Que tiene sabor característico de medicamentos."
+                },
+                "fr": {
+                  "word": "amer",
+                  "definition": "Semblable au goût des médicaments."
                 }
               },
               "examples": [
@@ -5252,6 +6316,14 @@
                 "en": {
                   "word": "bitter",
                   "definition": "Being troubled and distressed due to something that bothers someone."
+                },
+                "es": {
+                  "word": "amargo",
+                  "definition": "Que causa o implica aflicción, disgusto."
+                },
+                "fr": {
+                  "word": "amer, en peine, triste, peiné",
+                  "definition": "Qui est désagréable et douloureux, ayant quelque chose qui nous tourmente."
                 }
               },
               "examples": [
@@ -5585,6 +6657,14 @@
                 "en": {
                   "word": "seed",
                   "definition": "The hard substance inside the fruit of a plant that will bud and grow."
+                },
+                "es": {
+                  "word": "semilla, pepita, simiente",
+                  "definition": "Sustancia dura que se encuentra dentro del fruto de los vegetales, de donde brotará una nueva planta."
+                },
+                "fr": {
+                  "word": "semence, graine, pépin, noyau, amande",
+                  "definition": "Substance dure, se trouvant à l'intérieur d'un fruit destinée à pousser et à croître."
                 }
               },
               "examples": [
@@ -5603,6 +6683,14 @@
                 "en": {
                   "word": "sperm",
                   "definition": "The source of an animal's birth and reproduction."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Lo que es el origen de la reproducción como tener crías."
+                },
+                "fr": {
+                  "word": "semence, origine",
+                  "definition": "Ce qui constitue la source de la naissance et la reproduction des animaux."
                 }
               },
               "examples": [
@@ -5621,6 +6709,14 @@
                 "en": {
                   "word": "seed",
                   "definition": "(figurative) A source from which something can grow in the future."
+                },
+                "es": {
+                  "word": "semilla",
+                  "definition": "(FIGURADO) Origen de algo que es base del crecimiento."
+                },
+                "fr": {
+                  "word": "sujet, cause, semence, origine",
+                  "definition": "(figuré) Source pouvant permettre à quelque chose de grandir."
                 }
               },
               "examples": [
@@ -5639,6 +6735,14 @@
                 "en": {
                   "word": "lineage",
                   "definition": "(disparaging) The bloodline of a family."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "(PEYORATIVO) Descendencia de una familia."
+                },
+                "fr": {
+                  "word": "race, sang, enfant, progéniture",
+                  "definition": "(péjoratif) Lignée d'une famille."
                 }
               },
               "examples": [
@@ -5657,6 +6761,14 @@
                 "en": {
                   "word": "seed",
                   "definition": "A word referring to the seed of a plant or animal."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Palabra que representa el óvulo de un vegetal o un animal."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Terme désignant la semence d’une plante ou d’un animal."
                 }
               },
               "examples": []
@@ -5683,6 +6795,14 @@
                 "en": {
                   "word": "Mr.; Ms.; Mrs.",
                   "definition": "A bound noun used to address or call out to a certain person deferentially."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Palabra que se añade al final del nombre de alguien para llamarle o hacer alusión a él de manera respetuosa."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Nom dépendant utilisé pour s'adresser ou désigner une personne sous la forme honorifique."
                 }
               },
               "examples": [
@@ -5897,6 +7017,14 @@
                 "en": {
                   "word": "morning",
                   "definition": "The hours between dawn and the time when the sun is up and daily activities start."
+                },
+                "es": {
+                  "word": "mañana",
+                  "definition": "Tiempo que transcurre desde que amanece hasta que sale el sol y comienza la jornada del día."
+                },
+                "fr": {
+                  "word": "matin, matinée",
+                  "definition": "Période entre le moment où le jour se lève et celui où la journée commence, après le lever du soleil."
                 }
               },
               "examples": [
@@ -5915,6 +7043,14 @@
                 "en": {
                   "word": "breakfast",
                   "definition": "The meal one has in the morning."
+                },
+                "es": {
+                  "word": "desayuno",
+                  "definition": "Alimento que se toma por la mañana."
+                },
+                "fr": {
+                  "word": "petit-déjeuner.",
+                  "definition": "Repas pris le matin."
                 }
               },
               "examples": [
@@ -5978,6 +7114,14 @@
                 "en": {
                   "word": "eottae",
                   "definition": "An abbreviated word for '어떠해' (a conjugated form of '어떠하다' (be in a state))."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Forma abreviada de '어떠해'."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Abréviation du terme '어떠해(c'est comment)'."
                 }
               },
               "examples": [
@@ -6032,6 +7176,14 @@
                 "en": {
                   "word": "yesterday",
                   "definition": "The day before the present day."
+                },
+                "es": {
+                  "word": "ayer",
+                  "definition": "Un día antes de hoy."
+                },
+                "fr": {
+                  "word": "hier",
+                  "definition": "Jour qui précéde aujourd'hui."
                 }
               },
               "examples": [
@@ -6050,6 +7202,14 @@
                 "en": {
                   "word": "yesterday",
                   "definition": "The time that has gone by."
+                },
+                "es": {
+                  "word": "ayer",
+                  "definition": "Tiempo pasado."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Temps qui s'est déjà écoulé."
                 }
               },
               "examples": [
@@ -6079,6 +7239,14 @@
                 "en": {
                   "word": "yesterday",
                   "definition": "On the day before today."
+                },
+                "es": {
+                  "word": "ayer",
+                  "definition": "En el día que precede al de hoy."
+                },
+                "fr": {
+                  "word": "hier",
+                  "definition": "Un jour avant aujourd'hui."
                 }
               },
               "examples": [
@@ -6201,6 +7369,14 @@
                 "en": {
                   "word": "do",
                   "definition": "To do something in a certain way."
+                },
+                "es": {
+                  "word": "acción de hacer algo de cierta manera",
+                  "definition": "Acción de hacer algo de cierta manera."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Faire quelque chose d'une certaine manière."
                 }
               },
               "examples": [
@@ -6219,6 +7395,14 @@
                 "en": {
                   "word": "be a certain",
                   "definition": "The word meaning 'what,' 'whatever,' etc."
+                },
+                "es": {
+                  "word": "hacer qué, hacer algo por qué razón",
+                  "definition": "Palabra que denota el significado de 'qué’, 'por qué’."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Terme signifiant « quel » ou « pourquoi »."
                 }
               },
               "examples": [
@@ -6248,6 +7432,14 @@
                 "en": {
                   "word": "accidentally; by chance",
                   "definition": "Incidentally to one's surprise."
+                },
+                "es": {
+                  "word": "casualmente, imprevistamente, accidentalmente",
+                  "definition": "Por casualidad, impensadamente."
+                },
+                "fr": {
+                  "word": "inopinément, fortuitement, éventuellement, (adv.) par hasard, par (d')aventure",
+                  "definition": "Accidentellement, au hasard."
                 }
               },
               "examples": [
@@ -6266,6 +7458,14 @@
                 "en": {
                   "word": "occasionally; now and then",
                   "definition": "Once in a while, or sometimes."
+                },
+                "es": {
+                  "word": "eventualmente, provisionalmente, casualmente, ocasionalmente",
+                  "definition": "Raras veces o de vez en cuando."
+                },
+                "fr": {
+                  "word": "parfois, rarement, exceptionnellement, occasionnellement, (adv.) à certains moments, de temps en temps, par moments, par occasion, par intervalles",
+                  "definition": "De temps à autre ; quelquefois."
                 }
               },
               "examples": [
@@ -6295,6 +7495,14 @@
                 "en": {
                   "word": "eojjeoda",
                   "definition": "An abbreviated word for '어찌하다.'"
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Forma abreviada de '어찌하다'."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Abréviation de '어찌하다' (forme conjuguée de '어찌하다')."
                 }
               },
               "examples": [
@@ -6397,6 +7605,14 @@
                 "en": {
                   "word": "Internet",
                   "definition": "A single, large computer network that connects computers around the world to allow them to exchange information."
+                },
+                "es": {
+                  "word": "internet",
+                  "definition": "Red enorme de comunicación conectada a través de computadora que permite el intercambio de información entre las computadoras de todo el mundo."
+                },
+                "fr": {
+                  "word": "internet",
+                  "definition": "Vaste réseau de communication par ordinateurs permettant à tous les ordinateurs dans le monde de se connecter pour s’échanger des informations."
                 }
               },
               "examples": [
@@ -6451,6 +7667,14 @@
                 "en": {
                   "word": "often; frequently",
                   "definition": "In the state of something being repeated at short intervals."
+                },
+                "es": {
+                  "word": "frecuentemente, asiduamente, repetidamente",
+                  "definition": "Con corto intervalo entre la repetición del mismo hecho."
+                },
+                "fr": {
+                  "word": "souvent, fréquemment",
+                  "definition": "(Même chose) De manière à se répéter à courtes intervalles."
                 }
               },
               "examples": [
@@ -6744,6 +7968,14 @@
                 "en": {
                   "word": "while; moment",
                   "definition": "A very short time."
+                },
+                "es": {
+                  "word": "un momento, un rato, un instante",
+                  "definition": "Durante muy corto tiempo."
+                },
+                "fr": {
+                  "word": "un instant",
+                  "definition": "Pendant un temps très court."
                 }
               },
               "examples": [
@@ -6773,6 +8005,14 @@
                 "en": {
                   "word": "for a moment; for an instant; for a while",
                   "definition": "For a very short time."
+                },
+                "es": {
+                  "word": "por un tiempo, por un instante, por un rato",
+                  "definition": "Durante muy corto tiempo."
+                },
+                "fr": {
+                  "word": "(adv.) un instant",
+                  "definition": "Pendant un temps très court."
                 }
               },
               "examples": [
@@ -6837,6 +8077,14 @@
                 "en": {
                   "word": "evening",
                   "definition": "The hours between the time when the sun starts setting and the time when the night falls."
+                },
+                "es": {
+                  "word": "noche temprana",
+                  "definition": "Periodo de tiempo desde la puesta de sol hasta llegar la noche."
+                },
+                "fr": {
+                  "word": "soir, soirée",
+                  "definition": "Période qui se situe entre la tombée du jour et le début de la nuit."
                 }
               },
               "examples": [
@@ -6855,6 +8103,14 @@
                 "en": {
                   "word": "dinner",
                   "definition": "A meal eaten in the evening."
+                },
+                "es": {
+                  "word": "cena",
+                  "definition": "Comida que se come a la noche."
+                },
+                "fr": {
+                  "word": "dîner, repas du soir",
+                  "definition": "Repas que l'on prend le soir."
                 }
               },
               "examples": [
@@ -6918,6 +8174,14 @@
                 "en": {
                   "word": "lunch",
                   "definition": "A meal eaten in the afternoon between breakfast and dinner."
+                },
+                "es": {
+                  "word": "almuerzo",
+                  "definition": "Comida que se toma al mediodía entre el desayuno y la cena."
+                },
+                "fr": {
+                  "word": "déjeuner, repas de midi",
+                  "definition": "Nourriture qu'on prend à midi entre le petit-déjeuner et le dîner."
                 }
               },
               "examples": [
@@ -6936,6 +8200,14 @@
                 "en": {
                   "word": "afternoon",
                   "definition": "The time between morning and evening when the sun is at its highest during the day."
+                },
+                "es": {
+                  "word": "mediodía",
+                  "definition": "Hora en que el sol está en el punto más alto de su elevación, entre la mañana y la noche."
+                },
+                "fr": {
+                  "word": "midi, entre midi et deux heures",
+                  "definition": "Moment du jour compris entre le matin et le soir et pendant lequel le soleil est à son plus haut."
                 }
               },
               "examples": [
@@ -7014,6 +8286,14 @@
                 "en": {
                   "word": "now",
                   "definition": "The present moment as one speaks."
+                },
+                "es": {
+                  "word": "ahora",
+                  "definition": "En este preciso momento en que se está hablando."
+                },
+                "fr": {
+                  "word": "le moment présent, l'instant présent",
+                  "definition": "Moment précis où l'on est en train de parler."
                 }
               },
               "examples": [
@@ -7032,6 +8312,14 @@
                 "en": {
                   "word": "now; the time being",
                   "definition": "The present rather than the past or future."
+                },
+                "es": {
+                  "word": "presente, actualidad",
+                  "definition": "El presente y no el pasado o el futuro."
+                },
+                "fr": {
+                  "word": "présent",
+                  "definition": "Présent qui n'est ni le passé ni le futur."
                 }
               },
               "examples": [
@@ -7061,6 +8349,14 @@
                 "en": {
                   "word": "now; immediately",
                   "definition": "At the present moment as one speaks, or that instant."
+                },
+                "es": {
+                  "word": "ahora",
+                  "definition": "En este preciso momento en que se está hablando. O de inmediato."
+                },
+                "fr": {
+                  "word": "à l'heure qu'il est, maintenant, tout de suite",
+                  "definition": "Au moment précis où l'on est en train de parler ; dans l'immédiat."
                 }
               },
               "examples": [
@@ -7079,6 +8375,14 @@
                 "en": {
                   "word": "now; at this moment",
                   "definition": "At present rather than in the past or future."
+                },
+                "es": {
+                  "word": "en el presente, en la actualidad",
+                  "definition": "En el presente, y no en el pasado o en el futuro."
+                },
+                "fr": {
+                  "word": "à présent, maintenant, tout de suite",
+                  "definition": "Au moment présent, qui n'est ni dans le passé ni dans le futur."
                 }
               },
               "examples": [
@@ -7228,6 +8532,14 @@
                 "en": {
                   "word": "set",
                   "definition": "For the sun or moon to go down westwards."
+                },
+                "es": {
+                  "word": "caer, ponerse",
+                  "definition": "Pasar hacia el lado oeste el sol o la luna."
+                },
+                "fr": {
+                  "word": "se coucher",
+                  "definition": "(Soleil, lune) Se coucher vers l'Ouest."
                 }
               },
               "examples": [
@@ -7246,6 +8558,14 @@
                 "en": {
                   "word": "wither; fall",
                   "definition": "For a flower or leaf to shrivel and fall down."
+                },
+                "es": {
+                  "word": "caer",
+                  "definition": "Caerse tras marchitarse flores u hojas."
+                },
+                "fr": {
+                  "word": "se fâner, fâner",
+                  "definition": "(Fleur, feuille) Se flétrir et tomber."
                 }
               },
               "examples": [
@@ -7264,6 +8584,14 @@
                 "en": {
                   "word": "be removed",
                   "definition": "For a stain to be cleaned and removed."
+                },
+                "es": {
+                  "word": "desaparecer, borrarse, eliminarse",
+                  "definition": "Desaparecer manchas tras limpiarlas."
+                },
+                "fr": {
+                  "word": "être nettoyé, s'enlever, disparaître",
+                  "definition": "(Tache, etc.) Être nettoyé et disparaître."
                 }
               },
               "examples": [
@@ -7282,6 +8610,14 @@
                 "en": {
                   "word": "fade",
                   "definition": "For a fire to be extinguished or for a light to become dim."
+                },
+                "es": {
+                  "word": "desaparecer, debilitar",
+                  "definition": "Desaparecer al quemarse o hacerse borrosa una luz."
+                },
+                "fr": {
+                  "word": "disparaître",
+                  "definition": "(Feu) Être brûlé et disparaître ; (Lumière) Devenir flou."
                 }
               },
               "examples": [
@@ -7300,6 +8636,14 @@
                 "en": {
                   "word": "die",
                   "definition": "To be dead."
+                },
+                "es": {
+                  "word": "morir, acabar",
+                  "definition": "Acabar con la vida."
+                },
+                "fr": {
+                  "word": "mourir, se terminer, s'achever",
+                  "definition": "(Vie) Prendre fin."
                 }
               },
               "examples": [
@@ -7318,6 +8662,14 @@
                 "en": {
                   "word": "disappear",
                   "definition": "For morning dew, etc., to vanish."
+                },
+                "es": {
+                  "word": "desaparecer",
+                  "definition": "Desaparecer el rocío."
+                },
+                "fr": {
+                  "word": "s'évaporer",
+                  "definition": "(Rosée) Disparaître."
                 }
               },
               "examples": [
@@ -7347,6 +8699,14 @@
                 "en": {
                   "word": "lose",
                   "definition": "To fail to defeat one's opponent in a match, fight, etc."
+                },
+                "es": {
+                  "word": "sufrir una derrota, rendirse",
+                  "definition": "En una competición deportiva o duelo, perder ante el oponente."
+                },
+                "fr": {
+                  "word": "subir une défaite, perdre, être battu, être vaincu, céder",
+                  "definition": "Ne pas avoir pu vaincre l'adversaire lors d’un match, lors d’une lutte, etc."
                 }
               },
               "examples": [
@@ -7376,6 +8736,14 @@
                 "en": {
                   "word": "occur",
                   "definition": "For a natural phenomenon to take place."
+                },
+                "es": {
+                  "word": "aparecer, suceder, surgir",
+                  "definition": "Ocurrir un fenómeno natural."
+                },
+                "fr": {
+                  "word": "apparaître, se produire, arriver",
+                  "definition": "(Phénomène naturel) Se produire."
                 }
               },
               "examples": [
@@ -7394,6 +8762,14 @@
                 "en": {
                   "word": "form",
                   "definition": "For a pattern or shape to appear on a surface."
+                },
+                "es": {
+                  "word": "generar, surgir, aparecer",
+                  "definition": "Aparecer una figura o una forma en la superficie."
+                },
+                "fr": {
+                  "word": "se projeter, se former",
+                  "definition": "(Certain motif ou forme) Apparaître sur une surface."
                 }
               },
               "examples": [
@@ -7412,6 +8788,14 @@
                 "en": {
                   "word": "be on bad terms",
                   "definition": "To be in a bad relationship with someone."
+                },
+                "es": {
+                  "word": "hacerse enemigo",
+                  "definition": "Convertirse en una mala relación."
+                },
+                "fr": {
+                  "word": "se dégrader, s'aggraver",
+                  "definition": "(Relation) Se détériorer."
                 }
               },
               "examples": [
@@ -7430,6 +8814,14 @@
                 "en": {
                   "word": "drop",
                   "definition": "For water to draw together and fall."
+                },
+                "es": {
+                  "word": "caer",
+                  "definition": "Derramar el agua en un solo lugar."
+                },
+                "fr": {
+                  "word": "s'écouler en un flot",
+                  "definition": "(Eau) Se rassembler dans un endroit et couler."
                 }
               },
               "examples": [
@@ -7459,6 +8851,14 @@
                 "en": {
                   "word": "carry",
                   "definition": "To carry an object on one's shoulder or back."
+                },
+                "es": {
+                  "word": "cargar, llevar",
+                  "definition": "Apoyar sobre el hombro o la espalda para transportar un objeto."
+                },
+                "fr": {
+                  "word": "porter",
+                  "definition": "Poser des marchandises sur ses épaules ou sur son dos pour les transporter."
                 }
               },
               "examples": [
@@ -7477,6 +8877,14 @@
                 "en": {
                   "word": "put behind; put in the back",
                   "definition": "To keep something in the back."
+                },
+                "es": {
+                  "word": "dejar atrás",
+                  "definition": "Dejar algo en la parte trasera."
+                },
+                "fr": {
+                  "word": "faire dos",
+                  "definition": "Mettre quelque chose sur la partie arrière."
                 }
               },
               "examples": [
@@ -7495,6 +8903,14 @@
                 "en": {
                   "word": "benefit",
                   "definition": "To receive another person's help or favor."
+                },
+                "es": {
+                  "word": "recibir, aceptar",
+                  "definition": "Recibir ayuda o gracia ajena."
+                },
+                "fr": {
+                  "word": "bénéficier (de l'aide)",
+                  "definition": "(Aide ou grâce d'autrui) Recevoir."
                 }
               },
               "examples": [
@@ -7513,6 +8929,14 @@
                 "en": {
                   "word": "undertake",
                   "definition": "To be responsible for something."
+                },
+                "es": {
+                  "word": "asumir",
+                  "definition": "Tener obligación o responsabilidad."
+                },
+                "fr": {
+                  "word": "prendre (sa responsabilité)",
+                  "definition": "Assumer une responsabilité ou une obligation."
                 }
               },
               "examples": [
@@ -7531,6 +8955,14 @@
                 "en": {
                   "word": "owe; be in debt",
                   "definition": "To owe someone money or a favor, etc."
+                },
+                "es": {
+                  "word": "deber",
+                  "definition": "Tener pendiente dinero, favor o gratitud para deber a otra persona."
+                },
+                "fr": {
+                  "word": "devoir (quelque chose) à quelqu'un, être endetté",
+                  "definition": "Avoir le fardeau d'une somme d'argent à rembourser à autrui, ou d'une dette de reconnaissance envers autrui."
                 }
               },
               "examples": [
@@ -7560,6 +8992,14 @@
                 "en": {
                   "word": "jida",
                   "definition": "An auxiliary verb used to indicate that the act mentioned in the preceding word is performed by someone other than the speaker."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Verbo auxiliar que indica que el sujeto de la oración es afectado por la acción realizada por otra persona, descrita en la frase precedente."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Verbe auxiliaire signifiant que l'on est soumis par autrui à l'action désignée par ce qui précède."
                 }
               },
               "examples": [
@@ -7578,6 +9018,14 @@
                 "en": {
                   "word": "jida",
                   "definition": "An auxiliary verb used to indicate that one comes to do the act mentioned in the preceding word."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Verbo auxiliar que indica que el sujeto de la oración es objeto de la acción descrita en la frase precedente."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Verbe auxiliaire exprimant que l'on est susceptible de suivre ce que les propos précédents désignent."
                 }
               },
               "examples": [
@@ -7596,6 +9044,14 @@
                 "en": {
                   "word": "jida",
                   "definition": "An auxiliary verb used to indicate that the subject falls into the state mentioned in the preceding word."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Verbo auxiliar que indica que el sujeto de la oración alcanza el estado descrito por la frase precedente."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Verbe auxiliaire signifiant que l'on entre dans l'état exprimé par ce qui précède."
                 }
               },
               "examples": [
@@ -7942,6 +9398,14 @@
                 "en": {
                   "word": "short",
                   "definition": "The distance between the two ends of a space or object being close."
+                },
+                "es": {
+                  "word": "corto, estrecho",
+                  "definition": "Que la distancia desde una punta a la otra de un espacio o un objeto es poca."
+                },
+                "fr": {
+                  "word": "court",
+                  "definition": "(Espace ou objet) Qui a une courte distance entre ses deux extrémités."
                 }
               },
               "examples": [
@@ -7960,6 +9424,14 @@
                 "en": {
                   "word": "short",
                   "definition": "The time period between two points in time being brief."
+                },
+                "es": {
+                  "word": "breve, corto",
+                  "definition": "Que no es mucha la distancia de tiempo entre un periodo y el otro."
+                },
+                "fr": {
+                  "word": "court",
+                  "definition": "(Période) Qui n'est pas long."
                 }
               },
               "examples": [
@@ -7978,6 +9450,14 @@
                 "en": {
                   "word": "short",
                   "definition": "The length or number of a text or words being short or small."
+                },
+                "es": {
+                  "word": "corto, breve",
+                  "definition": "Que es reducida la cantidad de palabras o del texto."
+                },
+                "fr": {
+                  "word": "concis, succinct, bref, sommaire",
+                  "definition": "(Texte ou propos) Qui est sobre."
                 }
               },
               "examples": [
@@ -7996,6 +9476,14 @@
                 "en": {
                   "word": "deficient",
                   "definition": "Inadequate in the amount or level of capital, ideas, ability, etc."
+                },
+                "es": {
+                  "word": "escaso, bajo, pobre",
+                  "definition": "Que un fondo, un pensamiento o una capacidad no alcanza el nivel o estándar esperado."
+                },
+                "fr": {
+                  "word": "superficiel, illusoire, sommaire, simpliste",
+                  "definition": "(Capital, pensée, compétence, etc.) Qui ne parvient pas à atteindre un certain degré ou niveau."
                 }
               },
               "examples": [
@@ -8080,6 +9568,14 @@
                 "en": {
                   "word": "chignon",
                   "definition": "A hairstyle of a married woman that is worn by braiding the hair into a knot and fixing it with a hairpin."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Estilo de peinado que se hacen las mujeres casadas, que se ata el pelo como cola de caballo y luego se hace un rodete con un palillo."
+                },
+                "fr": {
+                  "word": "binyeo, chignon",
+                  "definition": "Chez une femme mariée, cheveux torsadés et relevés sur l'occiput puis maintenus par une épingle à cheveux."
                 }
               },
               "examples": [
@@ -8109,6 +9605,14 @@
                 "en": {
                   "word": "page",
                   "definition": "A side of a book, newspaper, document, etc."
+                },
+                "es": {
+                  "word": "página",
+                  "definition": "Una cara de un libro, un periódico o un documento."
+                },
+                "fr": {
+                  "word": "page",
+                  "definition": "Feuillet d'un livre, d'un journal, d'un document, etc."
                 }
               },
               "examples": [
@@ -8127,6 +9631,14 @@
                 "en": {
                   "word": "page",
                   "definition": "A unit for counting the sides of a book, newspaper, document, etc."
+                },
+                "es": {
+                  "word": "página",
+                  "definition": "Unidad para contar las caras de un libro, un periódico o un documento."
+                },
+                "fr": {
+                  "word": "jjok, page",
+                  "definition": "Quantificateur servant à dénombrer les feuillets d'un livre, d'un journal, d'un document, etc."
                 }
               },
               "examples": [
@@ -8156,6 +9668,14 @@
                 "en": {
                   "word": "slice; piece",
                   "definition": "A part of an object that is split or broken."
+                },
+                "es": {
+                  "word": "",
+                  "definition": "Parte rota o quebrada de un objeto."
+                },
+                "fr": {
+                  "word": "morceau, pièce, tranche",
+                  "definition": "Partie d'un objet divisé ou brisé."
                 }
               },
               "examples": [
@@ -8185,6 +9705,14 @@
                 "en": {
                   "word": "piece",
                   "definition": "A bound noun that serves as a unit for counting the number of split or broken objects."
+                },
+                "es": {
+                  "word": "jjok",
+                  "definition": "Unidad para contar la parte rota o quebrada de un objeto."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Nom dépendant, quantificateur pour dénombrer des fragments d'un objet fendu ou brisé."
                 }
               },
               "examples": [
@@ -8214,6 +9742,14 @@
                 "en": {
                   "word": "direction; way",
                   "definition": "A bound noun used to refer to the direction something goes toward or faces."
+                },
+                "es": {
+                  "word": "lado",
+                  "definition": "Dirección en que se dirige o se avanza algo."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Nom dépendant servant à exprimer la direction vers laquelle quelque chose s'avance ou s'oriente."
                 }
               },
               "examples": [
@@ -8232,6 +9768,14 @@
                 "en": {
                   "word": "side",
                   "definition": "A bound noun used to refer to either of two mutually opposing sides."
+                },
+                "es": {
+                  "word": "lado, parte",
+                  "definition": "Palabra para referirse a una de las varias posturas diferentes."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Nom dépendant indiquant la position qui diffère à la sienne."
                 }
               },
               "examples": [
@@ -8604,6 +10148,14 @@
                 "en": {
                   "word": "twist",
                   "definition": "To twist and turn one’s body or part of one’s body in another direction."
+                },
+                "es": {
+                  "word": "torcer",
+                  "definition": "Dar vuelta al cuerpo o una parte de él sobre sí mismo de modo que tome forma helicoidal."
+                },
+                "fr": {
+                  "word": "tourner, tordre, se tordre, se contorsionner",
+                  "definition": "Changer l'orientation du corps ou d'une partie du corps."
                 }
               },
               "examples": [
@@ -8622,6 +10174,14 @@
                 "en": {
                   "word": "twist",
                   "definition": "To turn a screw, faucet, knob, etc."
+                },
+                "es": {
+                  "word": "torcer, abrir",
+                  "definition": "Dar vueltas al tornillo, el asa, la manija, etc."
+                },
+                "fr": {
+                  "word": "ouvrir, dévisser",
+                  "definition": "Tourner un vis, un bouton, une poignée, etc."
                 }
               },
               "examples": [
@@ -8640,6 +10200,14 @@
                 "en": {
                   "word": "turn",
                   "definition": "To operate a device such as a water tap, making water run."
+                },
+                "es": {
+                  "word": "abrir",
+                  "definition": "Activar un dispositivo como grifo de agua para hacer correr el agua."
+                },
+                "fr": {
+                  "word": "ouvrir",
+                  "definition": "Faire fonctionner un dispositif comme pour faire sortir l'eau potable."
                 }
               },
               "examples": [
@@ -8658,6 +10226,14 @@
                 "en": {
                   "word": "turn on",
                   "definition": "To operate a machine or device."
+                },
+                "es": {
+                  "word": "encender, activar",
+                  "definition": "Poner en funcionamiento una máquina o un dispositivo."
+                },
+                "fr": {
+                  "word": "allumer, mettre en marche, activer",
+                  "definition": "Faire fonctionner une machine ou un appareil."
                 }
               },
               "examples": [
@@ -8676,6 +10252,14 @@
                 "en": {
                   "word": "turn on; play",
                   "definition": "To operate a certain device, making a sound heard or image seen."
+                },
+                "es": {
+                  "word": "poner, prender",
+                  "definition": "Activar un determinado dispositivo para que emita sonidos o imágenes."
+                },
+                "fr": {
+                  "word": "mettre (de la musique)",
+                  "definition": "Faire fonctionner un appareil pour émettre des sons ou des images."
                 }
               },
               "examples": [
@@ -8694,6 +10278,14 @@
                 "en": {
                   "word": "twist; distort",
                   "definition": "To cause something which has proceeded well to become difficult or go wrong."
+                },
+                "es": {
+                  "word": "estropear, frustrar, desbaratar",
+                  "definition": "Difiicultar o hacer malograr algo que iba bien."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Rendre difficile ou gâcher une chose qui se déroulait bien."
                 }
               },
               "examples": [
@@ -8712,6 +10304,14 @@
                 "en": {
                   "word": "do one’s hair up",
                   "definition": "To make one's hair into a mass and raise it on the top of one’s head with a topknot, chignon, etc."
+                },
+                "es": {
+                  "word": "hacerse rodete",
+                  "definition": "Hacerse rodete para atarse el pelo."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Regrouper les cheveux et les fixer sur la tête avec un sangtu, un jjok, etc."
                 }
               },
               "examples": [
@@ -8730,6 +10330,14 @@
                 "en": {
                   "word": "make; build; weave",
                   "definition": "To make a cottage, nest, straw mat, etc., by weaving it with straw, bamboo strips, etc."
+                },
+                "es": {
+                  "word": "hacer, tejer",
+                  "definition": "Hacer un nido, una estera, etc. trenzando pajas o palillos de bambú"
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Tresser de la paille, du bambou, etc., pour fabriquer un foyer, un nid, un meongseok, etc."
                 }
               },
               "examples": [
@@ -8748,6 +10356,14 @@
                 "en": {
                   "word": "fluff",
                   "definition": "To spread cotton using a willowing machine."
+                },
+                "es": {
+                  "word": "desmontar",
+                  "definition": "Separar algodón amontonado con una desmontadora."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Étaler du coton avec un dispositif qui sert à regonfler le coton."
                 }
               },
               "examples": [
@@ -8766,6 +10382,14 @@
                 "en": {
                   "word": "coil",
                   "definition": "For a snake to coil its body in circles."
+                },
+                "es": {
+                  "word": "enrollarse, enroscarse",
+                  "definition": "Dicho de una víbora, etc., dar vueltas al cuerpo sobre sí mismo."
+                },
+                "fr": {
+                  "word": "s'enrouler",
+                  "definition": "(Serpent) Tordre le corps en cercle."
                 }
               },
               "examples": [
@@ -8784,6 +10408,14 @@
                 "en": {
                   "word": "move",
                   "definition": "To make a pose by moving one’s body."
+                },
+                "es": {
+                  "word": "hacer posición",
+                  "definition": "Moverse el cuerpo para tomar una determinada posición."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Fixer le corps dans une position."
                 }
               },
               "examples": [
@@ -8802,6 +10434,14 @@
                 "en": {
                   "word": "turn",
                   "definition": "To turn an object moving in a certain direction to another direction."
+                },
+                "es": {
+                  "word": "girar, cambiar de dirección",
+                  "definition": "Virar un objeto que avanzaba en determinada dirección hacia otra."
+                },
+                "fr": {
+                  "word": "tourner, virer",
+                  "definition": "Changer la direction d'une chose qui avançait dans une direction."
                 }
               },
               "examples": [
@@ -8938,6 +10578,14 @@
                 "en": {
                   "word": "be wrong; be incorrect",
                   "definition": "For a calculation, answer, fact, etc., to not be correct."
+                },
+                "es": {
+                  "word": "ser incorrecto",
+                  "definition": "No ser correcto un cálculo, una respuesta, un hecho, etc."
+                },
+                "fr": {
+                  "word": "être faux",
+                  "definition": "(Calcul, réponse, fait, etc.) Être incorrect."
                 }
               },
               "examples": [
@@ -8956,6 +10604,14 @@
                 "en": {
                   "word": "be frustrated; be baffled",
                   "definition": "For something hoped for or intended to go wrong."
+                },
+                "es": {
+                  "word": "estropearse, frustrarse, desbaratarse",
+                  "definition": "Ir mal algo que se deseaba o se pretendía conseguir."
+                },
+                "fr": {
+                  "word": "être sans espoir",
+                  "definition": "(Ce qu'on espère ou qu'on veut faire) Ne pas se passer comme on veut."
                 }
               },
               "examples": [
@@ -8974,6 +10630,14 @@
                 "en": {
                   "word": "be warped; be twisted",
                   "definition": "For one's mind or behavior to be extremely twisted, not upright."
+                },
+                "es": {
+                  "word": "ser indecente, ser indecoroso, ser deshonesto",
+                  "definition": "Dicho de la actitud o el comportamiento de alguien, no estar recto sino torcido."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "(Attitude, comportement, etc.) Ne pas être droit mais de travers."
                 }
               },
               "examples": [
@@ -9003,6 +10667,14 @@
                 "en": {
                   "word": "be twisted",
                   "definition": "For a whole or a part of one's body to be turned around to a direction different from way one is facing."
+                },
+                "es": {
+                  "word": "torcerse",
+                  "definition": "Darse vuelta el cuerpo o una parte de él sobre sí mismo de modo que tome forma helicoidal."
+                },
+                "fr": {
+                  "word": "se tourner, être tordu, se tordre, se contorsionner",
+                  "definition": "(Orientation du corps ou d'une partie du corps) Être changé."
                 }
               },
               "examples": [
@@ -9021,6 +10693,14 @@
                 "en": {
                   "word": "be twisted; be wound",
                   "definition": "For a screw, faucet, knob, etc., to be turned or wound."
+                },
+                "es": {
+                  "word": "abrirse",
+                  "definition": "Darse vueltas el tornillo, el asa, la manija, etc."
+                },
+                "fr": {
+                  "word": "être ouvert, être dévissé",
+                  "definition": "(Vis, bouton, poignée, etc.) Être tourné."
                 }
               },
               "examples": [
@@ -9039,6 +10719,14 @@
                 "en": {
                   "word": "become angry",
                   "definition": "For one's emotion, psychological state, etc., to become worse."
+                },
+                "es": {
+                  "word": "ponerse de mal humor",
+                  "definition": "Empeorarse el sentimiento o estado psicológico de alguien."
+                },
+                "fr": {
+                  "word": "être de mauvaise humeur, être malveillant, être hostile, être méchant",
+                  "definition": "(État émotionnel ou psychologique) Se dégrader."
                 }
               },
               "examples": [
@@ -9057,6 +10745,14 @@
                 "en": {
                   "word": "grow apart",
                   "definition": "For a relationship with someone to become bad."
+                },
+                "es": {
+                  "word": "llevarse mal con alguien",
+                  "definition": "Empeorarse la relación con alguien."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "(Relation à une autre personne) Se dégrader."
                 }
               },
               "examples": [
@@ -9186,6 +10882,14 @@
                 "en": {
                   "word": "untie",
                   "definition": "To return what has been tied, bound, or twisted back to its original state."
+                },
+                "es": {
+                  "word": "desatar, desenredar",
+                  "definition": "Recuperar a su estado original lo que está atado, sujeto a algo, o enredado."
+                },
+                "fr": {
+                  "word": "dénouer, défaire, détacher",
+                  "definition": "Remettre en état une chose attachée quelque part sur elle-même ou emmêlée."
                 }
               },
               "examples": [
@@ -9204,6 +10908,14 @@
                 "en": {
                   "word": "open",
                   "definition": "To open and spread what has been wrapped or packed."
+                },
+                "es": {
+                  "word": "desenvolver",
+                  "definition": "Abrir y extender lo que se ha envuelto o envasados."
+                },
+                "fr": {
+                  "word": "défaire",
+                  "definition": "Ouvrir et exposer ce qui était emballé."
                 }
               },
               "examples": [
@@ -9222,6 +10934,14 @@
                 "en": {
                   "word": "relieve; weaken",
                   "definition": "To relieve the anger or sorrow that has formed in one’s mind."
+                },
+                "es": {
+                  "word": "aliviar, aligerar",
+                  "definition": "Aliviar la ira o la tristeza que se ha formado en la mente de uno."
+                },
+                "fr": {
+                  "word": "se calmer",
+                  "definition": "Atténuer une humeur."
                 }
               },
               "examples": [
@@ -9240,6 +10960,14 @@
                 "en": {
                   "word": "settle; come true",
                   "definition": "To get rid of one's agony by handling it, or realize what one has in mind."
+                },
+                "es": {
+                  "word": "encauzar, resolver, cumplir",
+                  "definition": "Resolver y deshacerse de las emociones que se han formado en la mente, o cumplir algún sueño o deseo que se guardaba en la mente."
+                },
+                "fr": {
+                  "word": "réaliser ses vœux",
+                  "definition": "Résoudre et éliminer un problème que l'on avait sur le cœur ou réaliser un objectif que l'on s'était fixé."
                 }
               },
               "examples": [
@@ -9258,6 +10986,14 @@
                 "en": {
                   "word": "resolve; find out",
                   "definition": "To handle an unknown or complicated problem, or find out the answer."
+                },
+                "es": {
+                  "word": "resolver, solucionar",
+                  "definition": "Resolver un problema difícil o complicado, o encontrar su respuesta."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Résoudre ou trouver la réponse à un problème complexe ou que l'on ignore."
                 }
               },
               "examples": [
@@ -9276,6 +11012,14 @@
                 "en": {
                   "word": "free",
                   "definition": "To free what has been banned or limited."
+                },
+                "es": {
+                  "word": "desregular, levantar, desactivar",
+                  "definition": "Levantar alguna prohibición o restricción."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Libérer une chose interdite ou limitée."
                 }
               },
               "examples": [
@@ -9294,6 +11038,14 @@
                 "en": {
                   "word": "release",
                   "definition": "To free a person or animal that have been locked or held."
+                },
+                "es": {
+                  "word": "liberar",
+                  "definition": "Poner en libertad a alguien o algo que está encerrado o capturado."
+                },
+                "fr": {
+                  "word": "relâcher",
+                  "definition": "Libérer une personne ou un animal que l'on avait enfermé ou attrapé."
                 }
               },
               "examples": [
@@ -9312,6 +11064,14 @@
                 "en": {
                   "word": "recover from fatigue; detoxicate",
                   "definition": "To alleviate fatigue or get rid of poison."
+                },
+                "es": {
+                  "word": "eliminar",
+                  "definition": "Eliminar cansancio o toxicidad."
+                },
+                "fr": {
+                  "word": "se relaxer, se détendre",
+                  "definition": "Faire disparaître la fatigue ou une humeur toxique."
                 }
               },
               "examples": [
@@ -9330,6 +11090,14 @@
                 "en": {
                   "word": "dispatch",
                   "definition": "To send people here and there to find something."
+                },
+                "es": {
+                  "word": "desplegar",
+                  "definition": "Enviar a la gente a varias partes en busca de algo."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Mobiliser des gens et les envoyer à plusieurs endroits pour retrouver quelque chose."
                 }
               },
               "examples": [
@@ -9348,6 +11116,14 @@
                 "en": {
                   "word": "blow",
                   "definition": "To let out one's nasal discharge by breathing out hard."
+                },
+                "es": {
+                  "word": "sonar la nariz",
+                  "definition": "Exhalar fuerte a través de las fosas nasales para sacarse moco."
+                },
+                "fr": {
+                  "word": "se moucher",
+                  "definition": "Expirer très fort pour expulser la morve du nez."
                 }
               },
               "examples": [
@@ -9366,6 +11142,14 @@
                 "en": {
                   "word": "explain",
                   "definition": "To make a difficult and complicated meaning easy to understand."
+                },
+                "es": {
+                  "word": "explicar en palabras simples",
+                  "definition": "Hacer fácil de saber algo que es difícil o complicado de entender."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Simplifier le sens d'un mot difficile à comprendre et complexe."
                 }
               },
               "examples": [
@@ -9384,6 +11168,14 @@
                 "en": {
                   "word": "loosen",
                   "definition": "To make a tense facial expression, atmosphere, body, etc., smooth."
+                },
+                "es": {
+                  "word": "distenderse",
+                  "definition": "Suavizar una tensa expresión facial, ambiente o cuerpo."
+                },
+                "fr": {
+                  "word": "relâcher",
+                  "definition": "Adoucir une expression du visage, une ambiance, le corps, etc."
                 }
               },
               "examples": [
@@ -9402,6 +11194,14 @@
                 "en": {
                   "word": "solve; mix",
                   "definition": "To add something to a liquid and make it mixed or blended evenly."
+                },
+                "es": {
+                  "word": "disolver, mezclar",
+                  "definition": "Mezclar o derretir algo en algún líquido."
+                },
+                "fr": {
+                  "word": "",
+                  "definition": "Bien mélanger ou dissoudre quelque chose dans un liquide."
                 }
               },
               "examples": [
@@ -9420,6 +11220,14 @@
                 "en": {
                   "word": "spread; distribute",
                   "definition": "To spread money or objects gathered in one place, here and there."
+                },
+                "es": {
+                  "word": "distribuir",
+                  "definition": "Esparcir aquí y allá el dinero o los bienes que están amontonados en un lugar."
+                },
+                "fr": {
+                  "word": "distribuer",
+                  "definition": "Donner par-ci par-là de l'argent ou des objets réunis en un point."
                 }
               },
               "examples": [
