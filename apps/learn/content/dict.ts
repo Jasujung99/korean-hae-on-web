@@ -7,10 +7,14 @@ import { OTHER_GROUP_IDS, groupWords } from "./group-tables.ts";
 
 export type DictStatus = "draft" | "needs_review" | "approved";
 export const DICT_STATUSES: readonly DictStatus[] = ["draft", "needs_review", "approved"];
-export const DICT_LANGUAGES = ["ru", "en"] as const;
+export const DICT_LANGUAGES = ["ru", "en", "es", "fr"] as const;
 export type DictEntryLanguage = (typeof DICT_LANGUAGES)[number];
+/** 예전에 받은 자료에는 ru·en만 있다. es·fr 칸은 다시 받기 전에는 없거나 null일 수 있다. */
+export const REQUIRED_DICT_LANGUAGES = ["ru", "en"] as const;
 
 export type DictTranslation = { word: string; definition: string };
+export type DictTranslations = Record<(typeof REQUIRED_DICT_LANGUAGES)[number], DictTranslation | null> &
+  Partial<Record<"es" | "fr", DictTranslation | null>>;
 
 export type KrdictEntry = {
   target_code: number;
@@ -21,7 +25,7 @@ export type KrdictEntry = {
   pronunciation: string;
   sense_order: number;
   definition: string;
-  translations: Record<DictEntryLanguage, DictTranslation | null>;
+  translations: DictTranslations;
   /** 기초사전 용례(문장). 출전 없는 기관 작성 용례만. */
   examples: string[];
 };
@@ -110,9 +114,12 @@ export function validateDictFile(file: DictFile, wordIds: string[], raw: string 
       if (!isText(kr.definition) || !kr.definition) add(`${at}.krdict.definition`, "뜻풀이가 비었어요");
       for (const key of ["pos", "grade", "origin", "pronunciation"] as const) if (!isText(kr[key])) add(`${at}.krdict.${key}`, "문자열이어야 해요");
       const langs = Object.keys(kr.translations ?? {});
-      if (langs.length !== 2 || !DICT_LANGUAGES.every((lang) => langs.includes(lang))) add(`${at}.krdict.translations`, "ru, en 두 칸이어야 해요");
+      // ru·en 칸은 꼭 있어야 하고, es·fr 칸은 없거나 null이어도 된다(다시 받기 전 자료). 그 밖의 칸은 안 돼요.
+      if (!REQUIRED_DICT_LANGUAGES.every((lang) => langs.includes(lang)) || !langs.every((lang) => (DICT_LANGUAGES as readonly string[]).includes(lang))) {
+        add(`${at}.krdict.translations`, "ru, en 칸이 있어야 하고 es, fr 칸만 더 있을 수 있어요");
+      }
       for (const lang of DICT_LANGUAGES) {
-        const row = kr.translations?.[lang];
+        const row = (kr.translations as Partial<Record<string, DictTranslation | null>> | undefined)?.[lang];
         if (row && (!isText(row.word) || !isText(row.definition) || (!row.word && !row.definition))) add(`${at}.krdict.translations.${lang}`, "대역어 모양이 틀려요");
       }
       if (!Array.isArray(kr.examples) || !kr.examples.every((row) => isText(row) && row.length > 0)) add(`${at}.krdict.examples`, "문장 배열이어야 해요");

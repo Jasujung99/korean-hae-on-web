@@ -6,6 +6,7 @@ import { COURSE_ORDER, GROUP_LABELS } from "../../content/course-order.ts";
 import {
   DICT_CANDIDATES,
   krdictEntryFromCandidate,
+  krdictTranslationsFilled,
   krdictHeadword,
   stdictEntryFromCandidate,
   stdictHeadword,
@@ -70,7 +71,7 @@ function krPick(word: string, entry: KrdictEntry, candidates: DictCandidateWord 
     origin: entry.origin,
     definition: entry.definition,
     examples: [...entry.examples],
-    translations: { ru: entry.translations.ru, en: entry.translations.en },
+    translations: krdictTranslationsFilled(entry, candidates),
     href: krdictSiteHref(entry.target_code),
   };
 }
@@ -111,7 +112,12 @@ export function candidatesView(word: string, candidates: DictCandidateWord): Dic
         pos: head.pos,
         definition: sense.definition,
         examples: [...sense.examples],
-        translations: { ru: sense.translations.ru, en: sense.translations.en },
+        translations: {
+          ru: sense.translations.ru ?? null,
+          en: sense.translations.en ?? null,
+          es: sense.translations.es ?? null,
+          fr: sense.translations.fr ?? null,
+        },
       })),
     })),
     stdict: candidates.stdict.map((head) => {

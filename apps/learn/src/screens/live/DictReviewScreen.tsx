@@ -19,7 +19,8 @@ type DictKey = "krdict" | "stdict";
 
 const DICT_NAMES: Record<DictKey, string> = { krdict: "한국어기초사전", stdict: "표준국어대사전" };
 
-const LANG_NAMES = { ru: "러시아어", en: "영어" } as const;
+const LANG_NAMES = { ru: "러시아어", en: "영어", es: "스페인어", fr: "프랑스어" } as const;
+const TRANSLATION_LANGS = ["ru", "en", "es", "fr"] as const;
 
 function formatWhen(iso: string | null): string {
   if (!iso) return "";
@@ -67,7 +68,8 @@ function SenseCell({ pick }: { pick: DictPickView }) {
 
 function Translations({ translations }: { translations: DictPickView["translations"] }) {
   if (!translations) return null;
-  const rows = (["ru", "en"] as const).map((lang) => ({ lang, row: translations[lang] }));
+  // 러시아어·영어는 없으면 "없음"으로 보이고, 스페인어·프랑스어는 자료에 없으면 숨긴다(아직 다시 받기 전인 자료가 있다).
+  const rows = TRANSLATION_LANGS.map((lang) => ({ lang, row: translations[lang] ?? null })).filter(({ lang, row }) => row || lang === "ru" || lang === "en");
   return (
     <ul className="dr-trans" aria-label="학습자 카드의 내 언어 풀이">
       {rows.map(({ lang, row }) => (
@@ -192,7 +194,7 @@ function CandidateGroup({
                   {sense.examples.length > 0 ? <span className="dr-sub">예문: {sense.examples.join(" / ")}</span> : null}
                   {sense.translations ? (
                     <span className="dr-sub">
-                      {(["ru", "en"] as const)
+                      {TRANSLATION_LANGS.filter((lang) => lang === "ru" || lang === "en" || sense.translations?.[lang])
                         .map((lang) => {
                           const row = sense.translations?.[lang];
                           return `${LANG_NAMES[lang]} ${row?.word || row?.definition || "없음"}`;

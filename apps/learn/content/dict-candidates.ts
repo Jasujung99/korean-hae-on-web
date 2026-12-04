@@ -3,13 +3,13 @@
 // 뜻이나 예문을 새로 만들지 않는다. 예문은 entries.json과 같은 규칙만 남긴다:
 // 기초사전은 '문장' 용례, 표준국어대사전은 출전(source)이 없는 용례, 뜻마다 둘까지.
 import candidatesJson from "./dict/candidates.json" with { type: "json" };
-import type { DictEntryLanguage, DictTranslation, KrdictEntry, StdictEntry } from "./dict.ts";
+import type { DictEntryLanguage, DictTranslation, DictTranslations, KrdictEntry, StdictEntry } from "./dict.ts";
 
 export type DictCandidateKrSense = {
   /** 기초사전의 뜻 번호(sense_order, 1부터) */
   order: number;
   definition: string;
-  translations: Record<DictEntryLanguage, DictTranslation | null>;
+  translations: DictTranslations;
   examples: string[];
 };
 
@@ -85,8 +85,32 @@ export function krdictEntryFromCandidate(word: DictCandidateWord | null, code: n
     pronunciation: head.pronunciation,
     sense_order: row.order,
     definition: row.definition,
-    translations: { ru: row.translations.ru, en: row.translations.en },
+    // es·fr은 후보에 값이 있을 때만 카드에 넣는다(없는 칸을 null로 늘리지 않는다).
+    translations: {
+      ru: row.translations.ru,
+      en: row.translations.en,
+      ...(row.translations.es ? { es: row.translations.es } : {}),
+      ...(row.translations.fr ? { fr: row.translations.fr } : {}),
+    },
     examples: [...row.examples],
+  };
+}
+
+/**
+ * 화면으로 보낼 대역어 네 칸. 이미 승인된 카드(snapshot.dict, phoneme_dict_reviews.card)에는 ru·en만 있어서,
+ * es·fr이 비어 있으면 후보(candidates.json)의 같은 기초사전 번호(target_code)와 뜻 번호 값으로 채운다. 카드 자체는 고치지 않는다.
+ */
+export function krdictTranslationsFilled(
+  kr: Pick<KrdictEntry, "target_code" | "sense_order" | "translations">,
+  candidates: DictCandidateWord | null,
+): Record<DictEntryLanguage, DictTranslation | null> {
+  const own = kr.translations;
+  const sense = candidates?.krdict.find((row) => row.targetCode === kr.target_code)?.senses.find((row) => row.order === kr.sense_order);
+  return {
+    ru: own.ru ?? null,
+    en: own.en ?? null,
+    es: own.es ?? sense?.translations.es ?? null,
+    fr: own.fr ?? sense?.translations.fr ?? null,
   };
 }
 

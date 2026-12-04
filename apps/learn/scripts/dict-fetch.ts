@@ -9,6 +9,9 @@
 //   --source json: 옛 방식대로 content/reference/*.json 단어표(dictTargets())에서 읽는다.
 //   승인 전(approved가 아닌) 낱말은 두 사전의 동형어·뜻 전부를 content/dict/candidates.json에 모은다(사전 검수 화면이 고를 후보).
 //   --candidates-only: DB를 읽지 않고 지금 entries.json의 승인 전 낱말로 candidates.json만 다시 만든다.
+//   --translations-only: 기초사전 대역어 중 스페인어(es)·프랑스어(fr) 칸만 entries.json·candidates.json에 채운다(KRDICT_API_KEY만 필요).
+//     뜻풀이·상태·검수 메모·고른 뜻과 기존 ru·en 값은 바꾸지 않는다. 같은 기초사전 번호(target_code)와 뜻 번호(sense_order)의 칸만 비어 있을 때 채운다.
+//     영·프·스·러 대역어를 받은 원본은 raw/krdict-es-fr/에 따로 둔다(예전 원본 raw/krdict/는 ru·en뿐이라 그대로 못 쓴다). DB·표준국어대사전은 부르지 않는다.
 //
 // 뜻이나 예문을 새로 만들지 않는다. 사전에 없으면 비워 두고 needs_review로 둔다.
 // status를 approved로 바꾸지 않는다. 이미 approved인 항목(검수자가 바꾼 것)은 그대로 둔다.
@@ -18,6 +21,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { DictCandidateKr, DictCandidateSt, DictCandidatesFile, DictCandidateWord } from "../content/dict-candidates.ts";
 import { DICT_ATTRIBUTION, dictTargets, type DictEntry, type DictFile, type DictTarget } from "../content/dict.ts";
+import { fillTranslations, mergeKrTranslations } from "../content/dict/translations-merge.ts";
 import { DictDbError, dictTargetsFromDb, type DbSkippedWord } from "./dict-db-targets.ts";
 import {
   parseKrdictSearch,
@@ -46,6 +50,7 @@ const candidatesPath = join(dictDir, "candidates.json");
 
 const offline = process.argv.includes("--offline");
 const candidatesOnly = process.argv.includes("--candidates-only");
+const translationsOnly = process.argv.includes("--translations-only");
 /** 후보에 넣는 뜻 수(동형어 하나에). 넘치면 senseCount로 전체 수만 알린다. */
 const CANDIDATE_SENSES = 30;
 type TargetSource = "db" | "json";
@@ -71,7 +76,15 @@ const STDICT_API = "https://kdict.korean.go.kr/standard/api";
 const log = (line: string) => console.log(redact(line, secrets));
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-if (!offline && (!/^[0-9A-Fa-f]{32}$/.test(krKey) || !/^[0-9A-Fa-f]{32}$/.test(stKey))) {
+if (translationsOnly && candidatesOnly) {
+  console.error("--translations-only와 --candidates-only는 함께 쓸 수 없어요.");
+  process.exit(1);
+}
+if (!offline && translationsOnly && !/^[0-9A-Fa-f]{32}$/.test(krKey)) {
+  console.error("KRDICT_API_KEY 환경 변수가 필요해요(16진수 32자리). 키 값은 출력하지 않아요.");
+  process.exit(1);
+}
+if (!offline && !translationsOnly && (!/^[0-9A-Fa-f]{32}$/.test(krKey) || !/^[0-9A-Fa-f]{32}$/.test(stKey))) {
   console.error("KRDICT_API_KEY와 STDICT_API_KEY 환경 변수가 필요해요(16진수 32자리). 키 값은 출력하지 않아요.");
   process.exit(1);
 }
@@ -132,11 +145,14 @@ async function cached(path: string, label: string, url: () => string, validate: 
 
 const q = (value: string | number) => encodeURIComponent(String(value));
 
-async function krSearch(word: string): Promise<KrItem[] | null> {
+// 대역어 언어 번호(API의 trans_lang): 1 영어, 3 프랑스어, 4 스페인어, 10 러시아어
+const TRANS_LANG = "1,3,4,10";
+
+async function krSearch(word: string, rawName = "krdict"): Promise<KrItem[] | null> {
   const body = await cached(
-    rawPath("krdict", "search", `${safeName(word)}.xml`),
+    rawPath(rawName, "search", `${safeName(word)}.xml`),
     `기초사전 검색 ${word}`,
-    () => `${KRDICT_API}/search?key=${krKey}&q=${q(word)}&num=100&translated=y&trans_lang=1,10`,
+    () => `${KRDICT_API}/search?key=${krKey}&q=${q(word)}&num=100&translated=y&trans_lang=${TRANS_LANG}`,
     (text) => parseKrdictSearch(text, word).error,
   );
   return body === null ? null : parseKrdictSearch(body, word).items;
@@ -146,7 +162,7 @@ async function krView(code: number): Promise<KrView | null> {
   const body = await cached(
     rawPath("krdict", "view", `${code}.xml`),
     `기초사전 상세 ${code}`,
-    () => `${KRDICT_API}/view?key=${krKey}&method=target_code&q=${code}&translated=y&trans_lang=1,10`,
+    () => `${KRDICT_API}/view?key=${krKey}&method=target_code&q=${code}&translated=y&trans_lang=${TRANS_LANG}`,
     (text) => parseKrdictView(text).error,
   );
   return body === null ? null : parseKrdictView(body).view;
@@ -205,7 +221,7 @@ function krEntry(pick: KrPick, view: KrView | null): DictEntry["krdict"] {
     pronunciation: view?.pronunciation || item.pronunciation,
     sense_order: sense.order,
     definition: sense.definition,
-    translations: { ru: sense.translations.ru, en: sense.translations.en },
+    translations: { ru: sense.translations.ru, en: sense.translations.en, es: sense.translations.es, fr: sense.translations.fr },
     examples,
   };
 }
@@ -229,7 +245,7 @@ function stEntry(pick: StPick): DictEntry["stdict"] {
 }
 
 /** 낱말 하나의 두 사전 동형어·뜻 전부(사전 검수 화면 후보). 받아 둔 원본이 없으면 받는다(--offline이면 있는 것만). */
-async function wordCandidates(word: string): Promise<DictCandidateWord> {
+async function wordCandidates(word: string, previous?: DictCandidateWord): Promise<DictCandidateWord> {
   const krdict: DictCandidateKr[] = [];
   const krItems = (await krSearch(word)) ?? [];
   for (const item of [...krItems].sort((a, b) => a.sup_no - b.sup_no || a.target_code - b.target_code)) {
@@ -248,7 +264,11 @@ async function wordCandidates(word: string): Promise<DictCandidateWord> {
         .map((sense, index) => ({
           order: sense.order,
           definition: sense.definition,
-          translations: { ru: sense.translations.ru, en: sense.translations.en },
+          // 예전 원본은 es·fr 없이 받은 것이라, 이미 채워 둔 es·fr 칸은 지우지 않고 이어 받는다.
+          translations: fillTranslations(
+            { ru: sense.translations.ru, en: sense.translations.en, es: sense.translations.es, fr: sense.translations.fr },
+            previous?.krdict.find((row) => row.targetCode === item.target_code)?.senses.find((row) => row.order === sense.order)?.translations,
+          ),
           examples: krExamples(view, sense.definition, index),
         })),
     });
@@ -287,7 +307,8 @@ async function wordCandidates(word: string): Promise<DictCandidateWord> {
 /** 승인 전 낱말들의 후보를 candidates.json으로 쓴다. 낱말 표기 차례로 정렬해 diff가 작게 한다. */
 async function writeCandidates(words: string[]): Promise<number> {
   const out: Record<string, DictCandidateWord> = {};
-  for (const word of [...new Set(words)].sort((a, b) => a.localeCompare(b, "ko"))) out[word] = await wordCandidates(word);
+  const before = readJsonFile<DictCandidatesFile>(candidatesPath)?.words ?? {};
+  for (const word of [...new Set(words)].sort((a, b) => a.localeCompare(b, "ko"))) out[word] = await wordCandidates(word, before[word]);
   const file: DictCandidatesFile = {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
@@ -354,6 +375,11 @@ async function build(target: DictTarget, picks: Picks, previous: DictFile | null
     if (error instanceof FatalApiError) throw error;
     failure = redact(error instanceof Error ? error.message : String(error), secrets);
     notes.push(`받기 실패: ${failure}`);
+  }
+  // 예전 원본은 es·fr 없이 받은 것이라, 이미 채워 둔 es·fr 칸은 지우지 않고 이어 받는다(같은 기초사전 번호·뜻 번호일 때만).
+  const oldKr = old?.krdict;
+  if (krdict && oldKr && oldKr.target_code === krdict.target_code && oldKr.sense_order === krdict.sense_order) {
+    krdict = { ...krdict, translations: fillTranslations(krdict.translations, oldKr.translations) };
   }
   const twoMeanings = /,\s*또는\s/.test(gloss);
   if (twoMeanings) notes.push("우리 뜻에 두 뜻이 함께 적혀 있어 어느 뜻을 보일지 정해야 해요.");
@@ -458,7 +484,43 @@ async function candidatesMain() {
   log(`후보 정리함: 승인 전 낱말 ${count}개${offline ? " · 네트워크 없이" : ""} · 이번 호출 ${calls}번 · 새로 받은 원본 ${fetched}개`);
 }
 
+/** 대역어만 채우기: 기초사전 검색 한 번(낱말마다)으로 es·fr 칸만 채운다. 중간에 실패하면 파일을 바꾸지 않는다. */
+async function translationsMain() {
+  const current = readJsonFile<DictFile>(entriesPath);
+  const currentCandidates = readJsonFile<DictCandidatesFile>(candidatesPath);
+  if (!current || !currentCandidates) {
+    console.error("entries.json과 candidates.json이 있어야 해요.");
+    process.exit(1);
+  }
+  const words = [
+    ...new Set([
+      ...Object.values(current.entries).filter((entry) => entry.krdict).map((entry) => entry.word),
+      ...Object.keys(currentCandidates.words),
+    ]),
+  ];
+  log(`[대역어만] 기초사전 낱말 ${words.length}개${offline ? " · 네트워크 없이" : ""}`);
+  const itemsByWord = new Map<string, KrItem[]>();
+  for (const word of words) {
+    try {
+      const items = await krSearch(word, "krdict-es-fr");
+      if (items) itemsByWord.set(word, items);
+    } catch (error) {
+      console.error(redact(error instanceof Error ? error.message : String(error), secrets));
+      console.error(`멈췄어요. entries.json·candidates.json은 바꾸지 않았어요. 받은 원본 ${fetched}개는 남겨 두었고 다시 돌리면 이어서 받아요.`);
+      process.exit(1);
+    }
+  }
+  const merged = mergeKrTranslations(current, currentCandidates, itemsByWord);
+  writeFileSync(entriesPath, `${JSON.stringify(merged.entries, null, 2)}\n`);
+  writeFileSync(candidatesPath, `${JSON.stringify(merged.candidates, null, 2)}\n`);
+  log(
+    `es·fr 채움: entries ${merged.stats.entriesFilled}개 · candidates 뜻 ${merged.stats.candidateSensesFilled}개 · 같은 번호를 못 찾은 항목 ${merged.stats.entriesUnmatched.length}개 · 이번 호출 ${calls}번 · 새로 받은 원본 ${fetched}개`,
+  );
+  for (const id of merged.stats.entriesUnmatched) log(`못 찾음(그대로 둠): ${id} ${current.entries[id]?.word ?? ""}`);
+}
+
 async function main() {
+  if (translationsOnly) return translationsMain();
   if (candidatesOnly) return candidatesMain();
   let targets: DictTarget[];
   let skipped: DbSkippedWord[] = [];
