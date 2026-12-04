@@ -13,27 +13,18 @@ vi.mock("../../preview/telemetry", () => ({
   },
 }));
 
-// 학습자 설정 대신: 사전 언어를 화면 안에서 바꿀 수 있는 작은 상태.
-vi.mock("../../preview/settings", async () => {
-  const { useState } = await import("react");
-  return {
-    useLearner: () => {
-      const [dictLanguage, setLanguage] = useState<"ru" | "en">("ru");
-      return {
-        dictLanguage,
-        change: async (next: { dictLanguage?: "ru" | "en" }) => {
-          if (next.dictLanguage) setLanguage(next.dictLanguage);
-        },
-      };
-    },
-  };
-});
+// 학습자 설정 대신: 선생님이 정한 사전 언어. 시험마다 바꿔 쓴다.
+const lang = vi.hoisted(() => ({ value: "ru" as "ru" | "en" }));
+vi.mock("../../preview/settings", () => ({
+  useLearner: () => ({ dictLanguage: lang.value, change: async () => {} }),
+}));
 
 const { DictInline, dictShortcuts, krdictHref } = await import("./DictInline");
 
 afterEach(() => {
   cleanup();
   tracked.length = 0;
+  lang.value = "ru";
 });
 
 // 한국어기초사전 69297(모자02)·표준국어대사전 425739(모자07) 응답에서 옮긴 시험용 값.
@@ -92,20 +83,22 @@ describe("DictInline", () => {
     expect(screen.getByRole("note")).toHaveTextContent("개발 미리보기에서만");
   });
 
-  it("switches the translation between Russian and English", () => {
+  it("shows only the learner's language, with no buttons to switch", () => {
     openPanel(approved);
-    const group = screen.getByRole("group", { name: "내 언어 고르기" });
-    expect(group.textContent).toBe("РусскийEnglish");
+    expect(screen.queryByRole("group", { name: "내 언어 고르기" })).not.toBeInTheDocument();
     expect(screen.getByText("головной убор; шапка; шляпа")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "English" }));
-    expect(screen.getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "true");
+    cleanup();
+    lang.value = "en";
+    openPanel(approved);
+    expect(screen.queryByRole("button", { name: "Русский" })).not.toBeInTheDocument();
+    expect(screen.getByText("English")).toBeInTheDocument();
     expect(screen.getByText("hat")).toBeInTheDocument();
     expect(screen.queryByText("головной убор; шапка; шляпа")).not.toBeInTheDocument();
   });
 
   it("says so when a language has no translation", () => {
+    lang.value = "en";
     openPanel({ ...approved, krdict: { ...approved.krdict!, translations: { ru: approved.krdict!.translations.ru, en: null } } });
-    fireEvent.click(screen.getByRole("button", { name: "English" }));
     expect(screen.getByText("이 낱말은 아직 영어 풀이가 없어요.")).toBeInTheDocument();
   });
 
@@ -167,8 +160,6 @@ describe("DictInline", () => {
 
   it("links the translated word to the basic dictionary in the chosen language", () => {
     openPanel(approved);
-    const group = screen.getByRole("group", { name: "내 언어 고르기" });
-    expect(within(group).queryAllByRole("link")).toHaveLength(0);
     const ru = screen.getByRole("link", { name: "한국어기초사전 러시아어 화면 새 창으로 열기" });
     expect(ru).toHaveTextContent("↗");
     expect(ru.closest("p")).toHaveTextContent("головной убор; шапка; шляпа");
@@ -178,8 +169,9 @@ describe("DictInline", () => {
     tracked.length = 0;
     fireEvent.click(ru);
     expect(tracked).toEqual([{ type: "dictionary_link_opened", payload: { wordId: "w-1871", target: "krdict", lang: "ru" } }]);
-    expect(screen.getByRole("button", { name: "Русский" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "English" }));
+    cleanup();
+    lang.value = "en";
+    openPanel(approved);
     const en = screen.getByRole("link", { name: "한국어기초사전 영어 화면 새 창으로 열기" });
     expect(en).toHaveAttribute("href", "https://krdict.korean.go.kr/eng/dicSearch/SearchView?ParaWordNo=69297&nation=eng&nationCode=6");
     expect(screen.queryByRole("link", { name: /러시아어 화면/ })).not.toBeInTheDocument();
