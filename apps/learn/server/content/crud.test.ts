@@ -70,7 +70,7 @@ async function createContentTestKit() {
   const teacher = client(`${TEACHER_COOKIE}=${cookieFrom(loginRes, TEACHER_COOKIE)}`);
 
   const learnerId = (
-    (await (await sendJson(teacher, "POST", "/api/teacher/learners", { nickname: "학습자", dictLanguage: "ru" })).json()) as {
+    (await (await sendJson(teacher, "POST", "/api/teacher/learners", { nickname: "학습자", dictLanguages: ["ru"] })).json()) as {
       id: string;
     }
   ).id;

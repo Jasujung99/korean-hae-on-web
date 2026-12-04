@@ -23,7 +23,7 @@ export function JoinLive() {
   const [present] = useState(() => captureInviteToken().present);
   const [inspect, setInspect] = useState<InviteInspectView | null>(null);
   const [failed, setFailed] = useState<true | "limited" | false>(false);
-  const [dict, setDict] = useState<DictLanguage>("ru");
+  const [dict, setDict] = useState<DictLanguage[]>(["ru"]);
   const [busy, setBusy] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
   const claimKey = useRef(makeId());
@@ -35,7 +35,7 @@ export function JoinLive() {
       .inspect(token)
       .then((view) => {
         setInspect(view);
-        if (view.dictLanguage) setDict(view.dictLanguage);
+        if (view.dictLanguages) setDict(view.dictLanguages);
       })
       .catch((error: unknown) => {
         const code = error instanceof PreviewApiError ? error.code : null;

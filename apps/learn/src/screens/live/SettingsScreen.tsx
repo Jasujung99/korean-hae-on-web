@@ -2,11 +2,13 @@
 // 값은 학습자 id에 저장된다. 기기를 바꿔도 같은 설정으로 이어진다.
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
+import type { DictLanguage } from "../../../server/preview/contract.ts";
 import { accountApi } from "../../preview/api";
 import { usePractice } from "../../preview/PracticeContext";
 import { useLearner } from "../../preview/settings";
 import { resetTelemetry, flushEvents } from "../../preview/telemetry";
 import { ScreenTitle } from "../../ui";
+import { LANGUAGES } from "./DictInline";
 
 export function SettingsScreen() {
   const learner = useLearner();
@@ -20,6 +22,15 @@ export function SettingsScreen() {
     if (location.hash !== "#dict-license") return;
     document.getElementById("dict-license")?.scrollIntoView?.({ block: "start" });
   }, [location.hash]);
+
+  // 사전 1·2. 사전 1을 사전 2와 같은 언어로 바꾸면 사전 2는 없음이 된다.
+  const [dict1, dict2] = learner.dictLanguages;
+  const chooseDict1 = (key: DictLanguage) =>
+    void learner.change({ dictLanguages: dict2 && dict2 !== key ? [key, dict2] : [key] });
+  const chooseDict2 = (key: DictLanguage | null) => {
+    const first = dict1 ?? "ru";
+    void learner.change({ dictLanguages: key && key !== first ? [first, key] : [first] });
+  };
 
   const chooseVoice = async (key: string) => {
     await learner.change({ practiceVoice: key });
@@ -92,15 +103,28 @@ export function SettingsScreen() {
         <h3 id="set-view" className="set-group-title">보기</h3>
         <div className="set-box">
           <fieldset className="acct-choice set-row">
-            <legend>사전 풀이 언어</legend>
+            <legend>사전 풀이 언어 · 사전 1</legend>
             <div className="mode-nav set-seg">
-              <button type="button" aria-pressed={learner.dictLanguage === "ru"} onClick={() => void learner.change({ dictLanguage: "ru" })}>
-                Русский
-              </button>
-              <button type="button" aria-pressed={learner.dictLanguage === "en"} onClick={() => void learner.change({ dictLanguage: "en" })}>
-                English
-              </button>
+              {LANGUAGES.map((row) => (
+                <button key={row.key} type="button" lang={row.key} aria-pressed={dict1 === row.key} onClick={() => chooseDict1(row.key)}>
+                  {row.label}
+                </button>
+              ))}
             </div>
+          </fieldset>
+          <fieldset className="acct-choice set-row">
+            <legend>사전 풀이 언어 · 사전 2</legend>
+            <div className="mode-nav set-seg">
+              <button type="button" aria-pressed={!dict2} onClick={() => chooseDict2(null)}>
+                없음
+              </button>
+              {LANGUAGES.filter((row) => row.key !== dict1).map((row) => (
+                <button key={row.key} type="button" lang={row.key} aria-pressed={dict2 === row.key} onClick={() => chooseDict2(row.key)}>
+                  {row.label}
+                </button>
+              ))}
+            </div>
+            <p className="small">사전 풀이에 사전 1, 사전 2 차례로 보여요.</p>
           </fieldset>
           <fieldset className="acct-choice set-row">
             <legend>화면 넘기기</legend>

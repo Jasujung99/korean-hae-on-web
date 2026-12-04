@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { PRACTICE_ITEMS } from "../../content/practice.ts";
 import { createFixtureAudio } from "../preview/audio.ts";
 import type { SessionView } from "../preview/contract.ts";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { parseDictLanguages } from "./repo.ts";
 import { DEVICE_COOKIE } from "./routes.ts";
+import { createSupabaseRepo } from "./supabase-repo.ts";
 import { cookieFrom, createTestAccounts, TEST_ORIGIN, type TestApp } from "./test-kit.ts";
 
 const wav = new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4]);
@@ -53,7 +57,7 @@ describe("personal invitations", () => {
     expect(second.cookie).toBeNull();
 
     const inspect = await json<{ status: string; nickname: string | null }>(k.postJson(k.client(null), "/api/invitations/inspect", { token }));
-    expect(inspect).toEqual({ status: "used", nickname: null, dictLanguage: null });
+    expect(inspect).toEqual({ status: "used", nickname: null, dictLanguages: null });
   });
 
   it("lets only one of two simultaneous claims connect", async () => {
@@ -108,17 +112,129 @@ describe("personal invitations", () => {
 
   it("asks for the dictionary language at the first visit and keeps settings on the learner", async () => {
     const k = await kit();
-    const id = await k.addLearner("사전", { dictLanguage: "ru" });
+    const id = await k.addLearner("사전", { dictLanguages: ["ru"] });
     const token = await k.invite(id);
-    const response = await k.postJson(k.client(null), "/api/invitations/claim", { token, claimKey: crypto.randomUUID(), dictLanguage: "en" });
+    const response = await k.postJson(k.client(null), "/api/invitations/claim", { token, claimKey: crypto.randomUUID(), dictLanguages: ["en"] });
     const cookie = cookieFrom(response, DEVICE_COOKIE);
     const app = k.client(`${DEVICE_COOKIE}=${cookie}`);
-    expect(await json(app.request("/api/me"))).toMatchObject({ settings: { dictLanguage: "en", style: "canvas" } });
+    expect(await json(app.request("/api/me"))).toMatchObject({ settings: { dictLanguages: ["en"], style: "canvas" } });
 
     expect(await json(k.postJson(app, "/api/me/settings", { style: "proto" }))).toMatchObject({ settings: { style: "proto" } });
     const other = await k.claim(await k.invite(id));
-    expect(await json(other.app.request("/api/me"))).toMatchObject({ settings: { dictLanguage: "en", style: "proto" } });
-    expect((await k.postJson(app, "/api/me/settings", { dictLanguage: "vi" })).status).toBe(400);
+    expect(await json(other.app.request("/api/me"))).toMatchObject({ settings: { dictLanguages: ["en"], style: "proto" } });
+    expect((await k.postJson(app, "/api/me/settings", { dictLanguages: ["vi"] })).status).toBe(400);
+  });
+});
+
+const BAD_DICT_LANGUAGES: unknown[] = [[], ["ru", "en", "es"], ["en", "en"], ["vi"], ["ru", "vi"], "en", null, [1]];
+
+describe("dictionary languages (1~2)", () => {
+  it("checks the list with one rule: array, 1~2, known languages, no duplicates", () => {
+    expect(parseDictLanguages(["en"])).toEqual(["en"]);
+    expect(parseDictLanguages(["fr", "ru"])).toEqual(["fr", "ru"]);
+    for (const bad of BAD_DICT_LANGUAGES) expect(parseDictLanguages(bad)).toBeNull();
+  });
+
+  it("keeps the teacher's order through the list, the invitation and the learner settings", async () => {
+    const k = await kit();
+    const id = await k.addLearner("두 언어", { dictLanguages: ["en", "es"] });
+    const list = await json<{ learners: Array<{ id: string; dictLanguages: string[]; summary: { languages: string } }> }>(
+      k.teacher.request("/api/teacher/learners"),
+    );
+    expect(list.learners[0]).toMatchObject({ id, dictLanguages: ["en", "es"], summary: { languages: "모어 미기록 · 사전 English · Español" } });
+    const token = await k.invite(id);
+    const inspect = await json(k.postJson(k.client(null), "/api/invitations/inspect", { token }));
+    expect(inspect).toEqual({ status: "ok", nickname: "두 언어", dictLanguages: ["en", "es"] });
+    const claimed = await k.postJson(k.client(null), "/api/invitations/claim", { token, claimKey: crypto.randomUUID(), dictLanguages: ["en", "es"] });
+    const app = k.client(`${DEVICE_COOKIE}=${cookieFrom(claimed, DEVICE_COOKIE)}`);
+    expect(await json(app.request("/api/me"))).toMatchObject({ settings: { dictLanguages: ["en", "es"] } });
+    expect(await json(k.postJson(app, "/api/me/settings", { dictLanguages: ["fr"] }))).toMatchObject({ settings: { dictLanguages: ["fr"] } });
+    expect((await k.postJson(k.teacher, `/api/teacher/learners/${id}/settings`, { dictLanguages: ["ru", "fr"] })).status).toBe(200);
+    expect(await json(app.request("/api/me"))).toMatchObject({ settings: { dictLanguages: ["ru", "fr"] } });
+  });
+
+  it("gives a new learner Russian when the teacher sends no language", async () => {
+    const k = await kit();
+    const response = await k.postJson(k.teacher, "/api/teacher/learners", { nickname: "기본" });
+    expect(response.status).toBe(201);
+    const list = await json<{ learners: Array<{ dictLanguages: string[] }> }>(k.teacher.request("/api/teacher/learners"));
+    expect(list.learners[0]?.dictLanguages).toEqual(["ru"]);
+  });
+
+  it("refuses a wrong list with 400 everywhere it is received", async () => {
+    const k = await kit();
+    const learner = await k.addConnectedLearner("검사");
+    const id = await k.addLearner("초대");
+    const token = await k.invite(id);
+    for (const bad of BAD_DICT_LANGUAGES) {
+      expect((await k.postJson(learner.app, "/api/me/settings", { dictLanguages: bad })).status).toBe(400);
+      expect((await k.postJson(k.teacher, "/api/teacher/learners", { nickname: "틀림", dictLanguages: bad })).status).toBe(400);
+      expect((await k.postJson(k.teacher, `/api/teacher/learners/${learner.id}/settings`, { dictLanguages: bad })).status).toBe(400);
+      const claim = await k.postJson(k.client(null), "/api/invitations/claim", { token, claimKey: crypto.randomUUID(), dictLanguages: bad });
+      expect(claim.status).toBe(400);
+    }
+    // 틀린 값으로는 초대가 소비되지 않고, 학습자도 늘지 않는다.
+    expect(await json(k.postJson(k.client(null), "/api/invitations/inspect", { token }))).toMatchObject({ status: "ok" });
+    const list = await json<{ learners: Array<{ dictLanguages: string[] }> }>(k.teacher.request("/api/teacher/learners"));
+    expect(list.learners.map((row) => row.dictLanguages)).toEqual([["ru"], ["ru"]]);
+  });
+
+  it("writes dict_language too only when the first language is ru or en, and reads only dict_languages", async () => {
+    const sent: Array<{ method: string; body: Record<string, unknown> }> = [];
+    const row = (body: Record<string, unknown>) => ({
+      id: "00000000-0000-4000-8000-000000000001",
+      teacher_id: "t",
+      nickname: "가",
+      created_at: "2026-12-05T00:00:00.000Z",
+      dict_language: "en",
+      dict_languages: body.dict_languages ?? ["es", "en"],
+    });
+    const fetcher = (async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>;
+      sent.push({ method: String(init.method), body });
+      return new Response(JSON.stringify([row(body)]), { status: 200 });
+    }) as unknown as typeof fetch;
+    const repo = createSupabaseRepo({ url: "https://db.example.test", secretKey: "test" }, fetcher);
+    const base = { teacherId: "t", nickname: "가", classLabel: null, homeLanguage: null, isTest: false };
+
+    expect((await repo.createLearner({ ...base, dictLanguages: ["es", "en"] })).dictLanguages).toEqual(["es", "en"]);
+    expect(sent.at(-1)?.body).toMatchObject({ dict_languages: ["es", "en"] });
+    expect(sent.at(-1)?.body).not.toHaveProperty("dict_language");
+
+    await repo.createLearner({ ...base, dictLanguages: ["en", "fr"] });
+    expect(sent.at(-1)?.body).toMatchObject({ dict_languages: ["en", "fr"], dict_language: "en" });
+
+    await repo.updateLearner("00000000-0000-4000-8000-000000000001", { dictLanguages: ["ru"] });
+    expect(sent.at(-1)?.body).toMatchObject({ dict_languages: ["ru"], dict_language: "ru" });
+    await repo.updateLearner("00000000-0000-4000-8000-000000000001", { dictLanguages: ["fr"] });
+    expect(sent.at(-1)?.body).toMatchObject({ dict_languages: ["fr"] });
+    expect(sent.at(-1)?.body).not.toHaveProperty("dict_language");
+    await repo.updateLearner("00000000-0000-4000-8000-000000000001", { nickname: "나" });
+    expect(sent.at(-1)?.body).not.toHaveProperty("dict_languages");
+    expect(sent.at(-1)?.body).not.toHaveProperty("dict_language");
+  });
+
+  it("fills existing rows with [dict_language] in the migration before making the column required", () => {
+    const path = fileURLToPath(new URL("../../supabase/migrations/20261205000000_phoneme_dict_languages.sql", import.meta.url));
+    const sql = readFileSync(path, "utf8")
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("--"))
+      .join("\n")
+      .replace(/\s+/g, " ")
+      .toLowerCase();
+    const add = sql.indexOf("alter table public.phoneme_learners add column dict_languages text[];");
+    const fill = sql.indexOf("update public.phoneme_learners set dict_languages = array[dict_language] where dict_languages is null;");
+    const required = sql.indexOf("alter column dict_languages set default '{ru}', alter column dict_languages set not null;");
+    const check = sql.indexOf("add constraint phoneme_learners_dict_languages_check check (");
+    expect(add).toBeGreaterThanOrEqual(0);
+    expect(fill).toBeGreaterThan(add);
+    expect(required).toBeGreaterThan(fill);
+    expect(check).toBeGreaterThan(required);
+    expect(sql).toContain("cardinality(dict_languages) between 1 and 2");
+    expect(sql).toContain("dict_languages <@ array['ru', 'en', 'es', 'fr']::text[]");
+    expect(sql).toContain("dict_languages[array_lower(dict_languages, 1)] <> dict_languages[array_upper(dict_languages, 1)]");
+    // 옛 열과 제약은 그대로 둔다.
+    expect(sql).not.toMatch(/drop|rename|dict_language\b(?!s)[^;]*(set|type)/);
   });
 });
 

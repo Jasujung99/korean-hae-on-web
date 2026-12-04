@@ -32,7 +32,7 @@ import { buildInventory } from "../preview/inventory.ts";
 import { detail, summarize } from "../preview/observe.ts";
 import { createSharedAttemptLimiter, deviceTokenFor, makeHasher, randomToken, type TeacherAuth } from "./auth.ts";
 import { createEventCache } from "./events.ts";
-import { isLive, type AccountsRepo, type InvitationRow, type LearnerRow } from "./repo.ts";
+import { isLive, parseDictLanguages, type AccountsRepo, type InvitationRow, type LearnerRow } from "./repo.ts";
 
 export const DEVICE_COOKIE = "learn_device";
 export const TEACHER_COOKIE = "learn_teacher";
@@ -42,7 +42,7 @@ const TEACHER_TTL_MS = 12 * 60 * 60_000;
 const TOKEN = /^[A-Za-z0-9_-]{20,128}$/;
 const CLAIM_KEY = /^[A-Za-z0-9-]{16,64}$/;
 const LANGUAGE_LABEL = { ru: "러시아어" } as const;
-const DICT_LABEL = { ru: "Русский", en: "English" } as const;
+const DICT_LABEL = { ru: "Русский", en: "English", es: "Español", fr: "Français" } as const;
 
 export type AccountsDeps = {
   repo: AccountsRepo;
@@ -82,7 +82,7 @@ function settingsOf(learner: LearnerRow): LearnerSettings {
   return {
     style: learner.uiStyle,
     items: learner.itemKind,
-    dictLanguage: learner.dictLanguage,
+    dictLanguages: [...learner.dictLanguages],
     practiceVoice: isPracticeVoiceKey(learner.practiceVoice) ? learner.practiceVoice : DEFAULT_PRACTICE_VOICE,
     exampleReading: learner.exampleReading === "turns" ? "turns" : "spoken",
   };
@@ -253,19 +253,19 @@ export function createAccountRoutes(deps: AccountsDeps) {
     const body = await readJson(c);
     const token = body?.token;
     if (typeof token !== "string" || !TOKEN.test(token)) {
-      return c.json<InviteInspectView>({ status: "invalid", nickname: null, dictLanguage: null });
+      return c.json<InviteInspectView>({ status: "invalid", nickname: null, dictLanguages: null });
     }
     const invitation = await repo.invitationByHash(hash("invite", token));
     const status = inviteStatus(invitation ?? undefined, now());
     if (!invitation || status !== "open") {
       const shown = status === "none" || status === "open" ? "invalid" : status;
-      return c.json<InviteInspectView>({ status: shown, nickname: null, dictLanguage: null });
+      return c.json<InviteInspectView>({ status: shown, nickname: null, dictLanguages: null });
     }
     const learner = await repo.learner(invitation.learnerId);
     if (!learner || learner.status !== "active") {
-      return c.json<InviteInspectView>({ status: "invalid", nickname: null, dictLanguage: null });
+      return c.json<InviteInspectView>({ status: "invalid", nickname: null, dictLanguages: null });
     }
-    return c.json<InviteInspectView>({ status: "ok", nickname: learner.nickname, dictLanguage: learner.dictLanguage });
+    return c.json<InviteInspectView>({ status: "ok", nickname: learner.nickname, dictLanguages: [...learner.dictLanguages] });
   });
 
   app.post("/invitations/claim", async (c) => {
@@ -276,6 +276,9 @@ export function createAccountRoutes(deps: AccountsDeps) {
     if (typeof token !== "string" || !TOKEN.test(token) || typeof claimKey !== "string" || !CLAIM_KEY.test(claimKey)) {
       return c.json({ error: "invalid_body" }, 400);
     }
+    // 초대를 쓰기 전에 사전 언어부터 확인한다. 틀린 값으로 초대만 소비되지 않게.
+    const dictLanguages = body?.dictLanguages === undefined ? null : parseDictLanguages(body.dictLanguages);
+    if (body?.dictLanguages !== undefined && !dictLanguages) return c.json({ error: "invalid_dict_languages" }, 400);
     const inviteHash = hash("invite", token);
     const deviceToken = deviceTokenFor(deps.sessionSecret, inviteHash, claimKey);
     const result = await repo.claim({
@@ -294,8 +297,8 @@ export function createAccountRoutes(deps: AccountsDeps) {
       if (learner) await repo.revokeLearnerDevices(learner.id);
       return c.json({ error: "invite_unavailable", status: "invalid" }, 410);
     }
-    if (body?.dictLanguage === "ru" || body?.dictLanguage === "en") {
-      learner = (await repo.updateLearner(learner.id, { dictLanguage: body.dictLanguage })) ?? learner;
+    if (dictLanguages) {
+      learner = (await repo.updateLearner(learner.id, { dictLanguages })) ?? learner;
     }
     // 이 브라우저에 다른 학습자가 연결돼 있었다면 그 기기 세션은 끝낸다(한 브라우저에 한 학습자).
     const previous = getCookie(c, DEVICE_COOKIE);
@@ -322,7 +325,11 @@ export function createAccountRoutes(deps: AccountsDeps) {
     if (!body) return c.json({ error: "invalid_body" }, 400);
     const patch: Parameters<AccountsRepo["updateLearner"]>[1] = {};
     if (body.style === "proto" || body.style === "canvas") patch.uiStyle = body.style;
-    if (body.dictLanguage === "ru" || body.dictLanguage === "en") patch.dictLanguage = body.dictLanguage;
+    if (body.dictLanguages !== undefined) {
+      const dictLanguages = parseDictLanguages(body.dictLanguages);
+      if (!dictLanguages) return c.json({ error: "invalid_dict_languages" }, 400);
+      patch.dictLanguages = dictLanguages;
+    }
     if (isPracticeVoiceKey(body.practiceVoice)) patch.practiceVoice = body.practiceVoice;
     if (body.exampleReading === "spoken" || body.exampleReading === "turns") patch.exampleReading = body.exampleReading;
     if (Object.keys(patch).length === 0) return c.json({ error: "nothing_to_change" }, 400);
@@ -409,7 +416,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
         nickname: learner.nickname,
         classLabel: learner.classLabel,
         homeLanguage: learner.homeLanguage,
-        dictLanguage: learner.dictLanguage,
+        dictLanguages: [...learner.dictLanguages],
         isTest: learner.isTest,
         status: learner.status,
         invite: {
@@ -434,12 +441,15 @@ export function createAccountRoutes(deps: AccountsDeps) {
     const nickname = cleanText(body?.nickname, 40);
     if (!nickname) return c.json({ error: "nickname_required" }, 400);
     const classLabel = body?.classLabel === undefined || body.classLabel === "" ? null : cleanText(body.classLabel, 40);
+    // 사전 언어를 보내지 않으면 러시아어 하나.
+    const dictLanguages = body?.dictLanguages === undefined ? ["ru" as const] : parseDictLanguages(body.dictLanguages);
+    if (!dictLanguages) return c.json({ error: "invalid_dict_languages" }, 400);
     const learner = await repo.createLearner({
       teacherId: c.get("teacherId"),
       nickname,
       classLabel,
       homeLanguage: body?.homeLanguage === "ru" ? "ru" : null,
-      dictLanguage: body?.dictLanguage === "en" ? "en" : "ru",
+      dictLanguages,
       isTest: body?.isTest === true,
     });
     return c.json({ id: learner.id }, 201);
@@ -467,7 +477,11 @@ export function createAccountRoutes(deps: AccountsDeps) {
     }
     if ("classLabel" in body) patch.classLabel = body.classLabel === "" || body.classLabel === null ? null : cleanText(body.classLabel, 40);
     if (body.homeLanguage === "ru" || body.homeLanguage === null) patch.homeLanguage = body.homeLanguage;
-    if (body.dictLanguage === "ru" || body.dictLanguage === "en") patch.dictLanguage = body.dictLanguage;
+    if (body.dictLanguages !== undefined) {
+      const dictLanguages = parseDictLanguages(body.dictLanguages);
+      if (!dictLanguages) return c.json({ error: "invalid_dict_languages" }, 400);
+      patch.dictLanguages = dictLanguages;
+    }
     if (body.itemKind === "word" || body.itemKind === "pseudo") patch.itemKind = body.itemKind;
     await repo.updateLearner(learner.id, patch);
     return c.json({ ok: true });
@@ -603,7 +617,7 @@ function summaryBase(learner: LearnerRow) {
   return {
     id: learner.id,
     name: learner.isTest ? `${learner.nickname} (시험)` : learner.nickname,
-    languages: `${home} · 사전 ${DICT_LABEL[learner.dictLanguage]}`,
+    languages: `${home} · 사전 ${learner.dictLanguages.map((key) => DICT_LABEL[key]).join(" · ")}`,
     kind: "learner" as const,
   };
 }

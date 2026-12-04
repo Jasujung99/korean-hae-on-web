@@ -8,7 +8,7 @@ import type { DictLanguage, WordDictView } from "../../../server/preview/contrac
 import { useLearner } from "../../preview/settings";
 import { track } from "../../preview/telemetry";
 
-// 사전 대역어 언어. 학습자 한 사람에게는 설정의 한 언어만 보인다(2026-12-04). 설정에서 고를 수 있는 언어는 아직 러시아어·영어뿐이다.
+// 사전 대역어 언어. 학습자 한 사람에게는 설정에서 고른 1~2개 언어만 보인다(2026-12-05).
 // nation·nationCode는 한국어기초사전 다국어 화면이 스스로 쓰는 값이다(rus=5, eng=6, fra=8, spa=9. API의 trans_lang 번호와는 다르다).
 // es·fr 값은 다국어 사이트(/spa/, /fra/ 의 mainAction)의 nationCode 입력값으로 확인했다.
 export const LANGUAGES: Array<{ key: DictLanguage; label: string; name: string; nation: string; nationCode: number }> = [
@@ -58,8 +58,10 @@ export function OutLink({ href, className, label, children, onOpen }: { href: st
 export function DictInline({ word, wordId, pos, dict }: { word: string; wordId: string; pos: string; dict: WordDictView | null }) {
   const [open, setOpen] = useState(false);
   const learner = useLearner();
-  const language = learner.dictLanguage;
-  const languageRow = LANGUAGES.find((row) => row.key === language) ?? LANGUAGES[0]!;
+  // 첫 언어를 기본으로 보인다. 2개면 화면 안에서만 바꿔 보고, 설정은 바꾸지 않는다.
+  const choices = learner.dictLanguages.flatMap((key) => LANGUAGES.filter((row) => row.key === key));
+  const [shown, setShown] = useState<DictLanguage | null>(null);
+  const languageRow = choices.find((row) => row.key === shown) ?? choices[0] ?? LANGUAGES[0]!;
   const panelId = useId();
 
   const toggle = () => {
@@ -140,11 +142,24 @@ export function DictInline({ word, wordId, pos, dict }: { word: string; wordId: 
                 )}
               </div>
               <div className="dict-inline-row is-lang">
-                {/* 2026-12-04: 다른 언어로 바꾸는 단추는 두지 않는다. 사전 언어는 선생님 학습자 추가·학습자 설정에서만 바꾼다. */}
-                <p className="dict-inline-source">
-                  내 언어
-                  <small lang={languageRow.key}>{languageRow.label}</small>
-                </p>
+                {/* 고르지 않은 언어로 바꾸는 단추는 두지 않는다. 사전 언어는 선생님 학습자 추가·학습자 설정에서만 바꾼다. */}
+                {choices.length > 1 ? (
+                  <>
+                    <p className="dict-inline-source">내 언어</p>
+                    <div className="dict-inline-langs" role="group" aria-label="내 언어 바꿔 보기">
+                      {choices.map((row) => (
+                        <button key={row.key} type="button" lang={row.key} aria-pressed={languageRow.key === row.key} onClick={() => setShown(row.key)}>
+                          {row.label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="dict-inline-source">
+                    내 언어
+                    <small lang={languageRow.key}>{languageRow.label}</small>
+                  </p>
+                )}
                 {kr && translation ? (
                   <div className="dict-inline-trans" lang={languageRow.key}>
                     {translation.word ? (

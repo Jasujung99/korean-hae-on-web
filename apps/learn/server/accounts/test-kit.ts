@@ -72,7 +72,7 @@ export async function createTestAccounts(options: { audio: PreviewAudio; now?: (
   }
 
   async function addLearner(nickname: string, extra: Record<string, unknown> = {}): Promise<string> {
-    const response = await postJson(teacher, "/api/teacher/learners", { nickname, dictLanguage: "ru", ...extra });
+    const response = await postJson(teacher, "/api/teacher/learners", { nickname, dictLanguages: ["ru"], ...extra });
     return ((await response.json()) as { id: string }).id;
   }
 

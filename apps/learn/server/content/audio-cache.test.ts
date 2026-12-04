@@ -85,7 +85,7 @@ async function createKit() {
     });
   const login = await sendJson(client(null), "/api/teacher/login", { email: "teacher@example.test", password: "correct horse" });
   const teacher = client(`${TEACHER_COOKIE}=${cookieFrom(login, TEACHER_COOKIE)}`);
-  const learnerId = ((await (await sendJson(teacher, "/api/teacher/learners", { nickname: "학습자", dictLanguage: "ru" })).json()) as { id: string }).id;
+  const learnerId = ((await (await sendJson(teacher, "/api/teacher/learners", { nickname: "학습자", dictLanguages: ["ru"] })).json()) as { id: string }).id;
   const inv = (await (await sendJson(teacher, `/api/teacher/learners/${learnerId}/invitations`, {})).json()) as { url: string };
   const claim = await sendJson(client(null), "/api/invitations/claim", {
     token: new URL(inv.url).hash.replace("#token=", ""),

@@ -1,5 +1,5 @@
-// 캔버스 단어 카드의 사전 풀이: 한국어기초사전과 학습자 사전 언어(선생님이 정한 한 언어)를 탭으로 묶고, 고른 풀이 하나만 종이색 판에 보인다(2026-11-23, C안 수정).
-// 2026-12-04: 다른 언어 탭은 보이지 않는다. 사전 언어는 선생님 학습자 추가·학습자 설정에서만 바꾼다.
+// 캔버스 단어 카드의 사전 풀이: 한국어기초사전과 학습자 사전 언어(1~2개)를 탭으로 묶고, 고른 풀이 하나만 종이색 판에 보인다(2026-11-23, C안 수정).
+// 2026-12-05: 탭은 한국어기초사전 + 사전 언어 차례대로. 고르지 않은 언어 탭은 없다. 사전 언어는 선생님 학습자 추가·학습자 설정에서만 바꾼다.
 // 자료·링크·출처 규칙은 DictInline과 같다. 사전 사이트는 새 창 링크(↗)로만 열고, 브라우저는 사전 API를 부르지 않는다.
 // 표준국어대사전·네이버 사전은 풀이 판 아래 바로가기로만 둔다. 검수 상태 안내 문구는 이 카드에 두지 않는다.
 import { useId, useRef, useState, type KeyboardEvent } from "react";
@@ -10,20 +10,17 @@ import { DICT_LICENSE, LANGUAGES, OutLink, dictShortcuts, krdictHref } from "../
 
 export type DictTab = "kr" | DictLanguage;
 
-/** 탭 줄: 한국어기초사전 + 학습자 사전 언어 하나. */
-export function dictTabsFor(language: DictLanguage): Array<{ key: DictTab; label: string }> {
-  const row = LANGUAGES.find((item) => item.key === language) ?? LANGUAGES[0]!;
-  return [
-    { key: "kr", label: "한국어기초사전" },
-    { key: row.key, label: row.label },
-  ];
+/** 탭 줄: 한국어기초사전 + 학습자 사전 언어(설정 차례대로). */
+export function dictTabsFor(languages: DictLanguage[]): Array<{ key: DictTab; label: string }> {
+  const rows = languages.flatMap((key) => LANGUAGES.filter((item) => item.key === key));
+  return [{ key: "kr", label: "한국어기초사전" }, ...(rows.length > 0 ? rows : [LANGUAGES[0]!]).map((row) => ({ key: row.key, label: row.label }))];
 }
 
 export function DictTabs({ word, wordId, pos, dict }: { word: string; wordId: string; pos: string; dict: WordDictView | null }) {
   const [open, setOpen] = useState(false);
   const [picked, setTab] = useState<DictTab>("kr");
   const learner = useLearner();
-  const TABS = dictTabsFor(learner.dictLanguage);
+  const TABS = dictTabsFor(learner.dictLanguages);
   // 설정에서 언어를 바꿔 고른 탭이 사라지면 기초사전 탭으로 돌아간다.
   const tab: DictTab = TABS.some((row) => row.key === picked) ? picked : "kr";
   const panelId = useId();
