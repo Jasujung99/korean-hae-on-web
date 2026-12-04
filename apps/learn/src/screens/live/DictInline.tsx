@@ -8,7 +8,7 @@ import type { DictLanguage, WordDictView } from "../../../server/preview/contrac
 import { useLearner } from "../../preview/settings";
 import { track } from "../../preview/telemetry";
 
-// 사전 대역어 언어는 러시아어·영어 두 가지. 학습자 설정을 기본으로 펼치고, 바꾸면 설정에 저장한다.
+// 사전 대역어 언어는 러시아어·영어 두 가지. 학습자 한 사람에게는 설정의 한 언어만 보인다(2026-12-04).
 // nation·nationCode는 한국어기초사전 다국어 화면이 스스로 쓰는 값이다(rus=5, eng=6. API의 trans_lang 번호와는 다르다).
 export const LANGUAGES: Array<{ key: DictLanguage; label: string; name: string; nation: string; nationCode: number }> = [
   { key: "ru", label: "Русский", name: "러시아어", nation: "rus", nationCode: 5 },
@@ -137,14 +137,11 @@ export function DictInline({ word, wordId, pos, dict }: { word: string; wordId: 
                 )}
               </div>
               <div className="dict-inline-row is-lang">
-                <p className="dict-inline-source">내 언어</p>
-                <div className="dict-inline-langs" role="group" aria-label="내 언어 고르기">
-                  {LANGUAGES.map((row) => (
-                    <button key={row.key} type="button" aria-pressed={language === row.key} onClick={() => void learner.change({ dictLanguage: row.key })}>
-                      {row.label}
-                    </button>
-                  ))}
-                </div>
+                {/* 2026-12-04: 다른 언어로 바꾸는 단추는 두지 않는다. 사전 언어는 선생님 학습자 추가·학습자 설정에서만 바꾼다. */}
+                <p className="dict-inline-source">
+                  내 언어
+                  <small lang={languageRow.key}>{languageRow.label}</small>
+                </p>
                 {kr && translation ? (
                   <div className="dict-inline-trans" lang={languageRow.key}>
                     {translation.word ? (

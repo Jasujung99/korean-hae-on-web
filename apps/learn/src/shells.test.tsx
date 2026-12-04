@@ -430,7 +430,7 @@ describe("stage 1 shells", () => {
     expect(card.queryByText(/비교해 들을 말|기준점 잡기|P-029/)).not.toBeInTheDocument();
     expect(card.getByRole("group", { name: "기차와 비교해 들을 말" })).toHaveTextContent("ㅈ 기자");
     fireEvent.click(card.getByRole("button", { name: /사전 풀이/ }));
-    expect(card.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["한국어기초사전", "Русский", "English"]);
+    expect(card.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["한국어기초사전", "Русский"]);
     expect(card.getByText("명사")).toHaveClass("dict-tabs-pos");
     expect(card.queryByText(/검수 전/)).not.toBeInTheDocument();
   });
