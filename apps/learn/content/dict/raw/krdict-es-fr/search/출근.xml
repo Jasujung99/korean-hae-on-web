@@ -1,0 +1,931 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+
+<channel>
+	<title>한국어 기초사전 개발 지원(Open API) - 사전 검색</title>
+	<link>https://krdict.korean.go.kr</link>
+	<description>한국어 기초사전 개발 지원(Open API) - 사전 검색 결과</description>
+	<lastBuildDate>20261205005844</lastBuildDate>
+	<total>4</total>
+	<start>1</start>
+	<num>100</num>
+	
+	
+	
+	<item>
+		
+		
+		<target_code>72139</target_code>
+		<word>출근</word>
+		<sup_no>0</sup_no>
+		
+		<origin>出勤</origin>
+		
+		
+		<pronunciation>출근</pronunciation>
+		
+		
+		<word_grade>초급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=72139</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>일하러 직장에 나가거나 나옴.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[going to work; arriving at work]]></trans_word>
+				<trans_dfn><![CDATA[An act of leaving home for a workplace or arriving at a workplace, to work. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[présence au travail]]></trans_word>
+				<trans_dfn><![CDATA[Action de se rendre sur le lieu de travail.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[]]></trans_word>
+				<trans_dfn><![CDATA[Acción de salir o ir a trabajar.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[]]></trans_word>
+				<trans_dfn><![CDATA[Выход на работу, на службу.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>62368</target_code>
+		<word>출근하다</word>
+		<sup_no>0</sup_no>
+		
+		<origin>出勤하다</origin>
+		
+		
+		<pronunciation>출근하다</pronunciation>
+		
+		
+		<word_grade>초급</word_grade>
+		
+		<pos>동사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=62368</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>일하러 직장에 나가거나 나오다.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[go to work; arrive at work]]></trans_word>
+				<trans_dfn><![CDATA[To leave home for a workplace or to arrive at a workplace, to work.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[aller au travail]]></trans_word>
+				<trans_dfn><![CDATA[Se rendre sur le lieu de travail.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[irse a trabajar, asistir al trabajo]]></trans_word>
+				<trans_dfn><![CDATA[Salir o ir a trabajar.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[являться (выходить) на службу (на работу)]]></trans_word>
+				<trans_dfn><![CDATA[Выходить на рабочее место, чтобы работать. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>79079</target_code>
+		<word>출근길</word>
+		<sup_no>0</sup_no>
+		
+		<origin>出勤길</origin>
+		
+		
+		<pronunciation>출근낄</pronunciation>
+		
+		
+		<word_grade>중급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=79079</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>직장으로 일하러 나가거나 나오는 길. 또는 그런 도중.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[way to work]]></trans_word>
+				<trans_dfn><![CDATA[The way to one's workplace to do a day's work; or the process of going to work.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[trajet entre le domicile et le lieu de travail]]></trans_word>
+				<trans_dfn><![CDATA[Trajet pour se rendre sur le lieu de travail ; milieu d'un tel trajet.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[camino al trabajo]]></trans_word>
+				<trans_dfn><![CDATA[Camino en que uno va o vuelve del trabajo. O ese transcurso.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[дорога на работу; путь на работу]]></trans_word>
+				<trans_dfn><![CDATA[Дорога до рабочего места, которую проделывает человек, выходя на работу. Или о времени, когда осуществляется подобный путь.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>79080</target_code>
+		<word>출근부</word>
+		<sup_no>0</sup_no>
+		
+		<origin>出勤簿</origin>
+		
+		
+		<pronunciation>출근부</pronunciation>
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=79080</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>출근, 결근, 지각, 조퇴, 출장 등 직장에 출근한 상황을 기록해 놓은 장부.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[time card; attendance book]]></trans_word>
+				<trans_dfn><![CDATA[A book that records one’s attendance at work, such as arrival times, absences, tardiness, early leaves, business trips, etc.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[feuille de présence, fiche de présence]]></trans_word>
+				<trans_dfn><![CDATA[Document archivant les présences, les absences, les retards, les sorties avant l'heure, les déplacements, etc.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[libro de asistencia]]></trans_word>
+				<trans_dfn><![CDATA[Registro que tiene anotadas la situación del trabajo como asistencia, ausencia, llegada tarde, viaje de trabajo, etc.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[журнал учёта рабочего времени]]></trans_word>
+				<trans_dfn><![CDATA[Журнал, где ведётся запись выхода на работу, невыхода на работу, опоздания, ухода с работы раньше положенного времени, командировок и т.п. моментов, касающихся рабочего времени.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	
+	
+</channel>
+
+
