@@ -1,0 +1,1387 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+
+<channel>
+	<title>한국어 기초사전 개발 지원(Open API) - 사전 검색</title>
+	<link>https://krdict.korean.go.kr</link>
+	<description>한국어 기초사전 개발 지원(Open API) - 사전 검색 결과</description>
+	<lastBuildDate>20261205022023</lastBuildDate>
+	<total>6</total>
+	<start>1</start>
+	<num>100</num>
+	
+	
+	
+	<item>
+		
+		
+		<target_code>71296</target_code>
+		<word>퇴근</word>
+		<sup_no>0</sup_no>
+		
+		<origin>退勤</origin>
+		
+		
+		<pronunciation>퇴ː근/퉤ː근</pronunciation>
+		
+		
+		<word_grade>초급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=71296</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>직장에서 일을 끝내고 집으로 돌아가거나 돌아옴.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[leaving work; arriving home from work]]></trans_word>
+				<trans_dfn><![CDATA[An act of leaving one's workplace or returning home after work. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[quitter le travail]]></trans_word>
+				<trans_dfn><![CDATA[Terminer sa journée de travail et retourner à la maison.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[retirada del trabajo, salida de la oficina]]></trans_word>
+				<trans_dfn><![CDATA[Regreso a casa después de terminar la jornada laboral en el trabajo.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[уход с работы]]></trans_word>
+				<trans_dfn><![CDATA[Уход с места работы после завершения рабочего дня. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>82103</target_code>
+		<word>퇴근하다</word>
+		<sup_no>0</sup_no>
+		
+		<origin>退勤하다</origin>
+		
+		
+		<pronunciation>퇴ː근하다/퉤ː근하다</pronunciation>
+		
+		
+		<word_grade>초급</word_grade>
+		
+		<pos>동사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=82103</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>직장에서 일을 끝내고 집으로 돌아가거나 돌아오다.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[leaving work; arriving home from work]]></trans_word>
+				<trans_dfn><![CDATA[An act of leaving one's workplace or returning home after work.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[]]></trans_word>
+				<trans_dfn><![CDATA[Rentrer chez soi de son lieu de travail, à la fin de la journée.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[retirarse del trabajo, salir de la oficina]]></trans_word>
+				<trans_dfn><![CDATA[Regresar a casa después de terminar la jornada laboral en el trabajo.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[уходить с работы]]></trans_word>
+				<trans_dfn><![CDATA[Возвращаться (домой) с места работы после завершения рабочего дня.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>82101</target_code>
+		<word>퇴근길</word>
+		<sup_no>0</sup_no>
+		
+		<origin>退勤길</origin>
+		
+		
+		<pronunciation>퇴ː근낄/퉤ː근낄</pronunciation>
+		
+		
+		<word_grade>중급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=82101</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>직장에서 일을 끝내고 집으로 돌아가거나 돌아오는 길. 또는 그런 도중.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[way back from work]]></trans_word>
+				<trans_dfn><![CDATA[One's way toward home back from work, after finishing the day; or the process of returning from work.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[trajet du retour (de son travail), trajet entre le travail et le domicile]]></trans_word>
+				<trans_dfn><![CDATA[Trajet pour rentrer chez soi de son lieu de travail, à la fin de la journée ; milieu d'un tel trajet.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[camino de oficina a casa]]></trans_word>
+				<trans_dfn><![CDATA[Camino de regreso a casa después de terminar la jornada laboral en el trabajo. O el trayecto durante ese retorno.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[дорога с работы ]]></trans_word>
+				<trans_dfn><![CDATA[Дорога с места работы после завершения рабочего дня. Или подобный процесс.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>27849</target_code>
+		<word>출퇴근</word>
+		<sup_no>0</sup_no>
+		
+		<origin>出退勤</origin>
+		
+		
+		<pronunciation>출퇴근/출퉤근</pronunciation>
+		
+		
+		<word_grade>초급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=27849</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>출근과 퇴근.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[commuting]]></trans_word>
+				<trans_dfn><![CDATA[An act of going to work or leaving work.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[navette (entre le domicile et le bureau)]]></trans_word>
+				<trans_dfn><![CDATA[Action d'arriver sur le lieu de travail et d'en partir.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[]]></trans_word>
+				<trans_dfn><![CDATA[Llegada al trabajo y salida del trabajo.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[хождение на работу]]></trans_word>
+				<trans_dfn><![CDATA[Отправление на работу и возвращение с работы. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>84328</target_code>
+		<word>출퇴근하다</word>
+		<sup_no>0</sup_no>
+		
+		<origin>出退勤하다</origin>
+		
+		
+		<pronunciation>출퇴근하다/출퉤근하다</pronunciation>
+		
+		
+		<word_grade>초급</word_grade>
+		
+		<pos>동사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=84328</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>출근하거나 퇴근하다.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[commute]]></trans_word>
+				<trans_dfn><![CDATA[To go to work or leave work.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[faire la navette (entre chez soi et son bureau)]]></trans_word>
+				<trans_dfn><![CDATA[Aller au lieu de travail ou en partir.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[]]></trans_word>
+				<trans_dfn><![CDATA[Llegar al trabajo y salir del trabajo.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[]]></trans_word>
+				<trans_dfn><![CDATA[Идти на работу или приходить с неё. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>601074</target_code>
+		<word>칼퇴근하다</word>
+		<sup_no>0</sup_no>
+		
+		<origin>칼退勤하다</origin>
+		
+		
+		<pronunciation>칼퇴근하다/칼퉤근하다</pronunciation>
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos>동사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=601074</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>퇴근 시간이 되자마자 조금도 지체하지 않고 곧바로 퇴근하다.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[get off work on time]]></trans_word>
+				<trans_dfn><![CDATA[As soon as it is time to leave work, leave work immediately without any delay.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[sortir à l'heure pile]]></trans_word>
+				<trans_dfn><![CDATA[Partir du travail immédiatement, sans aucun retard, dès que l’heure de fin de journée arrive.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[salir del trabajo a tiempo]]></trans_word>
+				<trans_dfn><![CDATA[Salir del trabajo inmediatamente después de la hora de salida, sin perder tiempo.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[уходить ровно вовремя с работы]]></trans_word>
+				<trans_dfn><![CDATA[Уходить с работы сразу же, как наступило время окончания работы, ничуть не задерживаясь.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	
+	
+</channel>
+
+

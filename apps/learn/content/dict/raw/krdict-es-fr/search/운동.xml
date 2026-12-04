@@ -1,0 +1,11181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+
+<channel>
+	<title>한국어 기초사전 개발 지원(Open API) - 사전 검색</title>
+	<link>https://krdict.korean.go.kr</link>
+	<description>한국어 기초사전 개발 지원(Open API) - 사전 검색 결과</description>
+	<lastBuildDate>20261205021825</lastBuildDate>
+	<total>32</total>
+	<start>1</start>
+	<num>100</num>
+	
+	
+	
+	<item>
+		
+		
+		<target_code>69521</target_code>
+		<word>운동</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動</origin>
+		
+		
+		<pronunciation>운ː동</pronunciation>
+		
+		
+		<word_grade>초급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=69521</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>몸을 단련하거나 건강을 위해 몸을 움직이는 일.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[exercise]]></trans_word>
+				<trans_dfn><![CDATA[The act of moving one's body in order to train it or improve one's health.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[exercice, exercice physique]]></trans_word>
+				<trans_dfn><![CDATA[Action de bouger le corps pour s'entraîner physiquement ou améliorer sa santé.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[ejercitación, ejercicio]]></trans_word>
+				<trans_dfn><![CDATA[Acción de fortalecer el cuerpo o mover el cuerpo para la salud.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[спорт; физическая культура]]></trans_word>
+				<trans_dfn><![CDATA[Движение телом для закалки или здоровья организма.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		<sense>
+			<sense_order>2</sense_order>
+			<definition>어떤 목적을 이루기 위한 활동.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[campaign; movement]]></trans_word>
+				<trans_dfn><![CDATA[An activity for achieving a certain goal.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[mouvement, campagne]]></trans_word>
+				<trans_dfn><![CDATA[Action menée pour réaliser un objectif déterminé.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[movimiento, promoción]]></trans_word>
+				<trans_dfn><![CDATA[Actividades para realizar cierto fin.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[движение; деятельность]]></trans_word>
+				<trans_dfn><![CDATA[Деятельность для достижения какой-либо цели.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		<sense>
+			<sense_order>3</sense_order>
+			<definition>정해진 규칙에 따라 몸을 움직여 신체 능력이나 기술을 겨루는 일. 또는 그런 활동.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[sports]]></trans_word>
+				<trans_dfn><![CDATA[An activity that involves moving the body according to established rules to demonstrate physical ability or skill. Or such an activity.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[sport]]></trans_word>
+				<trans_dfn><![CDATA[ctivité où l’on met en jeu ses capacités physiques ou techniques en bougeant le corps selon des règles déterminées, ou bien cette activité elle-même.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[deporte]]></trans_word>
+				<trans_dfn><![CDATA[Actividad en la que se desplaza el cuerpo siguiendo reglas establecidas para competir en habilidades físicas o técnicas. O bien, la práctica de dicha actividad.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[занятия физкультурой; занятия спортом]]></trans_word>
+				<trans_dfn><![CDATA[Тренировка тела по специальной системе для достижения каких-либо способностей или техники.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		<sense>
+			<sense_order>4</sense_order>
+			<definition>물체가 시간의 흐름에 따라 하는 어떤 활동이나 움직임.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[motion; movement]]></trans_word>
+				<trans_dfn><![CDATA[The activity or movement of an object that changes through time.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[mouvement, course]]></trans_word>
+				<trans_dfn><![CDATA[Activité ou action par un objet de se mouvoir, réalisée avec le passage du temps.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[movimiento]]></trans_word>
+				<trans_dfn><![CDATA[Cierta actividad o cierto movimiento de un cuerpo con el transcurso del tiempo.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[движение]]></trans_word>
+				<trans_dfn><![CDATA[Движение какого-либо вещества или деятельность, соответствующая течению времени.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>68774</target_code>
+		<word>운동 경기</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動競技</origin>
+		
+		
+		
+		<word_grade>초급</word_grade>
+		
+		<pos></pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=68774</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>규칙에 따라 개인이나 단체끼리 운동의 기술이나 실력을 겨루는 일.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[sports; game]]></trans_word>
+				<trans_dfn><![CDATA[An act of individuals or groups competing by using their skills or abilities, following a set of rules.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[match, rencontre sportive]]></trans_word>
+				<trans_dfn><![CDATA[Compétition sportive entre deux (ou plusieurs) individus ou équipes qui s'affrontent ou se mesurent techniquement, selon des règles déterminées.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[partido deportivo
+]]></trans_word>
+				<trans_dfn><![CDATA[Competición entre individuos o grupos en la que se lucha por conseguir un triunfo deportivo en técnica o calidad deportiva. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[спортивное соревнование; спортивное состязание; матч]]></trans_word>
+				<trans_dfn><![CDATA[Сравнение спортивной техники или способностей частных лиц или групп в соответствии с правилами.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>26683</target_code>
+		<word>운동복</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動服</origin>
+		
+		
+		<pronunciation>운ː동복</pronunciation>
+		
+		
+		<word_grade>초급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=26683</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>운동할 때 입는 옷.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[sportswear; sweat suit]]></trans_word>
+				<trans_dfn><![CDATA[The clothes worn when doing an exercise. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[tenue de sport]]></trans_word>
+				<trans_dfn><![CDATA[Vêtement qu'on met lorsqu'on fait du sport.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[vestido deportivo
+]]></trans_word>
+				<trans_dfn><![CDATA[Prenda que se pone al hacer ejercicio. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[спортивный костюм]]></trans_word>
+				<trans_dfn><![CDATA[Одежда, одеваемая во время занятия спортом.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>26891</target_code>
+		<word>운동장</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動場</origin>
+		
+		
+		<pronunciation>운ː동장</pronunciation>
+		
+		
+		<word_grade>초급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=26891</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>운동 경기, 놀이 등을 할 수 있도록 여러 가지 기구나 시설을 갖춘 넓은 마당.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[playground; sports field]]></trans_word>
+				<trans_dfn><![CDATA[A wide yard equipped with a variety of apparatus and facilities for sports or play. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[terrain sportif, stade]]></trans_word>
+				<trans_dfn><![CDATA[Terrain vaste où sont installés plusieurs équipements ou installations et où on peut faire un match, un jeu, etc.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[patio de la escuela
+]]></trans_word>
+				<trans_dfn><![CDATA[Espacio ancho con varias instalaciones destinado a los juegos o partidos deportivos. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[спортплощадка; стадион]]></trans_word>
+				<trans_dfn><![CDATA[Просторная площадка, на которой имеются разнообразные приспособления или оборудование для спортивных состязаний, игр и т.п.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>69522</target_code>
+		<word>운동하다</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動하다</origin>
+		
+		
+		<pronunciation>운ː동하다</pronunciation>
+		
+		
+		<word_grade>초급</word_grade>
+		
+		<pos>동사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=69522</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>몸을 단련하거나 건강을 위해 몸을 움직이다.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[exercise; take exercise]]></trans_word>
+				<trans_dfn><![CDATA[To move one's body in order to train it or improve one's health.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[faire de l'exercice, faire du sport]]></trans_word>
+				<trans_dfn><![CDATA[Bouger le corps pour s'entraîner physiquement ou améliorer sa santé.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[ejercitar, hacer ejercicio]]></trans_word>
+				<trans_dfn><![CDATA[Fortalecer el cuerpo o mover el cuerpo para la salud.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[заниматься спортом; заниматься физкультурой; упражняться]]></trans_word>
+				<trans_dfn><![CDATA[Двигать телом для укрепления или оздоровления организма.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		<sense>
+			<sense_order>2</sense_order>
+			<definition>어떤 목적을 이루기 위한 활동을 하다.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[conduct a campaign; campaign]]></trans_word>
+				<trans_dfn><![CDATA[To do activities for achieving a certain goal.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[faire un mouvement pour, mener une campagne pour]]></trans_word>
+				<trans_dfn><![CDATA[Faire une activité pour réaliser un objectif déterminé.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[promover]]></trans_word>
+				<trans_dfn><![CDATA[Hacer actividades para realizar cierto fin.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[действовать; развить деятельность]]></trans_word>
+				<trans_dfn><![CDATA[Заниматься какой-либо деятельностью для достижения какой-либо цели.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		<sense>
+			<sense_order>3</sense_order>
+			<definition>정해진 규칙에 따라 몸을 움직여 신체 능력이나 기술을 겨루다.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[play sports]]></trans_word>
+				<trans_dfn><![CDATA[To compete in physical ability or skills by moving the body according to established rules.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[faire du sport]]></trans_word>
+				<trans_dfn><![CDATA[Mesurer ses capacités physiques ou techniques en bougeant le corps selon des règles établies.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[hacer deporte]]></trans_word>
+				<trans_dfn><![CDATA[Competir moviendo el cuerpo conforme a reglas establecidas para demostrar habilidades físicas o técnicas.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[тренироваться]]></trans_word>
+				<trans_dfn><![CDATA[Заниматься физическими упражнениями по определённой системе для развития каких-либо способностей или достижения какого-либо мастерства.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		<sense>
+			<sense_order>4</sense_order>
+			<definition>물체가 시간의 흐름에 따라 어떤 활동을 하거나 움직이다.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[be in motion; move]]></trans_word>
+				<trans_dfn><![CDATA[For an object to move or do certain activities through time.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[se mouvoir, se déplacer]]></trans_word>
+				<trans_dfn><![CDATA[(Objet) Faire une activité ou bouger avec le passage du temps.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[mover]]></trans_word>
+				<trans_dfn><![CDATA[Hacer cierta actividad o moverse un cuerpo con el transcurso del tiempo.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[находиться в движении; действовать]]></trans_word>
+				<trans_dfn><![CDATA[Вещество находится в движении или действует соответственно течению времени.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>22460</target_code>
+		<word>운동화</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動靴</origin>
+		
+		
+		<pronunciation>운ː동화</pronunciation>
+		
+		
+		<word_grade>초급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=22460</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>운동을 할 때 신도록 만든 신발.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[running shoes; sneakers]]></trans_word>
+				<trans_dfn><![CDATA[Shoes worn when doing an exercise. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[baskets, chaussures de sport]]></trans_word>
+				<trans_dfn><![CDATA[Chaussures qu'on porte pour faire du sport.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[zapatillas de deporte
+]]></trans_word>
+				<trans_dfn><![CDATA[Calzados que se emplean al hacer el ejercicio o el deporte. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[кроссовки; спортивная обувь]]></trans_word>
+				<trans_dfn><![CDATA[Обувь, надеваемая во время занятия спортом. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>68773</target_code>
+		<word>운동 감각</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動感覺</origin>
+		
+		
+		
+		<word_grade>중급</word_grade>
+		
+		<pos></pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=68773</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>몸의 각 부분의 운동에 따라 생기는 감각.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[motor sensation; sensation of movement]]></trans_word>
+				<trans_dfn><![CDATA[The sensation forming at each part of one's body as it moves.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[sensation de mouvement, kinesthésie]]></trans_word>
+				<trans_dfn><![CDATA[Sensation qui se produit selon les mouvements de différentes parties du corps.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[sensación de movimiento
+]]></trans_word>
+				<trans_dfn><![CDATA[Sensación que se produce en cada parte del cuerpo al moverla. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[ощущение движения; кинестезия]]></trans_word>
+				<trans_dfn><![CDATA[Ощущение, возникающее в зависимости от движения какой-либо части тела.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>93511</target_code>
+		<word>운동 기구</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動器具</origin>
+		
+		
+		
+		<word_grade>중급</word_grade>
+		
+		<pos></pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=93511</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>운동하는 데 쓰는 도구나 장치.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[sporting goods; athletic apparatus]]></trans_word>
+				<trans_dfn><![CDATA[The implement or equipment used during a workout.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[équipement sportif, matériel sportif]]></trans_word>
+				<trans_dfn><![CDATA[Outil ou matériel dont on se sert pour faire du sport.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[aparatos de ejercicio]]></trans_word>
+				<trans_dfn><![CDATA[Instrumentos para hacer ejercicio.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[спортивный инвентарь]]></trans_word>
+				<trans_dfn><![CDATA[Предмет или устройство, используемое для спорта.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>68801</target_code>
+		<word>운동량</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動量</origin>
+		
+		
+		<pronunciation>운ː동냥</pronunciation>
+		
+		
+		<word_grade>중급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=68801</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>운동하는 데 드는 힘의 양.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[amount of exercise]]></trans_word>
+				<trans_dfn><![CDATA[The amount of energy exerted during a physical exercise. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[dépense d'énergie, degré d'activité physique]]></trans_word>
+				<trans_dfn><![CDATA[Volume de l'énergie nécessaire lorsqu'on fait du sport.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[cantidad de movimiento
+]]></trans_word>
+				<trans_dfn><![CDATA[Cantidad de energía con la que se hace ejercicio. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[количество движения; движущая сила]]></trans_word>
+				<trans_dfn><![CDATA[Сила или количество, затрачиваемое на движение.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		<sense>
+			<sense_order>2</sense_order>
+			<definition>물리에서, 운동하는 물체의 질량과 속도를 곱한 양.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[quantity of motion]]></trans_word>
+				<trans_dfn><![CDATA[In physics, the figure equal to the mass of a moving object multiplied by its velocity. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[quantité de mouvement]]></trans_word>
+				<trans_dfn><![CDATA[En physique, quantité correspondant à la masse d'un objet en mouvement multipliée par sa vitesse.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[cantidad de movimiento
+]]></trans_word>
+				<trans_dfn><![CDATA[En física, cantidad que se produce al multiplicar la masa del objeto movido por la velocidad. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[движущая сила]]></trans_word>
+				<trans_dfn><![CDATA[Объём, получаемый путём умножения массы на скорость двигающегося тела, в физике.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>68803</target_code>
+		<word>운동모자</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動帽子</origin>
+		
+		
+		<pronunciation>운ː동모자</pronunciation>
+		
+		
+		<word_grade>중급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=68803</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>운동할 때 쓰는 모자.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[sports cap]]></trans_word>
+				<trans_dfn><![CDATA[A cap worn when doing exercise.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[chapeau, casquette, chapeau sport]]></trans_word>
+				<trans_dfn><![CDATA[Chapeau qu'on porte lorsqu'on fait du sport.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[gorro deportivo
+]]></trans_word>
+				<trans_dfn><![CDATA[Gorra que se pone para hacer un deporte. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[спортивная шапка; спортивная кепка]]></trans_word>
+				<trans_dfn><![CDATA[Шапка, используемая при занятии спортом.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>68810</target_code>
+		<word>운동선수</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動選手</origin>
+		
+		
+		<pronunciation>운ː동선수</pronunciation>
+		
+		
+		<word_grade>중급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=68810</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>운동에 뛰어난 재주가 있어 전문적으로 운동을 하는 사람.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[sportsman; athlete]]></trans_word>
+				<trans_dfn><![CDATA[A person who is good at sports or does it as a profession.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[joueur(se), sportif(ve), athlète]]></trans_word>
+				<trans_dfn><![CDATA[Personne qui a un talent pour un sport, et qui le pratique professionnellement.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[atleta
+]]></trans_word>
+				<trans_dfn><![CDATA[Persona con talento deportivo que practica o se dedica al atletismo.  ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[спортсмен]]></trans_word>
+				<trans_dfn><![CDATA[Человек, обладающий особыми спортивными способностями и профессионально занимающийся спортом.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>68813</target_code>
+		<word>운동회</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動會</origin>
+		
+		
+		<pronunciation>운ː동회/운ː동훼</pronunciation>
+		
+		
+		<word_grade>중급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=68813</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>여러 사람이 모여 여러 가지 운동 경기를 하는 모임.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[field day; athletic meet]]></trans_word>
+				<trans_dfn><![CDATA[An event where participants play a variety of sports and games. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[rencontre d'athlétisme, concours sportif, fête sportive]]></trans_word>
+				<trans_dfn><![CDATA[Rencontre de gens organisée pour faire plusieurs sortes de sport.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[día de competencias deportivas]]></trans_word>
+				<trans_dfn><![CDATA[Evento divertido al aire libre en el que participan varias personas, especialmente los estudiantes de la escuela primaria, con deportes y competencias.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[физкультурный праздник; спортивный праздник; день спортивных состязаний; день спорта]]></trans_word>
+				<trans_dfn><![CDATA[Собрание, на котором проводятся разнообразные спортивные состязания и присутствует много народа.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>68767</target_code>
+		<word>운동가</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動家</origin>
+		
+		
+		<pronunciation>운ː동가</pronunciation>
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=68767</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>사회적 또는 정치적인 목적을 이루기 위해 활동하는 사람.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[activist]]></trans_word>
+				<trans_dfn><![CDATA[A person who works to achieve certain social or political purposes. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[militant, activiste]]></trans_word>
+				<trans_dfn><![CDATA[Personne qui agit pour atteindre un but social ou politique.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[activista
+]]></trans_word>
+				<trans_dfn><![CDATA[Persona activa que trabaja con fines sociales o políticos. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[сподвижник; борец; активист; агитатор]]></trans_word>
+				<trans_dfn><![CDATA[Человек, ведущий активную деятельность ради осуществления общественной или политической цели.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>68799</target_code>
+		<word>운동권</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動圈</origin>
+		
+		
+		<pronunciation>운ː동꿘</pronunciation>
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=68799</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>노동 운동, 인권 운동 등과 같은 사회적 또는 정치적인 목적을 이루기 위한 활동에 적극적으로 참여하는 사람의 무리.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[activist; protestor]]></trans_word>
+				<trans_dfn><![CDATA[A group of people who actively participate in activities aimed at achieving social or political purposes, such as labor or human rights movements. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[cercle activiste, milieu activiste]]></trans_word>
+				<trans_dfn><![CDATA[Ensemble des gens qui participent activement aux activités destinées à atteindre un but social ou politique, telles que le mouvement ouvrier, le mouvement pour les droits humains, etc.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[grupo de activistas
+]]></trans_word>
+				<trans_dfn><![CDATA[Miembros activos de una organización que trabaja con fines sociales o políticos para proteger a obreros o los derechos humanos. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[группа активистов; группа борцов; группа деятелей]]></trans_word>
+				<trans_dfn><![CDATA[Группа людей, активно участвующих в деятельности, направленной на осуществление общественных или политических целей, подобных профсоюзному движению, движению за права человека и т.п.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>68802</target_code>
+		<word>운동모</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動帽</origin>
+		
+		
+		<pronunciation>운ː동모</pronunciation>
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=68802</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>운동할 때 쓰는 모자.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[sports cap]]></trans_word>
+				<trans_dfn><![CDATA[A cap worn when doing exercise.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[chapeau, casquette, chapeau sport]]></trans_word>
+				<trans_dfn><![CDATA[Chapeau qu'on porte lorsqu'on fait du sport.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[gorro deportivo
+]]></trans_word>
+				<trans_dfn><![CDATA[Gorra que se pone para hacer un deporte. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[спортивная шапка; спортивная кепка]]></trans_word>
+				<trans_dfn><![CDATA[Шапка, используемая при занятии спортом.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>68809</target_code>
+		<word>운동부</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動部</origin>
+		
+		
+		<pronunciation>운ː동부</pronunciation>
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=68809</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>학교나 회사 등에서, 운동 경기를 함께 하는 사람들의 모임.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[athletic club]]></trans_word>
+				<trans_dfn><![CDATA[A club of people who play a sports game together in a school or company, etc.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[association sportive]]></trans_word>
+				<trans_dfn><![CDATA[À l'école ou dans une entreprise, association des gens qui pratiquent un sport ensemble.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[club de atletismo
+]]></trans_word>
+				<trans_dfn><![CDATA[En escuela o compañía, reunión de personas que hacen juntas el ejercicio o los juegos deportivos. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[спортивный клуб; спортивная секция]]></trans_word>
+				<trans_dfn><![CDATA[Собрание людей, вместе устраивающих спортивные соревнования в школе, фирме и т.п.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>68811</target_code>
+		<word>운동 신경</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動神經</origin>
+		
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos></pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=68811</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>뇌나 척수에서 근육으로 자극을 전달하여 몸을 움직이도록 하는 신경.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[motor nerves]]></trans_word>
+				<trans_dfn><![CDATA[The nerves that make one move one's body by delivering stimuli from one's brain or spinal cord to the muscles.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[nerf moteur]]></trans_word>
+				<trans_dfn><![CDATA[Nerf qui transmet les commandes du système nerveux ou de la moelle épinière aux muscles afin de produire des mouvements.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[neurona motora
+]]></trans_word>
+				<trans_dfn><![CDATA[Neurona del sistema nervioso central que proyecta su axón hacia un músculo o glándula de tal manera que se mueva el cuerpo. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[двигательный нерв; эфферентный нерв; центробежный нерв]]></trans_word>
+				<trans_dfn><![CDATA[Нерв, заставляющий тело двигаться за счёт прохождения импульса из мозга в мышцы.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>68812</target_code>
+		<word>운동원</word>
+		<sup_no>0</sup_no>
+		
+		<origin>運動員</origin>
+		
+		
+		<pronunciation>운ː동원</pronunciation>
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=68812</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>선거에서 자신이 지지하는 후보의 당선을 위해 적극적으로 활동하는 사람.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[canvasser; campaigner]]></trans_word>
+				<trans_dfn><![CDATA[A person who works actively for the election of a candidate that he/she supports in elections. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[agent électoral]]></trans_word>
+				<trans_dfn><![CDATA[Dans les élections, personne qui agit activement pour l'élection d'un candidat qu'elle soutient.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[persona que hace campaña
+]]></trans_word>
+				<trans_dfn><![CDATA[En elección, persona que solicita votos para el candidato favorable. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[участник кампании; счётчик (лицо, проводящее перепись путём опроса); агитатор; агент; ведущий предвыборную агитацию; вербующий сторонников кандидата перед выборами]]></trans_word>
+				<trans_dfn><![CDATA[Человек, ведущий активную деятельность, направленную на избрание кандитата, которого поддерживаешь на выборах.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>64467</target_code>
+		<word>목 운동</word>
+		<sup_no>0</sup_no>
+		
+		<origin>목運動</origin>
+		
+		
+		
+		<word_grade>초급</word_grade>
+		
+		<pos></pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=64467</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>머리를 크게 돌리거나 목을 앞뒤 좌우로 굽히는 간단한 체조.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[neck exercise]]></trans_word>
+				<trans_dfn><![CDATA[A simple exercise in which one turns one's head in large circles or bends one's neck back and forth, left and right.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[exercices d'assouplissement du cou]]></trans_word>
+				<trans_dfn><![CDATA[Exercices simples consistant à tourner la tête d'un grand geste ou à courber le cou d'avant en arrière ou de gauche à droite.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[ejercicio para el cuello]]></trans_word>
+				<trans_dfn><![CDATA[Ejercicio sencillo consistente en circular la cabeza, o inclinarla hacia adelante y atrás o hacia los costados.  ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[ упражнения для развития мышц шеи]]></trans_word>
+				<trans_dfn><![CDATA[Несложная гимнастика, состоящая из круговых движений головой или поворотов шеи в разные стороны, вверх-вниз.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>82836</target_code>
+		<word>팔 운동</word>
+		<sup_no>0</sup_no>
+		
+		<origin>팔運動</origin>
+		
+		
+		
+		<word_grade>초급</word_grade>
+		
+		<pos></pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=82836</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>팔의 근육이나 기능을 나아지게 하기 위해 팔을 움직여 하는 운동.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[arm exercise]]></trans_word>
+				<trans_dfn><![CDATA[An exercise in which one moves one's arms to enhance their muscles or functions.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[exercice des bras]]></trans_word>
+				<trans_dfn><![CDATA[Exercice physique que l'on fait en bougeant les bras, pour renforcer leur fonctionnalité ou les muscles.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[ejercicio de brazos]]></trans_word>
+				<trans_dfn><![CDATA[Ejercicio que se hace moviendo los brazos para desarrollar sus músculos o mejorar su función. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[]]></trans_word>
+				<trans_dfn><![CDATA[Тренировка мышц или функций рук за счёт каких-либо спортивных движений. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>76756</target_code>
+		<word>준비 운동</word>
+		<sup_no>0</sup_no>
+		
+		<origin>準備運動</origin>
+		
+		
+		
+		<word_grade>중급</word_grade>
+		
+		<pos></pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=76756</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>운동이나 경기를 본격적으로 하기 전에 몸을 풀기 위해 하는 가벼운 운동.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[warm-up]]></trans_word>
+				<trans_dfn><![CDATA[A light exercise done before a full-fledged workout or game in order to warm up one's body.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[échauffement, exercice d'echauffement]]></trans_word>
+				<trans_dfn><![CDATA[Exercice léger pour échauffer le corps avant de commencer intensément un sport ou un match.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[ejercicio de calentamiento]]></trans_word>
+				<trans_dfn><![CDATA[Leve ejercicio que se realiza antes de comenzar un deporte o un partido, para estirar y calentar el cuerpo.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[разминка]]></trans_word>
+				<trans_dfn><![CDATA[Лёгкая зарядка, выполняемая для разминания тела до начала состязания или основных спортивных упражнений.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>22294</target_code>
+		<word>개화 운동</word>
+		<sup_no>0</sup_no>
+		
+		<origin>開化運動</origin>
+		
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos></pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=22294</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>조선 말기에, 시대에 뒤떨어진 사상과 풍속을 버리고 새로운 문화를 수용할 것을 주장한 사회적 운동.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[enlightenment movement]]></trans_word>
+				<trans_dfn><![CDATA[The social movement at the end of the Joseon Dynasty that argued for the abolishment of outdated ideas and customs and the introduction of a new culture. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[mouvement de modernisation (dans l'histoire de la Corée)]]></trans_word>
+				<trans_dfn><![CDATA[Mouvement social à la fin de la Dynastie de Joseon, revendiquant l'adoption d'une culture nouvelle, en abandonnant les idées et les mœurs démodées.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[Movimiento de ilustración]]></trans_word>
+				<trans_dfn><![CDATA[Movimiento social despertado hacia finales de la dinastía Joseon que perseguía la aceptación de nuevas culturas, abandonando costumbres y pensamientos anacrónicos. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[движение за просвещение]]></trans_word>
+				<trans_dfn><![CDATA[Общественное движение конца эпохи Чосон, преследовавшее цель отказа от устаревших общественных идей и традиций, и принятия обществом новой культуры. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>25716</target_code>
+		<word>계몽 운동</word>
+		<sup_no>0</sup_no>
+		
+		<origin>啓蒙運動</origin>
+		
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos></pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=25716</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>지식 수준이 낮거나 인습에 젖어 있는 사람을 깨우쳐 바른 지식을 갖도록 권장하는 운동.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[enlightenment movement]]></trans_word>
+				<trans_dfn><![CDATA[A movement to enlighten people who have low levels of knowledge or who are fettered by tradition, and encourage them to have essential knowledge.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[mouvement éducatif, éducation de masse, mouvement des lumières
+]]></trans_word>
+				<trans_dfn><![CDATA[Campagne qui a  pour objectif d'instruire un groupe de personnes dont le niveau intellectuel est bas ou qui est imprégné d'une ancienne coutume pour l'encourager à prendre des connaissances correctes.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[Movimiento de ilustración]]></trans_word>
+				<trans_dfn><![CDATA[Movimiento social dirigido a ilustrar a personas con bajo nivel de conocimiento o que se rigen fielmente por las convenciones sociales, para que adquieran conocimientos adecuados y modernos.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[просветительское движение]]></trans_word>
+				<trans_dfn><![CDATA[Движение, пытающееся пробудить народ, избавить его от предрасудков и распространить научные знания.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>48829</target_code>
+		<word>독립운동</word>
+		<sup_no>0</sup_no>
+		
+		<origin>獨立運動</origin>
+		
+		
+		<pronunciation>동니분동</pronunciation>
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=48829</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>나라의 독립을 이루기 위해 벌이는 여러 가지 활동.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[independence movement]]></trans_word>
+				<trans_dfn><![CDATA[A variety of activities aimed at achieving the independence of a nation.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[mouvement d'indépendance
+]]></trans_word>
+				<trans_dfn><![CDATA[Actions diverses exercées par un pays pour obtenir son indépendance.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[movimiento de independencia
+]]></trans_word>
+				<trans_dfn><![CDATA[Actividades conducentes al logro de la independencia de un país.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[движение Независимости; движение за независимость страны]]></trans_word>
+				<trans_dfn><![CDATA[Разные действия, направленные на получение независимости данного государства.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>601674</target_code>
+		<word>불매 운동</word>
+		<sup_no>0</sup_no>
+		
+		<origin>不買運動</origin>
+		
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos></pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=601674</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>소비자들이 어떤 상품이나 그 상품을 만드는 회사 또는 판매점에 항의나 저항의 뜻을 표시하기 위해 특정한 상품을 사지 않는 일.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[boycott]]></trans_word>
+				<trans_dfn><![CDATA[The act of not buying a specific product in order to express protest or resistance to the product, the company that makes the product, or the store to sell it.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[boycott]]></trans_word>
+				<trans_dfn><![CDATA[Lorsque les consommateurs refusent d'acheter certains produits pour protester ou résister à l'entreprise ou au détaillant qui les fabrique.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[boicot]]></trans_word>
+				<trans_dfn><![CDATA[Acción de los consumidores que se abstienen de comprar un producto específico con el fin de expresar protesta o resistencia a su fabricante o a la tienda de ese producto.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[бойкот; кампания бойкота]]></trans_word>
+				<trans_dfn><![CDATA[Отказ потребителей от покупки определённого товара или товаров определённой компании или магазина в знак протеста или сопротивления.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>61590</target_code>
+		<word>사회 운동</word>
+		<sup_no>0</sup_no>
+		
+		<origin>社會運動</origin>
+		
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos></pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=61590</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>사회 체제를 근본적으로 바꾸거나 구체적인 사회 문제를 해결하기 위해 지속적으로 벌이는, 자발적이고 조직적이며 집단적인 운동.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[social movement; public campaign]]></trans_word>
+				<trans_dfn><![CDATA[A continuous, voluntary, and organized group movement, to change the social system entirely, or to solve a specific social problem.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[mouvement social, campagne publique
+]]></trans_word>
+				<trans_dfn><![CDATA[Action volontaire, systématique et collective qui se déroule de façon constante en vue de changer fondamentalement un système social ou de résoudre un problème social concret. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[movimiento social
+]]></trans_word>
+				<trans_dfn><![CDATA[Movimiento en grupo o del grupo de individuos de forma organizada y voluntaria para cambiar los sistemas fundamentales de sociedad y resolver los problemas sociales. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[общественное движение; общественная деятельность]]></trans_word>
+				<trans_dfn><![CDATA[Добровольное, систематизированное, коллективное движение или деятельность, организовываемое с целью основательного изменения общественного строя или разрешения конкретных общественных проблем. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>63332</target_code>
+		<word>선거 운동</word>
+		<sup_no>0</sup_no>
+		
+		<origin>選擧運動</origin>
+		
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos></pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=63332</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>선거에서 특정한 후보자를 당선시키기 위하여 시민들을 상대로 벌이는 여러 활동.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[election campaign]]></trans_word>
+				<trans_dfn><![CDATA[Various activities targeting citizens in order to help a specific candidate to be elected.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[campagne électorale]]></trans_word>
+				<trans_dfn><![CDATA[Plusieurs activités menées à l'encontre des citoyens dans le but d'aider un candidat spécifique à être élu lors d'une élection.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[campaña electoral
+]]></trans_word>
+				<trans_dfn><![CDATA[Esfuerzo organizado llevado a cabo para influir en la decisión de ciudadanos para que un candidato sea escogido en el referéndum. ]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[предвыборная кампания]]></trans_word>
+				<trans_dfn><![CDATA[Система различных мероприятий, направленных на граждан, которая осуществляется с целью обеспечения поддержки какого-либо определённого кандидата на выборах.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>66328</target_code>
+		<word>시민운동</word>
+		<sup_no>0</sup_no>
+		
+		<origin>市民運動</origin>
+		
+		
+		<pronunciation>시ː미눈동</pronunciation>
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=66328</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>시민들이 자신의 권리를 지키고 보호하기 위해 벌이는 정치적, 사회적 운동.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[civic movement]]></trans_word>
+				<trans_dfn><![CDATA[A political, social movement by the citizens to protect their own rights.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[mouvement civique]]></trans_word>
+				<trans_dfn><![CDATA[Mouvement politique ou social entrepris par des citoyens pour protéger leurs droits.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[campaña civil, movimiento civil]]></trans_word>
+				<trans_dfn><![CDATA[Movimiento político y social que se lleva a cabo para defender y proteger su derecho como ciudadano.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[общественное движение]]></trans_word>
+				<trans_dfn><![CDATA[Общественно-политическое движение жителей, направленное на реализацию и сохранение своих гражданских прав.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>67729</target_code>
+		<word>여성 운동</word>
+		<sup_no>0</sup_no>
+		
+		<origin>女性運動</origin>
+		
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos></pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=67729</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>여성의 권리를 지키고 정치적, 사회적, 경제적 지위를 높이기 위한 사회 운동.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[feminist movement]]></trans_word>
+				<trans_dfn><![CDATA[A social movement to preserve the rights of women, and to raise their political, social, and economic status.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[mouvement féministe
+]]></trans_word>
+				<trans_dfn><![CDATA[Action collective et sociale qui a pour objectif de défendre les droits des femmes et d'améliorer leur position politique, sociale et économique.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[feminismo, movimiento de mujeres
+]]></trans_word>
+				<trans_dfn><![CDATA[Movimiento social para salvaguardar el derecho de la mujer y elevar su posición política, social y económica.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[женское общественное движение]]></trans_word>
+				<trans_dfn><![CDATA[Общественное движение, проводимое женщинами в целях того, чтобы сохранить власть женщины и повысить её политическое, социальное, экономическое положение.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>601332</target_code>
+		<word>유산소 운동</word>
+		<sup_no>0</sup_no>
+		
+		<origin>有酸素運動</origin>
+		
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos></pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=601332</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition> 운동을 하는 동안 산소를 충분히 공급받아 에너지를 발생시키는 운동.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[aerobic exercise]]></trans_word>
+				<trans_dfn><![CDATA[Exercise that generates energy by receiving sufficient oxygen during exercise.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[exercices d'aérobic]]></trans_word>
+				<trans_dfn><![CDATA[Exercices qui permettent d'obtenir suffisamment d'oxygène pendant l'entraînement pour générer de l'énergie.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[ejercicio aeróbico]]></trans_word>
+				<trans_dfn><![CDATA[Ejercicio que genera energía al recibir suficiente oxígeno durante el ejercicio.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[аэробная нагрузка; аэробные упражнения]]></trans_word>
+				<trans_dfn><![CDATA[Упражнения, при которых во время их выполнения поступает достаточное количество кислорода для выработки энергии.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>74710</target_code>
+		<word>전신 운동</word>
+		<sup_no>0</sup_no>
+		
+		<origin>全身運動</origin>
+		
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos></pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=74710</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>온몸을 빠짐없이 골고루 움직이는 운동.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[full body exercise]]></trans_word>
+				<trans_dfn><![CDATA[An exercise where one moves one's entire body.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[sport complet]]></trans_word>
+				<trans_dfn><![CDATA[Exercice physique qui fait travailler tout le corps.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[ejercicio de cuerpo entero]]></trans_word>
+				<trans_dfn><![CDATA[Ejercicio que hace mover todo el cuerpo.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[физическая нагрузка на всё тело]]></trans_word>
+				<trans_dfn><![CDATA[Физические упражнения для всего тела.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	<item>
+		
+		
+		<target_code>600729</target_code>
+		<word>독립운동가</word>
+		<sup_no>0</sup_no>
+		
+		<origin>獨立運動家</origin>
+		
+		
+		
+		<word_grade>고급</word_grade>
+		
+		<pos>명사</pos>
+		<link>https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=600729</link>
+		
+		
+		<sense>
+			<sense_order>1</sense_order>
+			<definition>나라의 독립을 위하여 노력하는 사람.</definition>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				영어
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[independence activist]]></trans_word>
+				<trans_dfn><![CDATA[A person who strives for the independence of a country.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				프랑스어
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[indépendantiste]]></trans_word>
+				<trans_dfn><![CDATA[Personne qui lutte pour l'indépendance d'un pays.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				
+				
+				
+				
+				스페인어
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[activista independentista]]></trans_word>
+				<trans_dfn><![CDATA[Persona que lucha por la independencia de un país.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			<translation>
+				<trans_lang>
+				
+				
+				
+				
+				
+				러시아어
+				
+				
+				
+				
+				
+				
+				
+				</trans_lang>
+				<trans_word><![CDATA[борец за независимость]]></trans_word>
+				<trans_dfn><![CDATA[Человек, борющийся за независимость своей страны.]]></trans_dfn>
+			</translation>
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+			
+		</sense>
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+	</item>
+	
+	
+	
+</channel>
+
+
