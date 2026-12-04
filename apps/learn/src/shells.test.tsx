@@ -98,7 +98,7 @@ const previewDetail: LearnerDetail = {
 
 const me: MeView = {
   learner: { id: "learner-1", nickname: "알렉세이" },
-  settings: { style: "proto", items: "pseudo", dictLanguage: "ru", practiceVoice: "charon", exampleReading: "spoken" },
+  settings: { style: "proto", items: "pseudo", dictLanguages: ["ru"], practiceVoice: "charon", exampleReading: "spoken" },
   practiceVoices: [],
 };
 
@@ -111,7 +111,7 @@ const teacherView: TeacherView = {
       nickname: "알렉세이",
       classLabel: null,
       homeLanguage: "ru",
-      dictLanguage: "ru",
+      dictLanguages: ["ru"],
       isTest: false,
       status: "active",
       invite: { status: "used", expiresAt: null, createdAt: null },
@@ -130,7 +130,7 @@ const lifecycleView: TeacherView = {
       nickname: "시험 마리아",
       classLabel: null,
       homeLanguage: "ru",
-      dictLanguage: "en",
+      dictLanguages: ["en"],
       isTest: true,
       status: "active",
       invite: { status: "open", expiresAt: "2026-11-25T00:00:00.000Z", createdAt: "2026-11-22T00:00:00.000Z" },
@@ -142,7 +142,7 @@ const lifecycleView: TeacherView = {
       nickname: "보리스",
       classLabel: "화목 저녁반",
       homeLanguage: "ru",
-      dictLanguage: "ru",
+      dictLanguages: ["ru"],
       isTest: false,
       status: "archived",
       invite: { status: "revoked", expiresAt: null, createdAt: null },
@@ -300,7 +300,7 @@ describe("stage 1 shells", () => {
     window.history.replaceState(null, "", "/join#token=invite-token-value-0123456789");
     stubPreviewApi({
       "GET /api/me": unauthorized,
-      "POST /api/invitations/inspect": { status: "ok", nickname: "알렉세이", dictLanguage: "en" },
+      "POST /api/invitations/inspect": { status: "ok", nickname: "알렉세이", dictLanguages: ["en"] },
     });
     renderAt("/join", true);
     expect(await screen.findByRole("heading", { level: 2, name: "알렉세이 님" })).toBeInTheDocument();
@@ -338,7 +338,7 @@ describe("stage 1 shells", () => {
     window.history.replaceState(null, "", "/join#token=invite-token-value-0123456789");
     stubPreviewApi({
       "GET /api/me": unauthorized,
-      "POST /api/invitations/inspect": { status: "ok", nickname: "알렉세이", dictLanguage: "en" },
+      "POST /api/invitations/inspect": { status: "ok", nickname: "알렉세이", dictLanguages: ["en"] },
       "POST /api/invitations/claim": { error: "too_many_attempts", __status: 429 },
     });
     renderAt("/join", true);
@@ -350,7 +350,7 @@ describe("stage 1 shells", () => {
     window.history.replaceState(null, "", "/join#token=invite-token-value-0123456789");
     stubPreviewApi({
       "GET /api/me": unauthorized,
-      "POST /api/invitations/inspect": { status: "ok", nickname: "알렉세이", dictLanguage: "en" },
+      "POST /api/invitations/inspect": { status: "ok", nickname: "알렉세이", dictLanguages: ["en", "es"] },
       "POST /api/invitations/claim": me,
     });
     renderAt("/join", true);
@@ -358,7 +358,7 @@ describe("stage 1 shells", () => {
     const fetchMock = globalThis.fetch as unknown as { mock: { calls: Array<[unknown, RequestInit | undefined]> } };
     await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/invitations/claim"))).toBe(true));
     const claim = fetchMock.mock.calls.find(([url]) => String(url).includes("/api/invitations/claim"))!;
-    expect(JSON.parse(String(claim[1]?.body))).toMatchObject({ dictLanguage: "en" });
+    expect(JSON.parse(String(claim[1]?.body))).toMatchObject({ dictLanguages: ["en", "es"] });
   });
 
   it("lets the learner pick the screen style and dictionary language in settings", async () => {
@@ -367,9 +367,66 @@ describe("stage 1 shells", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "설정" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "화면 넘기기" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "한눈에" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("group", { name: "사전 풀이 언어" })).toHaveTextContent("Русский");
+    const dict1 = screen.getByRole("group", { name: "사전 풀이 언어 · 사전 1" });
+    expect(within(dict1).getAllByRole("button").map((button) => button.textContent)).toEqual(["Русский", "English", "Español", "Français"]);
+    expect(within(dict1).getByRole("button", { name: "Русский" })).toHaveAttribute("aria-pressed", "true");
+    const dict2 = screen.getByRole("group", { name: "사전 풀이 언어 · 사전 2" });
+    expect(within(dict2).getAllByRole("button").map((button) => button.textContent)).toEqual(["없음", "English", "Español", "Français"]);
+    expect(within(dict2).getByRole("button", { name: "없음" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "이 기기에서 나가기" })).toBeInTheDocument();
     expect(screen.queryByText(/브라우저 음성/)).not.toBeInTheDocument();
+  });
+
+  it("adds a dictionary tab right away when the learner picks dictionary 2 in settings", async () => {
+    const gicha = {
+      ...previewWord,
+      dict: {
+        status: "approved" as const,
+        krdict: {
+          targetCode: 60632,
+          pos: "명사",
+          grade: "초급",
+          definition: "사람이나 물건을 싣고 연료의 힘으로 철도 위를 달리는, 길이가 긴 차.",
+          example: null,
+          translations: { ru: { word: "поезд", definition: "" }, en: { word: "train", definition: "" } },
+        },
+        stdict: null,
+      },
+    };
+    const canvasMe: MeView = { ...me, settings: { ...me.settings, style: "canvas", items: "word" } };
+    stubPreviewApi({
+      "GET /api/me": canvasMe,
+      "POST /api/me/settings": { ...canvasMe, settings: { ...canvasMe.settings, dictLanguages: ["ru", "es"] } },
+      "GET /api/learn/words": { words: [gicha] },
+    });
+    renderAt("/settings", true);
+    const dict2 = await screen.findByRole("group", { name: "사전 풀이 언어 · 사전 2" });
+    fireEvent.click(within(dict2).getByRole("button", { name: "Español" }));
+    expect(within(dict2).getByRole("button", { name: "Español" })).toHaveAttribute("aria-pressed", "true");
+    const fetchMock = globalThis.fetch as unknown as { mock: { calls: Array<[unknown, RequestInit | undefined]> } };
+    const save = fetchMock.mock.calls.find(([url]) => String(url).includes("/api/me/settings"))!;
+    expect(JSON.parse(String(save[1]?.body))).toEqual({ dictLanguages: ["ru", "es"] });
+
+    fireEvent.click(screen.getAllByRole("link", { name: "내 말" })[0]!);
+    const toggle = await screen.findByRole("button", { name: /사전 풀이/ });
+    fireEvent.click(toggle);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["한국어기초사전", "Русский", "Español"]);
+  });
+
+  it("clears dictionary 2 when dictionary 1 is changed to the same language", async () => {
+    stubPreviewApi({
+      "GET /api/me": { ...me, settings: { ...me.settings, dictLanguages: ["ru", "en"] } },
+      "POST /api/me/settings": { ...me, settings: { ...me.settings, dictLanguages: ["en"] } },
+    });
+    renderAt("/settings", true);
+    const dict1 = await screen.findByRole("group", { name: "사전 풀이 언어 · 사전 1" });
+    fireEvent.click(within(dict1).getByRole("button", { name: "English" }));
+    const fetchMock = globalThis.fetch as unknown as { mock: { calls: Array<[unknown, RequestInit | undefined]> } };
+    const save = fetchMock.mock.calls.find(([url]) => String(url).includes("/api/me/settings"))!;
+    expect(JSON.parse(String(save[1]?.body))).toEqual({ dictLanguages: ["en"] });
+    const dict2 = screen.getByRole("group", { name: "사전 풀이 언어 · 사전 2" });
+    expect(within(dict2).getByRole("button", { name: "없음" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(dict2).queryByRole("button", { name: "English" })).not.toBeInTheDocument();
   });
 
   it("keeps the dictionary source and license note at the bottom of learner settings", async () => {
@@ -568,7 +625,8 @@ describe("stage 1 shells", () => {
     expect(archived).toHaveTextContent("보리스");
     expect(archived).toHaveTextContent("종료함");
     expect(within(archived).getByRole("link", { name: "기록 보기" })).toHaveAttribute("href", "/teach/detail?learner=learner-3");
-    expect(within(archived).getByRole("combobox", { name: "보리스 사전 언어" })).toBeDisabled();
+    expect(within(archived).getByRole("combobox", { name: "보리스 사전 1" })).toBeDisabled();
+    expect(within(archived).getByRole("combobox", { name: "보리스 사전 2" })).toBeDisabled();
   });
 
   it("archives after confirming and deletes only when the alias is typed exactly", async () => {

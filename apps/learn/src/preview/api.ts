@@ -99,19 +99,19 @@ export const previewApi = {
 
 export const accountApi = {
   me: () => getJson<MeView>("/api/me"),
-  saveSettings: (next: Partial<Pick<LearnerSettings, "style" | "dictLanguage" | "practiceVoice" | "exampleReading">>) =>
+  saveSettings: (next: Partial<Pick<LearnerSettings, "style" | "dictLanguages" | "practiceVoice" | "exampleReading">>) =>
     postJson<MeView>("/api/me/settings", next),
   leave: () => postJson<{ ok: boolean }>("/api/me/leave", {}),
   inspect: (token: string) => postJson<InviteInspectView>("/api/invitations/inspect", { token }),
-  claim: (token: string, claimKey: string, dictLanguage: DictLanguage) =>
-    postJson<MeView>("/api/invitations/claim", { token, claimKey, dictLanguage }),
+  claim: (token: string, claimKey: string, dictLanguages: DictLanguage[]) =>
+    postJson<MeView>("/api/invitations/claim", { token, claimKey, dictLanguages }),
 };
 
 export type NewLearnerInput = {
   nickname: string;
   classLabel: string;
   homeLanguage: "ru" | null;
-  dictLanguage: DictLanguage;
+  dictLanguages: DictLanguage[];
   isTest: boolean;
 };
 
@@ -124,7 +124,7 @@ export const teacherApi = {
   learner: (id: string) => getJson<{ detail: LearnerDetail }>(`/api/teacher/learners/${encodeURIComponent(id)}`),
   updateLearner: (
     id: string,
-    patch: Partial<{ nickname: string; classLabel: string; homeLanguage: "ru" | null; dictLanguage: DictLanguage; itemKind: ItemKind }>,
+    patch: Partial<{ nickname: string; classLabel: string; homeLanguage: "ru" | null; dictLanguages: DictLanguage[]; itemKind: ItemKind }>,
   ) => postJson<{ ok: boolean }>(`/api/teacher/learners/${encodeURIComponent(id)}/settings`, patch),
   invite: (id: string) => postJson<InviteIssued>(`/api/teacher/learners/${encodeURIComponent(id)}/invitations`, {}),
   revokeInvites: (id: string) =>

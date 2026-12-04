@@ -5,6 +5,7 @@ import { Link, useLocation } from "react-router";
 import type { DictLanguage, InviteIssued, TeacherLearnerRow, TeacherView, TtsUsageView } from "../../../server/preview/contract.ts";
 import { PreviewApiError, teacherApi } from "../../preview/api";
 import { ScreenTitle } from "../../ui";
+import { LANGUAGES } from "./DictInline";
 import { formatDay } from "./format";
 import { ListView } from "./TeacherObserve";
 
@@ -17,6 +18,27 @@ const INVITE_LABEL: Record<TeacherLearnerRow["invite"]["status"], string> = {
   expired: "링크 만료",
   revoked: "링크 폐기",
 };
+
+/** 사전 1·2 고르기 값을 목록으로. 사전 2가 없거나 사전 1과 같으면 하나만. */
+function dictPair(first: DictLanguage, second: DictLanguage | ""): DictLanguage[] {
+  return second && second !== first ? [first, second] : [first];
+}
+
+const dictKey = (value: string): DictLanguage => LANGUAGES.find((row) => row.key === value)?.key ?? "ru";
+const dictLabel = (languages: DictLanguage[]) =>
+  languages.map((key) => LANGUAGES.find((row) => row.key === key)?.label ?? key).join(" · ");
+
+function DictOptions({ except }: { except?: DictLanguage }) {
+  return (
+    <>
+      {LANGUAGES.filter((row) => row.key !== except).map((row) => (
+        <option key={row.key} value={row.key}>
+          {row.label}
+        </option>
+      ))}
+    </>
+  );
+}
 
 function useTeacherView() {
   const [state, setState] = useState<GateState>({ kind: "loading" });
@@ -151,7 +173,8 @@ function AddLearner({ onAdded }: { onAdded: () => void }) {
   const [nickname, setNickname] = useState("");
   const [classLabel, setClassLabel] = useState("");
   const [homeLanguage, setHomeLanguage] = useState<"ru" | "">("ru");
-  const [dictLanguage, setDictLanguage] = useState<DictLanguage>("ru");
+  const [dict1, setDict1] = useState<DictLanguage>("ru");
+  const [dict2, setDict2] = useState<DictLanguage | "">("");
   const [isTest, setIsTest] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -169,13 +192,14 @@ function AddLearner({ onAdded }: { onAdded: () => void }) {
         nickname: nickname.trim(),
         classLabel: classLabel.trim(),
         homeLanguage: homeLanguage || null,
-        dictLanguage,
+        dictLanguages: dictPair(dict1, dict2),
         isTest,
       });
       setNickname("");
       setClassLabel("");
       setHomeLanguage("ru");
-      setDictLanguage("ru");
+      setDict1("ru");
+      setDict2("");
       setIsTest(false);
       onAdded();
     } catch {
@@ -203,10 +227,23 @@ function AddLearner({ onAdded }: { onAdded: () => void }) {
         </select>
       </label>
       <label className="acct-field">
-        <span>사전 언어</span>
-        <select value={dictLanguage} onChange={(event) => setDictLanguage(event.target.value === "en" ? "en" : "ru")}>
-          <option value="ru">Русский</option>
-          <option value="en">English</option>
+        <span>사전 1</span>
+        <select
+          value={dict1}
+          onChange={(event) => {
+            const next = dictKey(event.target.value);
+            setDict1(next);
+            if (dict2 === next) setDict2("");
+          }}
+        >
+          <DictOptions />
+        </select>
+      </label>
+      <label className="acct-field">
+        <span>사전 2</span>
+        <select value={dict2} onChange={(event) => setDict2(event.target.value ? dictKey(event.target.value) : "")}>
+          <option value="">없음</option>
+          <DictOptions except={dict1} />
         </select>
       </label>
       <label className="acct-check">
@@ -453,6 +490,9 @@ function RosterRow({
     if (!window.confirm(`${row.nickname} 님의 ${field}을(를) ${label}(으)로 바꿀까요?`)) return;
     void run(save);
   };
+  const [rowDict1 = "ru", rowDict2] = row.dictLanguages;
+  const changeDict = (dictLanguages: DictLanguage[]) =>
+    confirmChange("사전 언어", dictLabel(dictLanguages), () => teacherApi.updateLearner(row.id, { dictLanguages }));
   const revokeDevices = () => {
     if (!window.confirm(`${row.nickname} 님의 기기 연결 ${row.devices}대를 모두 끊을까요? 학습 기록은 남아요.`)) return;
     void run(() => teacherApi.revokeDevices(row.id));
@@ -497,18 +537,21 @@ function RosterRow({
       </td>
       <td data-label="사전 언어">
         <select
-          aria-label={`${row.nickname} 사전 언어`}
-          value={row.dictLanguage}
+          aria-label={`${row.nickname} 사전 1`}
+          value={rowDict1}
           disabled={busy || archived}
-          onChange={(event) => {
-            const dictLanguage: DictLanguage = event.target.value === "en" ? "en" : "ru";
-            confirmChange("사전 언어", dictLanguage === "en" ? "English" : "Русский", () =>
-              teacherApi.updateLearner(row.id, { dictLanguage }),
-            );
-          }}
+          onChange={(event) => changeDict(dictPair(dictKey(event.target.value), rowDict2 ?? ""))}
         >
-          <option value="ru">Русский</option>
-          <option value="en">English</option>
+          <DictOptions />
+        </select>
+        <select
+          aria-label={`${row.nickname} 사전 2`}
+          value={rowDict2 ?? ""}
+          disabled={busy || archived}
+          onChange={(event) => changeDict(dictPair(rowDict1, event.target.value ? dictKey(event.target.value) : ""))}
+        >
+          <option value="">없음</option>
+          <DictOptions except={rowDict1} />
         </select>
       </td>
       <td data-label="초대">

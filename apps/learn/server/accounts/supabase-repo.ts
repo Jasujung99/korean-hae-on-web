@@ -1,7 +1,7 @@
 // Supabase(PostgREST) 저장소. 같은 origin 학습 서버만 secret 키로 부른다. 키는 환경 변수로만 받고 남기지 않는다.
 // phoneme_* 표는 RLS가 켜져 있고 브라우저 키로는 접근할 수 없다.
 import type { StoredEvent } from "../preview/store.ts";
-import type { AccountsRepo, ClaimStatus, InvitationRow, LearnerRow, SessionRow } from "./repo.ts";
+import { DICT_LANGUAGES, type AccountsRepo, type ClaimStatus, type DictLanguage, type InvitationRow, type LearnerRow, type SessionRow } from "./repo.ts";
 
 export type DbConfig = { url: string; secretKey: string };
 
@@ -17,6 +17,24 @@ export class DbError extends Error {
   }
 }
 
+/** dict_languages 열을 읽는다. 옛 dict_language 열은 읽지 않는다. 이상한 값은 걸러 내고, 남는 게 없으면 러시아어. */
+function dictLanguagesFrom(value: unknown): DictLanguage[] {
+  const out: DictLanguage[] = [];
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = DICT_LANGUAGES.find((key) => key === item);
+      if (found && !out.includes(found) && out.length < 2) out.push(found);
+    }
+  }
+  return out.length > 0 ? out : ["ru"];
+}
+
+/** 옛 코드 호환: 첫 언어가 ru·en이면 dict_language도 같은 값으로 쓴다. es·fr이면 쓰지 않는다. */
+function dictColumns(languages: DictLanguage[]): Row {
+  const first = languages[0];
+  return first === "ru" || first === "en" ? { dict_languages: languages, dict_language: first } : { dict_languages: languages };
+}
+
 function learnerFrom(row: Row): LearnerRow {
   return {
     id: String(row.id),
@@ -24,7 +42,7 @@ function learnerFrom(row: Row): LearnerRow {
     nickname: String(row.nickname),
     classLabel: (row.class_label as string | null) ?? null,
     homeLanguage: row.home_language === "ru" ? "ru" : null,
-    dictLanguage: row.dict_language === "en" ? "en" : "ru",
+    dictLanguages: dictLanguagesFrom(row.dict_languages),
     uiStyle: row.ui_style === "proto" ? "proto" : "canvas",
     practiceVoice: String(row.practice_voice ?? "charon"),
     itemKind: row.item_kind === "pseudo" ? "pseudo" : "word",
@@ -73,7 +91,6 @@ const LEARNER_FIELDS: Record<string, string> = {
   nickname: "nickname",
   classLabel: "class_label",
   homeLanguage: "home_language",
-  dictLanguage: "dict_language",
   uiStyle: "ui_style",
   practiceVoice: "practice_voice",
   itemKind: "item_kind",
@@ -144,7 +161,7 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
           nickname: input.nickname,
           class_label: input.classLabel,
           home_language: input.homeLanguage,
-          dict_language: input.dictLanguage,
+          ...dictColumns(input.dictLanguages),
           is_test: input.isTest,
         },
         "return=representation",
@@ -156,6 +173,7 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
       for (const [key, column] of Object.entries(LEARNER_FIELDS)) {
         if (key in patch) body[column] = (patch as Row)[key];
       }
+      if (patch.dictLanguages) Object.assign(body, dictColumns(patch.dictLanguages));
       const rows = await call("PATCH", `phoneme_learners?id=eq.${id}`, body, "return=representation");
       return rows[0] ? learnerFrom(rows[0]) : null;
     },

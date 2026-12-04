@@ -2,7 +2,9 @@
 // 화면에서 오는 learner/teacher id를 믿지 않는다. 라우트가 쿠키 세션으로 찾은 id만 넘긴다.
 import type { StoredEvent } from "../preview/store.ts";
 
-export type DictLanguage = "ru" | "en";
+export type DictLanguage = "ru" | "en" | "es" | "fr";
+/** 사전 언어로 고를 수 있는 값. 학습자마다 1~2개, 차례가 있다. */
+export const DICT_LANGUAGES: readonly DictLanguage[] = ["ru", "en", "es", "fr"];
 export type UiStyle = "proto" | "canvas";
 export type ItemKindSetting = "word" | "pseudo";
 /** 예문 읽기: spoken = 말하듯이(기본), turns = 또박또박 */
@@ -14,7 +16,7 @@ export type LearnerRow = {
   nickname: string;
   classLabel: string | null;
   homeLanguage: "ru" | null;
-  dictLanguage: DictLanguage;
+  dictLanguages: DictLanguage[];
   uiStyle: UiStyle;
   practiceVoice: string;
   itemKind: ItemKindSetting;
@@ -25,7 +27,7 @@ export type LearnerRow = {
 };
 
 export type LearnerPatch = Partial<
-  Pick<LearnerRow, "nickname" | "classLabel" | "homeLanguage" | "dictLanguage" | "uiStyle" | "practiceVoice" | "itemKind" | "exampleReading">
+  Pick<LearnerRow, "nickname" | "classLabel" | "homeLanguage" | "dictLanguages" | "uiStyle" | "practiceVoice" | "itemKind" | "exampleReading">
 >;
 
 export type NewLearner = {
@@ -33,7 +35,7 @@ export type NewLearner = {
   nickname: string;
   classLabel: string | null;
   homeLanguage: "ru" | null;
-  dictLanguage: DictLanguage;
+  dictLanguages: DictLanguage[];
   isTest: boolean;
 };
 
@@ -105,6 +107,18 @@ export type AccountsRepo = {
   hitRateLimit?(key: string, windowStart: string): Promise<number>;
   purgeRateLimits?(before: string): Promise<void>;
 };
+
+/** 받은 사전 언어 목록 검사: 배열, 1~2개, 허용 언어, 중복 없음. 틀리면 null. */
+export function parseDictLanguages(value: unknown): DictLanguage[] | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 2) return null;
+  const out: DictLanguage[] = [];
+  for (const item of value) {
+    const found = DICT_LANGUAGES.find((key) => key === item);
+    if (!found || out.includes(found)) return null;
+    out.push(found);
+  }
+  return out;
+}
 
 export function isLive(row: { expiresAt: string; revokedAt: string | null }, now: Date): boolean {
   return row.revokedAt === null && Date.parse(row.expiresAt) > now.getTime();

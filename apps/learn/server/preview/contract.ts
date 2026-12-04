@@ -295,7 +295,7 @@ export type LearnerDetail = {
 
 export type PreviewStyle = "proto" | "canvas";
 export type ItemKind = "word" | "pseudo";
-/** 사전 대역어 언어. 학습자 설정에서 고를 수 있는 언어는 아직 ru·en뿐이다(es·fr은 자료만 받아 둔다). */
+/** 사전 대역어 언어. 학습자마다 1~2개를 차례대로 고른다(dictLanguages). */
 export type DictLanguage = "ru" | "en" | "es" | "fr";
 /** 서버는 네 칸을 모두 보낸다. 옛 응답에는 es·fr 칸이 없을 수 있어 비워 둘 수 있게 한다. */
 export type DictTranslationsView = Record<"ru" | "en", DictTranslationView | null> & Partial<Record<"es" | "fr", DictTranslationView | null>>;
@@ -305,7 +305,8 @@ export type ExampleReading = "spoken" | "turns";
 export type LearnerSettings = {
   style: PreviewStyle;
   items: ItemKind;
-  dictLanguage: DictLanguage;
+  /** 1~2개, 차례 있음. 첫 언어가 기본으로 보인다. */
+  dictLanguages: DictLanguage[];
   practiceVoice: string;
   exampleReading: ExampleReading;
 };
@@ -319,7 +320,7 @@ export type MeView = {
 export type InviteInspectView = {
   status: "ok" | "invalid" | "used" | "revoked" | "expired";
   nickname: string | null;
-  dictLanguage: DictLanguage | null;
+  dictLanguages: DictLanguage[] | null;
 };
 
 export type InviteStatus = "none" | "open" | "expired" | "used" | "revoked";
@@ -329,7 +330,7 @@ export type TeacherLearnerRow = {
   nickname: string;
   classLabel: string | null;
   homeLanguage: "ru" | null;
-  dictLanguage: DictLanguage;
+  dictLanguages: DictLanguage[];
   isTest: boolean;
   /** active = 진행 중, archived = 종료함(링크·기기 연결이 끊기고 기록은 남음) */
   status: "active" | "archived";

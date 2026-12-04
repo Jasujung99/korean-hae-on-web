@@ -3,12 +3,12 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
-import type { WordDictView } from "../../../server/preview/contract.ts";
+import type { DictLanguage, WordDictView } from "../../../server/preview/contract.ts";
 
 const tracked = vi.hoisted(() => [] as Array<{ type: string; payload: unknown }>);
 const changes = vi.hoisted(() => [] as Array<unknown>);
 // 선생님이 정한 학습자 사전 언어(설정 값). 시험마다 바꿔 쓴다.
-const lang = vi.hoisted(() => ({ value: "ru" as "ru" | "en" }));
+const lang = vi.hoisted(() => ({ value: ["ru"] as DictLanguage[] }));
 
 vi.mock("../../preview/telemetry", () => ({
   track: (type: string, payload?: unknown) => {
@@ -20,9 +20,9 @@ vi.mock("../../preview/settings", async () => {
   const { useState } = await import("react");
   return {
     useLearner: () => {
-      const [dictLanguage] = useState<"ru" | "en">(lang.value);
+      const [dictLanguages] = useState<DictLanguage[]>(lang.value);
       return {
-        dictLanguage,
+        dictLanguages,
         change: async (next: unknown) => {
           changes.push(next);
         },
@@ -37,7 +37,7 @@ afterEach(() => {
   cleanup();
   tracked.length = 0;
   changes.length = 0;
-  lang.value = "ru";
+  lang.value = ["ru"];
 });
 
 // content/dict/entries.json의 기차 항목(한국어기초사전 60632 · 표준국어대사전 402860)에서 옮긴 값.
@@ -99,14 +99,30 @@ describe("DictTabs", () => {
   });
 
   it("shows only the basic dictionary and the learner's one language", () => {
-    lang.value = "en";
+    lang.value = ["en"];
     openTabs(gicha);
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["한국어기초사전", "English"]);
     expect(screen.queryByRole("tab", { name: "Русский" })).not.toBeInTheDocument();
   });
 
+  it("[en] shows two tabs", () => {
+    lang.value = ["en"];
+    openTabs(gicha);
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+  });
+
+  it("[en, es] shows three tabs in the chosen order and keeps the setting", () => {
+    lang.value = ["en", "es"];
+    openTabs(gicha);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["한국어기초사전", "English", "Español"]);
+    fireEvent.click(screen.getByRole("tab", { name: "Español" }));
+    expect(screen.getByRole("tab", { name: "Español" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("이 낱말은 아직 스페인어 풀이가 없어요.");
+    expect(changes).toEqual([]);
+  });
+
   it("labels the language panel only with the language name and does not change the setting", () => {
-    lang.value = "en";
+    lang.value = ["en"];
     openTabs(gicha);
     fireEvent.click(screen.getByRole("tab", { name: "English" }));
     let panel = screen.getByRole("tabpanel");
@@ -119,7 +135,7 @@ describe("DictTabs", () => {
     expect(changes).toEqual([]);
     cleanup();
 
-    lang.value = "ru";
+    lang.value = ["ru"];
     openTabs(gicha);
     fireEvent.click(screen.getByRole("tab", { name: "Русский" }));
     panel = screen.getByRole("tabpanel");
@@ -170,7 +186,7 @@ describe("DictTabs", () => {
   });
 
   it("says so when a language has no translation", () => {
-    lang.value = "en";
+    lang.value = ["en"];
     openTabs({ ...gicha, krdict: { ...gicha.krdict!, translations: { ru: gicha.krdict!.translations.ru, en: null } } });
     fireEvent.click(screen.getByRole("tab", { name: "English" }));
     expect(screen.getByText("이 낱말은 아직 영어 풀이가 없어요.")).toBeInTheDocument();

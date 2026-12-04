@@ -38,7 +38,7 @@ export function createMemoryRepo(options: { now?: () => Date; teachers?: Array<{
         nickname: input.nickname,
         classLabel: input.classLabel,
         homeLanguage: input.homeLanguage,
-        dictLanguage: input.dictLanguage,
+        dictLanguages: [...input.dictLanguages],
         uiStyle: "canvas",
         practiceVoice: "charon",
         itemKind: "word",

@@ -514,7 +514,7 @@ describe("word contrast items", () => {
       nickname: "학습자",
       classLabel: null,
       homeLanguage: null,
-      dictLanguage: "ru",
+      dictLanguages: ["ru"],
       isTest: false,
     });
     const cache = createEventCache(repo);

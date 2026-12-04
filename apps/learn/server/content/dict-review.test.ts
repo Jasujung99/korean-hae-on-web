@@ -288,7 +288,7 @@ describe("dictionary review routes", () => {
 
     const loginRes = await post(client(null), "/api/teacher/login", { email: "teacher@example.test", password: "correct horse" });
     const teacher = client(`${TEACHER_COOKIE}=${cookieFrom(loginRes, TEACHER_COOKIE)}`);
-    const learnerId = ((await (await post(teacher, "/api/teacher/learners", { nickname: "학습자", dictLanguage: "en" })).json()) as { id: string }).id;
+    const learnerId = ((await (await post(teacher, "/api/teacher/learners", { nickname: "학습자", dictLanguages: ["en"] })).json()) as { id: string }).id;
     const inv = (await (await post(teacher, `/api/teacher/learners/${learnerId}/invitations`, {})).json()) as { url: string };
     const claimRes = await post(client(null), "/api/invitations/claim", {
       token: new URL(inv.url).hash.replace("#token=", ""),
