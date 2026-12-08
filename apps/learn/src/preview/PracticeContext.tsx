@@ -51,7 +51,8 @@ export type PracticeValue = {
   /** 서버에서 지금 회기를 다시 받는다(연습 목소리를 바꾼 뒤 음원 ref를 새로 받기 위해). */
   refreshSession: () => Promise<void>;
   playStimulus: () => Promise<void>;
-  playRole: (ref: string | null, role: PlayRole, label?: string) => Promise<void>;
+  /** wordId를 주면(단어 카드) 어느 카드에서 들은 소리인지 기록에 남긴다. */
+  playRole: (ref: string | null, role: PlayRole, label?: string, wordId?: string) => Promise<void>;
   /** 소리 하나를 들려준다(소리 익히기). 늘 고정 음원이다. */
   playSound: (ref: string | null, text: string, role: PlayRole) => Promise<void>;
   choose: (key: string) => void;
@@ -186,9 +187,9 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
   const item = session?.items[index] ?? null;
 
   const playRole = useCallback(
-    async (ref: string | null, role: PlayRole, _label?: string) => {
+    async (ref: string | null, role: PlayRole, label?: string, wordId?: string) => {
       setPlaying(role);
-      await emit(ref, role, item?.itemId);
+      await playRef(ref, role, wordId ? { label, wordId } : { itemId: item?.itemId, label });
       setPlaying(currentPlayingRole());
     },
     [emit, item],

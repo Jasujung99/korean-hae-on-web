@@ -57,7 +57,7 @@ export function WordsLive() {
   const busy = practice.playing !== null;
   const play = (key: string, ref: string | null, role: "word" | "example" | "example_more", label: string) => {
     setActive(key);
-    void practice.playRole(ref, role, label).finally(() => {
+    void practice.playRole(ref, role, label, word.id).finally(() => {
       setActive((current) => (current === key ? null : current));
     });
   };
@@ -158,7 +158,7 @@ export function WordsLive() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => void practice.playRole(row.audioRef, "example_more", row.text)}
+                  onClick={() => void practice.playRole(row.audioRef, "example_more", row.text, word.id)}
                   disabled={busy || !row.audioRef}
                 >
                   {row.audioRef ? "이 예문 듣기" : "이 예문 듣기 · 음원 준비 중"}

@@ -109,6 +109,18 @@ function renderAt(screenName: "canvas" | "live") {
 }
 
 describe("word card playback", () => {
+  it("tags word-card plays with the open card's word id", async () => {
+    for (const screenName of ["canvas", "live"] as const) {
+      renderAt(screenName);
+      const partner = await screen.findByRole("button", { name: /차다/ });
+      fireEvent.click(partner);
+      expect(fixtures.play).toHaveBeenLastCalledWith("ref-partner", "word", "차다", "w-jada");
+      fixtures.finish();
+      cleanup();
+      fixtures.reset();
+    }
+  });
+
   it("shows 듣는 중 only on the partner button in the canvas card", async () => {
     renderAt("canvas");
     const partner = await screen.findByRole("button", { name: /차다/ });

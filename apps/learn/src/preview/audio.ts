@@ -33,9 +33,19 @@ export function stopAudio() {
   finish({ ok: true, completed: false, playedMs: 0, reason: "stopped" });
 }
 
-export function playRef(ref: string | null, role: PlayRole, context: { itemId?: string; label?: string } = {}): Promise<PlayOutcome> {
+export function playRef(
+  ref: string | null,
+  role: PlayRole,
+  context: { itemId?: string; label?: string; wordId?: string } = {},
+): Promise<PlayOutcome> {
   stopAudio();
-  const base = { role, itemId: context.itemId ?? null, label: context.label ?? null };
+  // 서버는 200자가 넘는 글이 든 기록을 통째로 버린다. 예문 같은 긴 글은 잘라 보낸다.
+  const base = {
+    role,
+    itemId: context.itemId ?? null,
+    label: context.label ? context.label.slice(0, 120) : null,
+    ...(context.wordId ? { wordId: context.wordId } : {}),
+  };
   if (!ref) {
     track("audio_error", { ...base, reason: "missing" });
     return Promise.resolve({ ok: false, completed: false, playedMs: 0, reason: "missing" });

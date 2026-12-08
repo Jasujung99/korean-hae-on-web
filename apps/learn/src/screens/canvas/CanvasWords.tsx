@@ -73,7 +73,7 @@ export function CanvasWords() {
   const busy = practice.playing !== null;
   const play = (key: string, ref: string | null, role: "word" | "example" | "example_more", label: string) => {
     setActive(key);
-    void practice.playRole(ref, role, label).finally(() => {
+    void practice.playRole(ref, role, label, word.id).finally(() => {
       setActive((current) => (current === key ? null : current));
     });
   };
@@ -223,7 +223,7 @@ export function CanvasWords() {
               <button
                 type="button"
                 className="c-link"
-                onClick={() => void practice.playRole(row.audioRef, "example_more", row.text)}
+                onClick={() => void practice.playRole(row.audioRef, "example_more", row.text, word.id)}
                 disabled={busy || !row.audioRef}
               >
                 {row.audioRef ? "이 예문 듣기" : "예문 음원 준비 중"}
