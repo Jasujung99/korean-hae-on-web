@@ -6,6 +6,7 @@ import type { LearnerDetail, LearnerSummary, Matrix, Tally } from "../../../serv
 import { teacherApi } from "../../preview/api";
 import { ScreenTitle } from "../../ui";
 import { formatDay, formatDuration } from "./format";
+import { TeacherNotes } from "./TeacherNotes";
 
 const vowels = [
   { value: "any", label: "전체" },
@@ -344,6 +345,8 @@ function DetailView({ detail }: { detail: LearnerDetail }) {
         <i>/</i>
         <span>{detail.period}</span>
       </p>
+
+      {detail.isExample ? null : <TeacherNotes learnerId={detail.learner.id} />}
 
       <div className="tc-stats four">
         <BigStat label="학습한 날" value={stats.days} unit="일" />

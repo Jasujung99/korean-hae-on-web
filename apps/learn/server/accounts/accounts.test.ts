@@ -486,3 +486,78 @@ describe("learner lifecycle", () => {
     expect((await send("/api/teacher/login", { email: "teacher@example.test", password: "wrong-password" }, "203.0.113.21")).status).toBe(401);
   });
 });
+
+describe("home language and teacher notes", () => {
+  type Row = { id: string; homeLanguage: string | null; summary: { languages: string } };
+  const rowOf = async (k: Awaited<ReturnType<typeof kit>>, id: string) =>
+    (await json<{ learners: Row[] }>(k.teacher.request("/api/teacher/learners"))).learners.find((row) => row.id === id);
+
+  it("starts blank, saves free text, and clears it back to 모어 미기록", async () => {
+    const k = await kit();
+    const id = await k.addLearner("모어");
+    expect(await rowOf(k, id)).toMatchObject({ homeLanguage: null, summary: { languages: expect.stringContaining("모어 미기록") } });
+    expect((await k.postJson(k.teacher, `/api/teacher/learners/${id}/settings`, { homeLanguage: "  우즈베크어  " })).status).toBe(200);
+    expect(await rowOf(k, id)).toMatchObject({ homeLanguage: "우즈베크어", summary: { languages: expect.stringContaining("우즈베크어") } });
+    expect((await k.postJson(k.teacher, `/api/teacher/learners/${id}/settings`, { homeLanguage: "" })).status).toBe(200);
+    expect(await rowOf(k, id)).toMatchObject({ homeLanguage: null });
+    expect((await k.postJson(k.teacher, `/api/teacher/learners/${id}/settings`, { homeLanguage: "가".repeat(41) })).status).toBe(400);
+    expect((await k.postJson(k.teacher, `/api/teacher/learners/${id}/settings`, { homeLanguage: 3 })).status).toBe(400);
+    const typed = await k.addLearner("입력", { homeLanguage: "영어" });
+    expect(await rowOf(k, typed)).toMatchObject({ homeLanguage: "영어" });
+  });
+
+  it("reads the old value 'ru' as 러시아어", async () => {
+    const calls: string[] = [];
+    const fetcher = (async (url: string) => {
+      calls.push(String(url));
+      const row = { id: "00000000-0000-4000-8000-000000000001", teacher_id: "t", nickname: "가", home_language: "ru", dict_languages: ["ru"], created_at: "2026-12-01T00:00:00Z" };
+      return new Response(JSON.stringify([row]), { status: 200 });
+    }) as unknown as typeof fetch;
+    const repo = createSupabaseRepo({ url: "http://db.test", secretKey: "k" }, fetcher);
+    expect((await repo.learner("00000000-0000-4000-8000-000000000001"))?.homeLanguage).toBe("러시아어");
+  });
+
+  it("stacks dated notes newest first, edits one in place, and keeps them to the learner's teacher", async () => {
+    let clock = Date.parse("2026-12-08T09:00:00Z");
+    const k = await kit(() => new Date(clock));
+    const id = await k.addLearner("메모");
+    const path = `/api/teacher/learners/${id}/notes`;
+    expect(await json(k.teacher.request(path))).toEqual({ notes: [] });
+    expect((await k.postJson(k.teacher, path, { body: "   " })).status).toBe(400);
+    const first = await json<{ note: { id: string } }>(k.postJson(k.teacher, path, { body: "ㅈ·ㅊ 헷갈림" }));
+    clock += 60_000;
+    await k.postJson(k.teacher, path, { body: "첫 줄\n둘째 줄" });
+    const listed = await json<{ notes: Array<{ id: string; body: string }> }>(k.teacher.request(path));
+    expect(listed.notes.map((row) => row.body)).toEqual(["첫 줄\n둘째 줄", "ㅈ·ㅊ 헷갈림"]);
+    const edited = await json<{ note: { body: string; createdAt: string; updatedAt: string } }>(
+      k.postJson(k.teacher, `${path}/${first.note.id}`, { body: "ㅈ·ㅊ 많이 나아짐" }),
+    );
+    expect(edited.note.body).toBe("ㅈ·ㅊ 많이 나아짐");
+    expect(edited.note.updatedAt > edited.note.createdAt).toBe(true);
+    expect((await k.postJson(k.teacher, `${path}/no-such-note`, { body: "x" })).status).toBe(404);
+
+    const other = await k.otherTeacher();
+    expect((await other.request(path)).status).toBe(404);
+    expect((await k.postJson(other, path, { body: "남의 메모" })).status).toBe(404);
+    expect((await k.postJson(other, `${path}/${first.note.id}`, { body: "덮어쓰기" })).status).toBe(404);
+
+    // 학습자 기기로는 메모를 읽을 수 없고, 학습자에게 가는 응답에도 들어가지 않는다.
+    const token = await k.invite(id);
+    const learner = await k.claim(token);
+    expect((await learner.app.request(path)).status).toBe(401);
+    expect(await (await learner.app.request("/api/me")).text()).not.toContain("나아짐");
+  });
+
+  it("removes a learner's notes when the learner is deleted", async () => {
+    const k = await kit();
+    const id = await k.addLearner("지움", { isTest: true });
+    await k.postJson(k.teacher, `/api/teacher/learners/${id}/notes`, { body: "곧 지움" });
+    const removed = await k.teacher.request(`/api/teacher/learners/${id}`, {
+      method: "DELETE",
+      headers: { origin: TEST_ORIGIN, "content-type": "application/json" },
+      body: "{}",
+    });
+    expect(removed.status).toBe(200);
+    expect(await k.repo.notes(id)).toEqual([]);
+  });
+});

@@ -1,7 +1,7 @@
 // Supabase(PostgREST) 저장소. 같은 origin 학습 서버만 secret 키로 부른다. 키는 환경 변수로만 받고 남기지 않는다.
 // phoneme_* 표는 RLS가 켜져 있고 브라우저 키로는 접근할 수 없다.
 import type { StoredEvent } from "../preview/store.ts";
-import { DICT_LANGUAGES, type AccountsRepo, type ClaimStatus, type DictLanguage, type InvitationRow, type LearnerRow, type SessionRow } from "./repo.ts";
+import { DICT_LANGUAGES, type AccountsRepo, type ClaimStatus, type DictLanguage, type InvitationRow, type LearnerNoteRow, type LearnerRow, type SessionRow } from "./repo.ts";
 
 export type DbConfig = { url: string; secretKey: string };
 
@@ -41,7 +41,7 @@ function learnerFrom(row: Row): LearnerRow {
     teacherId: String(row.teacher_id),
     nickname: String(row.nickname),
     classLabel: (row.class_label as string | null) ?? null,
-    homeLanguage: row.home_language === "ru" ? "ru" : null,
+    homeLanguage: homeLanguageFrom(row.home_language),
     dictLanguages: dictLanguagesFrom(row.dict_languages),
     uiStyle: row.ui_style === "proto" ? "proto" : "canvas",
     practiceVoice: String(row.practice_voice ?? "charon"),
@@ -51,6 +51,25 @@ function learnerFrom(row: Row): LearnerRow {
     status: row.status === "archived" ? "archived" : "active",
     isTest: row.is_test === true,
     createdAt: String(row.created_at),
+  };
+}
+
+/** 옛 값 'ru'는 화면에 보이던 이름으로 읽는다. 빈 글자는 null. */
+function homeLanguageFrom(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  if (!text) return null;
+  return text === "ru" ? "러시아어" : text;
+}
+
+function noteFrom(row: Row): LearnerNoteRow {
+  return {
+    id: String(row.id),
+    learnerId: String(row.learner_id),
+    teacherId: (row.teacher_id as string | null) ?? null,
+    body: String(row.body ?? ""),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at ?? row.created_at),
   };
 }
 
@@ -187,6 +206,30 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
       // 초대·기기 세션·학습 기록은 외래 키의 on delete cascade로 함께 지워진다.
       const rows = await call("DELETE", `phoneme_learners?id=eq.${id}`, undefined, "return=representation");
       return rows.length > 0;
+    },
+    async notes(learnerId) {
+      if (!/^[0-9a-f-]{36}$/i.test(learnerId)) return [];
+      const rows = await call("GET", `phoneme_learner_notes?learner_id=eq.${learnerId}&order=created_at.desc`);
+      return rows.map(noteFrom);
+    },
+    async addNote(learnerId, teacherId, body) {
+      const rows = await call(
+        "POST",
+        "phoneme_learner_notes",
+        { learner_id: learnerId, teacher_id: teacherId, body },
+        "return=representation",
+      );
+      return noteFrom(rows[0] as Row);
+    },
+    async updateNote(learnerId, noteId, body) {
+      if (!/^[0-9a-f-]{36}$/i.test(learnerId) || !/^[0-9a-f-]{36}$/i.test(noteId)) return null;
+      const rows = await call(
+        "PATCH",
+        `phoneme_learner_notes?id=eq.${noteId}&learner_id=eq.${learnerId}`,
+        { body, updated_at: nowIso() },
+        "return=representation",
+      );
+      return rows[0] ? noteFrom(rows[0]) : null;
     },
     async createInvitation(learnerId, teacherId, tokenHash, expiresAt) {
       await this.revokeOpenInvitations(learnerId);
