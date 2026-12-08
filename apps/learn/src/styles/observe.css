@@ -1002,3 +1002,313 @@
 .ad-methods tr.is-warn td {
   background: var(--wash-lavender);
 }
+
+/* 관찰 두 갈래(듣고 고르기 01–06 | 단어 카드 07–09) — 시안 O2 */
+.tc-branches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  border-bottom: 2px solid var(--olive);
+}
+
+.tc-branches button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--wash-sage);
+  color: var(--olive);
+  font: var(--text-doc-meta);
+  cursor: pointer;
+}
+
+.tc-branches button[aria-pressed="true"] {
+  background: var(--olive);
+  color: var(--paper);
+  font-weight: 700;
+}
+
+.tc-branches small {
+  font: 400 12px/18px var(--font-latin);
+  opacity: 0.85;
+}
+
+.tc-branches + .tc-section {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.tc-tag {
+  align-self: center;
+  padding: 0 var(--space-2);
+  border-radius: 9px;
+  background: var(--wash-sage);
+  color: var(--olive);
+  font: 500 12px/20px var(--font-sans);
+}
+
+/* 07 단계별 본 카드 */
+.tc-stage-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: var(--space-3);
+}
+
+.tc-stage-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px var(--space-4) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.tc-stage-col.is-now {
+  border-color: var(--olive);
+  box-shadow: inset 0 0 0 1px var(--olive);
+}
+
+.tc-stage-col.is-full {
+  background: color-mix(in srgb, var(--wash-sage) 55%, var(--paper));
+}
+
+.tc-stage-col b {
+  color: var(--olive);
+  font: 700 14px/20px var(--font-serif);
+}
+
+.tc-stage-name {
+  min-height: 40px;
+  color: var(--ink-muted);
+  font: var(--text-doc-meta);
+  font-size: 13px;
+}
+
+.tc-stage-count strong {
+  color: var(--olive);
+  font: 700 30px/34px var(--font-latin);
+}
+
+.tc-stage-count small {
+  color: var(--ink-muted);
+  font: 500 18px/1 var(--font-latin);
+}
+
+.tc-stage-bar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.tc-stage-bar i {
+  display: block;
+  height: 100%;
+  background: var(--olive);
+}
+
+/* 08 낱말 지도 */
+.tc-stage-pills,
+.tc-word-map {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tc-stage-pills button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 14px/1 var(--font-serif);
+  cursor: pointer;
+}
+
+.tc-stage-pills button[aria-pressed="true"] {
+  border-color: var(--olive);
+  background: var(--olive);
+  color: var(--paper);
+}
+
+.tc-stage-pills em {
+  font: 400 13px/1 var(--font-latin);
+  font-style: normal;
+  opacity: 0.8;
+}
+
+.tc-word-map button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink-muted);
+  font: 400 16px/1 var(--font-serif);
+  cursor: pointer;
+}
+
+.tc-word-map button.is-few,
+.tc-swatch.is-few {
+  border-color: var(--line);
+  background: var(--wash-sage);
+  color: var(--ink);
+}
+
+.tc-word-map button.is-some,
+.tc-swatch.is-some {
+  border-color: color-mix(in srgb, var(--olive) 35%, var(--paper));
+  background: color-mix(in srgb, var(--olive) 35%, var(--paper));
+  color: var(--ink);
+}
+
+.tc-word-map button.is-many,
+.tc-swatch.is-many {
+  border-color: var(--olive);
+  background: var(--olive);
+  color: var(--paper);
+}
+
+.tc-word-map button[aria-pressed="true"] {
+  outline: 2px solid var(--lavender-ink);
+  outline-offset: 2px;
+}
+
+.tc-saved {
+  flex: 0 0 auto;
+  fill: currentColor;
+}
+
+.tc-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  color: var(--ink-muted);
+  font: var(--text-doc-label);
+}
+
+.tc-map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tc-map-legend .tc-saved {
+  fill: var(--olive);
+}
+
+.tc-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background: var(--paper);
+}
+
+.tc-word-detail {
+  display: grid;
+  grid-template-columns: minmax(160px, 220px) minmax(0, 1fr);
+  gap: var(--space-4) var(--space-7);
+  padding: var(--space-5);
+  border-radius: var(--radius-sm);
+  background: var(--wash-sage);
+}
+
+.tc-word-detail h4 {
+  font: 700 26px/32px var(--font-serif);
+}
+
+.tc-word-detail dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+}
+
+.tc-word-detail dt {
+  color: var(--ink-muted);
+  font: var(--text-doc-label);
+}
+
+.tc-word-detail dd {
+  margin: 0;
+  color: var(--olive);
+  font: 700 22px/28px var(--font-latin);
+}
+
+.tc-word-detail dd small {
+  margin-left: 2px;
+  color: var(--ink-muted);
+  font: var(--text-doc-label);
+}
+
+.tc-word-detail .tc-dd-text {
+  color: var(--ink);
+  font: var(--text-doc-meta);
+  line-height: 28px;
+}
+
+.tc-word-detail .tc-empty {
+  align-self: center;
+}
+
+/* 09 목소리와 음원 */
+.tc-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--space-5) var(--space-7);
+}
+
+.tc-two > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tc-sub {
+  font: 700 15px/22px var(--font-serif);
+}
+
+.tc-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tc-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+  font: var(--text-doc-meta);
+}
+
+.tc-list .num {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .tc-word-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tc-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

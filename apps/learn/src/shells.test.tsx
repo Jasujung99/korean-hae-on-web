@@ -545,8 +545,20 @@ describe("stage 1 shells", () => {
     renderAt("/teach/detail?learner=learner-1", true);
     expect(await screen.findByRole("heading", { level: 2, name: "알렉세이" })).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "개발 미리보기 역할" })).not.toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "모음 맥락" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 3, name: "살펴볼 점" })).toBeInTheDocument();
+    // 단어 카드 갈래가 먼저 열린다: 단계 다섯 칸, 낱말 지도, 누르면 자세히.
+    expect(screen.getByRole("button", { name: /단어 카드/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { level: 3, name: /단계별 본 카드/ })).toBeInTheDocument();
+    // 처음에는 덜 본 첫 단계(2단계)가 열려 있다.
+    expect(screen.getByRole("group", { name: "2단계 낱말" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "1단계 26/26" }));
+    const map = screen.getByRole("group", { name: "1단계 낱말" });
+    const firstCard = previewDetail.words.cards[0]!;
+    fireEvent.click(within(map).getByRole("button", { name: new RegExp(`^${firstCard.word},`) }));
+    expect(screen.getByRole("heading", { level: 4, name: firstCard.word })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "모음 맥락" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /듣고 고르기/ }));
+    expect(screen.getByRole("group", { name: "모음 맥락" })).toBeInTheDocument();
     const table = screen.getByRole("table", { name: /듣고 세 소리 고르기 · 모음 사이/ });
     expect(table.querySelectorAll("td")).toHaveLength(9);
     expect(screen.getByText("김해온 선생님")).toBeInTheDocument();

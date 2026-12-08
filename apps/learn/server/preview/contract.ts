@@ -291,6 +291,34 @@ export type LearnerDetail = {
   } | null;
   sessions: number;
   isExample: boolean;
+  /** 단어 카드 갈래(07–09). */
+  words: WordActivityView;
+};
+
+/** 교사 관찰 '단어 카드' 갈래. 카드 순서는 학습자 낱말 화면과 같다. */
+export type WordActivityView = {
+  seen: number;
+  total: number;
+  todayCards: number;
+  /** 다섯 단계. next는 아직 안 연 첫 카드의 낱말 */
+  stages: Array<{ no: number; seen: number; total: number; next: string | null }>;
+  cards: Array<{
+    id: string;
+    word: string;
+    stage: number;
+    views: number;
+    wordPlays: number;
+    examplePlays: number;
+    partnerPlays: number;
+    dictOpens: number;
+    saved: boolean;
+  }>;
+  /** 단어·예문 듣기를 세기 시작한 날(YYYY-MM-DD) */
+  playsSince: string;
+  /** 듣고 고르기 첫 응답(성적에 넣는 것)을 들은 목소리별로 */
+  voices: Array<{ voice: string; correct: number; total: number }>;
+  /** 단어 카드에서 음원이 없거나 재생되지 않은 소리 */
+  audioErrors: Array<{ word: string; kind: "word" | "example" | "partner"; label: string; count: number }>;
 };
 
 export type PreviewStyle = "proto" | "canvas";

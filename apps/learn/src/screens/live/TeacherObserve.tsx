@@ -6,6 +6,7 @@ import type { LearnerDetail, LearnerSummary, Matrix, Tally } from "../../../serv
 import { teacherApi } from "../../preview/api";
 import { ScreenTitle } from "../../ui";
 import { formatDay, formatDuration } from "./format";
+import { ObserveWords } from "./ObserveWords";
 import { TeacherNotes } from "./TeacherNotes";
 
 const vowels = [
@@ -318,9 +319,8 @@ export function ListView({ learners }: { learners: LearnerSummary[] }) {
 }
 
 function DetailView({ detail }: { detail: LearnerDetail }) {
-  const [vowel, setVowel] = useState<VowelFilter>("any");
-  const medial = vowel === "any" ? detail.identify.medial : (detail.identify.byVowel[vowel] ?? detail.identify.medial);
-  const vowelLabel = vowels.find((row) => row.value === vowel)?.label ?? "";
+  // 시안 O2: 단어 카드 갈래가 먼저 열린다.
+  const [branch, setBranch] = useState<"quiz" | "words">("words");
   const { stats } = detail;
 
   return (
@@ -351,8 +351,12 @@ function DetailView({ detail }: { detail: LearnerDetail }) {
       <div className="tc-stats four">
         <BigStat label="학습한 날" value={stats.days} unit="일" />
         <BigStat label="활동 시간" value={formatDuration(stats.activeMs)} unit="조작이 이어진 시간" />
-        <BigStat label="화면을 연 시간" value={formatDuration(stats.openMs)} unit="처음부터 마지막 기록까지" />
-        <BigStat label="연습" value={stats.started} unit={`번 시작 · ${stats.finished}번 마침`} />
+        <BigStat label="듣고 고르기" value={stats.started} unit={`번 시작 · ${stats.finished}번 마침`} />
+        <BigStat
+          label="본 단어 카드"
+          value={detail.words.seen}
+          unit={`/ ${detail.words.total}장${detail.words.todayCards > 0 ? ` · 오늘 ${detail.words.todayCards}장` : ""}`}
+        />
       </div>
 
       <aside className="tc-insight">
@@ -360,6 +364,40 @@ function DetailView({ detail }: { detail: LearnerDetail }) {
         <p>{detail.insight}</p>
       </aside>
 
+      <div className="tc-branches" role="group" aria-label="관찰 갈래 고르기">
+        <button type="button" aria-pressed={branch === "quiz"} onClick={() => setBranch("quiz")}>
+          듣고 고르기 <small>01–06</small>
+        </button>
+        <button type="button" aria-pressed={branch === "words"} onClick={() => setBranch("words")}>
+          단어 카드 <small>07–09</small>
+        </button>
+      </div>
+
+      {branch === "words" ? <ObserveWords words={detail.words} /> : <QuizBranch detail={detail} />}
+
+      <div className="tc-defs">
+        <p>
+          <b>활동 시간</b> — 화면이 보이고 조작이나 재생이 이어진 구간이에요. 30초 넘게 조작이 없으면 멈춰요.
+        </p>
+        <p>
+          <b>화면을 연 시간</b> — 한 번 접속한 동안 처음부터 마지막 기록까지예요.
+        </p>
+        <p>
+          <b>화면 이탈·무응답</b> — 화면을 숨긴 시간과 30초 넘게 조작이 없던 시간이에요. 총시간에서 두 번 빼지 않아요.
+        </p>
+      </div>
+    </>
+  );
+}
+
+/** 듣고 고르기 갈래(01–06). 짜임은 예전 관찰 화면 그대로. */
+function QuizBranch({ detail }: { detail: LearnerDetail }) {
+  const [vowel, setVowel] = useState<VowelFilter>("any");
+  const medial = vowel === "any" ? detail.identify.medial : (detail.identify.byVowel[vowel] ?? detail.identify.medial);
+  const vowelLabel = vowels.find((row) => row.value === vowel)?.label ?? "";
+
+  return (
+    <>
       <Section num="01" title="언제 학습했나" note="최근 4주 · 점이 클수록 오래 했어요">
         <Calendar days={detail.calendar} />
       </Section>
@@ -539,17 +577,6 @@ function DetailView({ detail }: { detail: LearnerDetail }) {
         )}
       </Section>
 
-      <div className="tc-defs">
-        <p>
-          <b>활동 시간</b> — 화면이 보이고 조작이나 재생이 이어진 구간이에요. 30초 넘게 조작이 없으면 멈춰요.
-        </p>
-        <p>
-          <b>화면을 연 시간</b> — 한 번 접속한 동안 처음부터 마지막 기록까지예요.
-        </p>
-        <p>
-          <b>화면 이탈·무응답</b> — 화면을 숨긴 시간과 30초 넘게 조작이 없던 시간이에요. 총시간에서 두 번 빼지 않아요.
-        </p>
-      </div>
     </>
   );
 }

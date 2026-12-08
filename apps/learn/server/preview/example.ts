@@ -1,7 +1,9 @@
 // 교사 화면이 기록으로 채워졌을 때의 모습을 보이기 위한 예시 학습자.
 // 실제 기록이 아니며 화면에 '예시'로 표시한다. 수치는 인계 시안(prototypes)의 예시와 같다.
-import type { LearnerDetail, LearnerSummary, Matrix } from "./contract.ts";
-import { calendarKeys } from "./observe.ts";
+import { stageWordPlan } from "../../content/practice.ts";
+import type { LearnerDetail, LearnerSummary, Matrix, WordActivityView } from "./contract.ts";
+import { calendarKeys, wordsInsight } from "./observe.ts";
+import { WORD_PLAYS_SINCE } from "./observe-words.ts";
 
 const CONSONANTS = ["ㅈ", "ㅊ", "ㅉ"];
 
@@ -25,6 +27,50 @@ export const EXAMPLE_LEARNER: LearnerSummary = {
   audioErrors: 1,
 };
 
+// 단계마다 앞에서부터 본 카드 수(디자인 시안 예시와 같음).
+const EXAMPLE_SEEN = [26, 1, 4, 1, 1];
+const EXAMPLE_SAVED = new Set(["기차", "가짜", "김치찌개"]);
+
+/** 예시 학습자의 단어 카드 활동. 카드 목록은 실제 배치표, 수는 예시. */
+export function exampleWords(): WordActivityView {
+  const plans = (["Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5"] as const).map((key) => stageWordPlan(key));
+  const cards = plans.flatMap((cardsInStage, index) =>
+    cardsInStage.map((card, position) => {
+      const seen = position < (EXAMPLE_SEEN[index] ?? 0);
+      const views = seen ? (index === 0 ? 1 + ((position * 7) % 9) : 1) : 0;
+      return {
+        id: card.id,
+        word: card.word,
+        stage: index + 1,
+        views,
+        wordPlays: Math.round(views * 1.5),
+        examplePlays: Math.round(views * 0.6),
+        partnerPlays: Math.floor(views / 2),
+        dictOpens: Math.floor(views / 3),
+        saved: seen && EXAMPLE_SAVED.has(card.word),
+      };
+    }),
+  );
+  const stages = plans.map((cardsInStage, index) => {
+    const seen = Math.min(EXAMPLE_SEEN[index] ?? 0, cardsInStage.length);
+    return { no: index + 1, seen, total: cardsInStage.length, next: cardsInStage[seen]?.word ?? null };
+  });
+  return {
+    seen: stages.reduce((sum, row) => sum + row.seen, 0),
+    total: stages.reduce((sum, row) => sum + row.total, 0),
+    todayCards: 0,
+    stages,
+    cards,
+    playsSince: WORD_PLAYS_SINCE,
+    voices: [
+      { voice: "설명하는 말투", correct: 12, total: 16 },
+      { voice: "또렷함", correct: 5, total: 8 },
+      { voice: "따뜻함", correct: 3, total: 3 },
+    ],
+    audioErrors: [{ word: plans[0]?.at(-1)?.word ?? "어쩌다", kind: "example", label: "", count: 2 }],
+  };
+}
+
 // 시안의 4주 달력 예시(0 없음, 1 1~5분, 2 6~10분, 3 10분 넘음).
 const LEVELS = [0, 3, 2, 0, 2, 1, 0, 2, 0, 3, 2, 0, 0, 1, 2, 2, 0, 3, 2, 0, 0, 0, 0, 1, 0, 2, 2, 3];
 const LEVEL_MS = [0, 4 * 60_000, 8 * 60_000, 13 * 60_000];
@@ -35,12 +81,13 @@ export function exampleDetail(): LearnerDetail {
     [2, 14, 0],
     [4, 1, 11],
   ]);
+  const words = exampleWords();
   return {
     learner: EXAMPLE_LEARNER,
     period: "11/9–11/15 · 예시 기록",
     stats: { activeMs: 33 * 60_000, openMs: 51 * 60_000, days: 4, lastActive: null, started: 5, finished: 4 },
     insight:
-      "모음 사이에서는 ㅉ을 ㅈ으로, 첫머리에서는 ㅈ을 ㅊ으로 고른 일이 가장 잦았어요. 이 수만으로 까닭을 판단하지는 않아요.",
+      `모음 사이에서는 ㅉ을 ㅈ으로, 첫머리에서는 ㅈ을 ㅊ으로 고른 일이 가장 잦았어요. 이 수만으로 까닭을 판단하지는 않아요. ${wordsInsight(words)}`,
     calendar: calendarKeys(Date.now()).map((day, index) => ({
       ...day,
       activeMs: day.future ? 0 : (LEVEL_MS[LEVELS[index] ?? 0] ?? 0),
@@ -95,5 +142,6 @@ export function exampleDetail(): LearnerDetail {
     },
     sessions: 5,
     isExample: true,
+    words,
   };
 }

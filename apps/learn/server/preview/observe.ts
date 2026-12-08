@@ -4,7 +4,7 @@
 // - 전체 경과: 한 번 접속(30분 넘게 끊기지 않은 이벤트 묶음)의 처음부터 끝까지.
 // - 화면 이탈: 화면 숨김부터 다시 보일 때까지. 활동 시간에서 뺀다.
 // - 음원 재생: 실제로 재생된 길이의 합. 활동 시간과 겹칠 수 있어 더하지 않는다.
-import type { DwellRow, LearnerDetail, LearnerSummary, Matrix } from "./contract.ts";
+import type { DwellRow, LearnerDetail, LearnerSummary, Matrix, WordActivityView } from "./contract.ts";
 import type { StoredEvent } from "./store.ts";
 import { tierBand, type TierBand } from "../../content/contrast.ts";
 import { isSessionFinished } from "../learn/session-finished.ts";
@@ -15,6 +15,8 @@ export const VISIT_GAP_MS = 30 * 60_000;
 const KEEP_HIDDEN = new Set(["audio_play_end", "audio_error", "session_end"]);
 const CONSONANTS = ["ㅈ", "ㅊ", "ㅉ"];
 const TIME_ZONE = "Asia/Seoul";
+// 학습한 날: 듣고 고르기를 했거나 단어 카드를 연 날.
+const LEARNING_DAY_EVENTS = new Set(["answer_submitted", "session_planned", "word_viewed"]);
 
 const at = (event: StoredEvent) => Date.parse(event.clientTime);
 
@@ -75,7 +77,7 @@ function emptyMatrix(): Matrix {
   return { consonants: CONSONANTS, rows: CONSONANTS.map(() => CONSONANTS.map(() => 0)), correct: 0, total: 0, excluded: 0 };
 }
 
-function firstAnswers(events: StoredEvent[]): StoredEvent[] {
+export function firstAnswers(events: StoredEvent[]): StoredEvent[] {
   const seen = new Set<string>();
   const out: StoredEvent[] = [];
   for (const event of sortEvents(events)) {
@@ -169,7 +171,9 @@ export function summarize(learner: LearnerBase, events: StoredEvent[]): LearnerS
   const last = sorted.at(-1);
   const answers = firstAnswers(events);
   const days = new Set(
-    sorted.filter((event) => event.type === "answer_submitted" || event.type === "session_planned").map((event) => dateKey(at(event))),
+    sorted
+      .filter((event) => LEARNING_DAY_EVENTS.has(event.type))
+      .map((event) => dateKey(at(event))),
   ).size;
   const matrix = emptyMatrix();
   for (const event of answers) addToMatrix(matrix, event);
@@ -197,7 +201,7 @@ export function summarize(learner: LearnerBase, events: StoredEvent[]): LearnerS
   };
 }
 
-export function detail(learner: LearnerSummary, events: StoredEvent[]): LearnerDetail {
+export function detail(learner: LearnerSummary, events: StoredEvent[], words: WordActivityView): LearnerDetail {
   const sorted = sortEvents(events);
   const answers = firstAnswers(events);
   const medial = emptyMatrix();
@@ -394,7 +398,7 @@ export function detail(learner: LearnerSummary, events: StoredEvent[]): LearnerD
   const last = sorted.at(-1);
   return {
     learner,
-    insight,
+    insight: `${insight} ${wordsInsight(words)}`,
     calendar,
     trend,
     hardItems,
@@ -419,5 +423,18 @@ export function detail(learner: LearnerSummary, events: StoredEvent[]): LearnerD
     recent,
     sessions: planned.length,
     isExample: false,
+    words,
   };
+}
+
+/** 살펴볼 점에 붙이는 단어 카드 한 문장. 다 본 단계와 덜 본 단계만 말한다. */
+export function wordsInsight(words: WordActivityView): string {
+  if (words.seen === 0) return "단어 카드는 아직 열지 않았어요.";
+  const done = words.stages.filter((stage) => stage.total > 0 && stage.seen === stage.total).map((stage) => stage.no);
+  const partial = words.stages
+    .filter((stage) => stage.seen > 0 && stage.seen < stage.total)
+    .map((stage) => `${stage.no}단계는 ${stage.seen}/${stage.total}장`);
+  if (done.length === 0) return `단어 카드는 ${partial.join(", ")} 봤어요.`;
+  const doneText = `${done.join("·")}단계 카드를 모두 봤`;
+  return partial.length === 0 ? `단어 카드는 ${doneText}어요.` : `단어 카드는 ${doneText}고, ${partial.join(", ")} 봤어요.`;
 }
