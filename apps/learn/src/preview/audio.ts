@@ -3,7 +3,7 @@
 import { audioUrl } from "./api";
 import { track } from "./telemetry";
 
-export type PlayRole = "listen" | "stimulus" | "answer" | "chosen" | "abx_a" | "abx_b" | "abx_x" | "word" | "example" | "example_more" | "voice";
+export type PlayRole = "listen" | "stimulus" | "answer" | "chosen" | "abx_a" | "abx_b" | "abx_x" | "word" | "partner" | "example" | "example_more" | "voice";
 
 export type PlayOutcome = { ok: boolean; completed: boolean; playedMs: number; reason: string | null };
 
@@ -33,9 +33,20 @@ export function stopAudio() {
   finish({ ok: true, completed: false, playedMs: 0, reason: "stopped" });
 }
 
-export function playRef(ref: string | null, role: PlayRole, context: { itemId?: string; label?: string } = {}): Promise<PlayOutcome> {
+export function playRef(
+  ref: string | null,
+  role: PlayRole,
+  context: { itemId?: string; label?: string; wordId?: string } = {},
+): Promise<PlayOutcome> {
   stopAudio();
-  const base = { role, itemId: context.itemId ?? null, label: context.label ?? null };
+  // 서버는 200자가 넘는 글이 든 기록을 통째로 버린다. 예문 같은 긴 글은 잘라 보낸다.
+  const base = {
+    role,
+    itemId: context.itemId ?? null,
+    // 글자 단위로 잘라 이모지 같은 두 칸 문자가 반쪽으로 남지 않게 한다.
+    label: context.label ? Array.from(context.label).slice(0, 120).join("") : null,
+    ...(context.wordId ? { wordId: context.wordId } : {}),
+  };
   if (!ref) {
     track("audio_error", { ...base, reason: "missing" });
     return Promise.resolve({ ok: false, completed: false, playedMs: 0, reason: "missing" });

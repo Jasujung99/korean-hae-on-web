@@ -52,6 +52,9 @@ function isIsoTime(value: unknown): value is string {
   return typeof value === "string" && value.length <= 40 && Number.isFinite(Date.parse(value));
 }
 
+// 짝 없는 반쪽 문자(서로게이트)는 jsonb에 저장되지 않아 묶음 전체가 실패하므로 대체 문자로 바꾼다.
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
 function cleanPayload(value: unknown): Record<string, string | number | boolean | null> | null {
   if (value === undefined) return {};
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -62,7 +65,7 @@ function cleanPayload(value: unknown): Record<string, string | number | boolean 
     if (!/^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(key)) return null;
     if (item === null || typeof item === "boolean") out[key] = item;
     else if (typeof item === "number" && Number.isFinite(item)) out[key] = item;
-    else if (typeof item === "string" && item.length <= 200) out[key] = item;
+    else if (typeof item === "string" && item.length <= 200) out[key] = item.replace(LONE_SURROGATE, "�");
     else return null;
   }
   return out;
