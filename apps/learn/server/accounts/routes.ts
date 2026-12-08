@@ -96,9 +96,12 @@ function cleanText(value: unknown, max: number): string | null {
 }
 
 /** 모어: 비우면 null, 1~40자. undefined는 틀린 값. */
+/** 짝 없는 서로게이트(깨진 UTF-16)는 DB가 받지 못하므로 미리 거른다. */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
 function homeLanguageInput(value: unknown): string | null | undefined {
   if (value === null) return null;
-  if (typeof value !== "string") return undefined;
+  if (typeof value !== "string" || LONE_SURROGATE.test(value)) return undefined;
   const text = value.replace(/[\u0000-\u001f\u007f]/g, "").trim();
   if (!text) return null;
   return text.length <= 40 ? text : undefined;
@@ -106,8 +109,8 @@ function homeLanguageInput(value: unknown): string | null | undefined {
 
 /** 메모 본문: 줄바꿈은 살리고 다른 제어 문자는 뺀다. 1~2000자. */
 function noteText(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const text = value.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim();
+  if (typeof value !== "string" || LONE_SURROGATE.test(value)) return null;
+  const text = value.replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim();
   return text.length >= 1 && text.length <= NOTE_MAX ? text : null;
 }
 

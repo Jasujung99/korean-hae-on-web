@@ -548,6 +548,47 @@ describe("home language and teacher notes", () => {
     expect(await (await learner.app.request("/api/me")).text()).not.toContain("나아짐");
   });
 
+  it("refuses another learner's note id, bad text, and limits the note length", async () => {
+    const k = await kit();
+    const a = await k.addLearner("가");
+    const b = await k.addLearner("나");
+    const ofB = await json<{ note: { id: string } }>(k.postJson(k.teacher, `/api/teacher/learners/${b}/notes`, { body: "나의 메모" }));
+    expect((await k.postJson(k.teacher, `/api/teacher/learners/${a}/notes/${ofB.note.id}`, { body: "덮기" })).status).toBe(404);
+    expect((await k.repo.notes(b))[0]?.body).toBe("나의 메모");
+    const path = `/api/teacher/learners/${a}/notes`;
+    expect((await k.postJson(k.teacher, path, { body: "가".repeat(2000) })).status).toBe(201);
+    expect((await k.postJson(k.teacher, path, { body: "가".repeat(2001) })).status).toBe(400);
+    expect((await k.postJson(k.teacher, path, { body: 3 })).status).toBe(400);
+    expect((await k.postJson(k.teacher, path, { body: "\ud800" })).status).toBe(400);
+    expect((await k.postJson(k.teacher, `/api/teacher/learners/${a}/settings`, { homeLanguage: "\udc00" })).status).toBe(400);
+    const kept = await json<{ note: { body: string } }>(k.postJson(k.teacher, path, { body: "ㅈ\tㅊ\r\n둘째\u0007 줄" }));
+    expect(kept.note.body).toBe("ㅈ ㅊ\n둘째 줄");
+  });
+
+  it("orders notes made at the same moment newest first", async () => {
+    const k = await kit(() => new Date("2026-12-08T09:00:00Z"));
+    const id = await k.addLearner("같은 시각");
+    for (const body of ["하나", "둘", "셋"]) await k.postJson(k.teacher, `/api/teacher/learners/${id}/notes`, { body });
+    expect((await k.repo.notes(id)).map((row) => row.body)).toEqual(["셋", "둘", "하나"]);
+  });
+
+  it("does not send a malformed id to the database", async () => {
+    const calls: string[] = [];
+    const fetcher = (async (url: string) => {
+      calls.push(String(url));
+      return new Response("[]", { status: 200 });
+    }) as unknown as typeof fetch;
+    const repo = createSupabaseRepo({ url: "http://db.test", secretKey: "k" }, fetcher);
+    const bad = "a".repeat(36);
+    expect(await repo.learner(bad)).toBeNull();
+    expect(await repo.notes(bad)).toEqual([]);
+    expect(await repo.updateNote("00000000-0000-4000-8000-000000000001", bad, "x")).toBeNull();
+    expect(await repo.updateLearner(bad, { homeLanguage: null })).toBeNull();
+    expect(calls).toEqual([]);
+    await repo.notes("00000000-0000-4000-8000-000000000001");
+    expect(calls[0]).toContain("order=created_at.desc,id.desc");
+  });
+
   it("removes a learner's notes when the learner is deleted", async () => {
     const k = await kit();
     const id = await k.addLearner("지움", { isTest: true });

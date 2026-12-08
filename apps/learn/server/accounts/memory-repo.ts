@@ -81,8 +81,10 @@ export function createMemoryRepo(options: { now?: () => Date; teachers?: Array<{
       return true;
     },
     async notes(learnerId) {
+      // 같은 시각이면 나중에 넣은 것이 앞(Supabase의 created_at desc, id desc와 같은 뜻으로 맞춘다).
       return notes
         .filter((row) => row.learnerId === learnerId)
+        .reverse()
         .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
         .map((row) => ({ ...row }));
     },

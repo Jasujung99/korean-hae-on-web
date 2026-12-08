@@ -2,7 +2,7 @@
 -- 어린이 앱과 같은 데이터베이스이므로 phoneme_learners의 제약 하나만 바꾸고, 메모는 새 표에 둔다.
 -- 운영 적용은 사용자 승인 뒤에 한다. 배포 순서: 이 마이그레이션 운영 적용 → 앱 PR 병합.
 
--- 1) 모어: 'ru' 하나만 받던 check 제약을 지우고, 1~40자 글자로 바꾼다.
+-- 1) 모어: 'ru' 하나만 받던 (home_language 한 열짜리) check 제약을 지우고, 1~40자 글자로 바꾼다.
 do $$
 declare
   found_name text;
@@ -14,13 +14,14 @@ begin
      where con.conrelid = 'public.phoneme_learners'::regclass
        and con.contype = 'c'
        and att.attname = 'home_language'
+       and con.conkey = array[att.attnum]
   loop
     execute format('alter table public.phoneme_learners drop constraint %I', found_name);
   end loop;
 end $$;
 
--- 이미 적힌 'ru'는 화면에 보이던 이름 그대로 바꿔 둔다.
-update public.phoneme_learners set home_language = '러시아어' where home_language = 'ru';
+-- 이미 적힌 'ru'는 그대로 둔다(새 1~40자 제약도 통과). 새 코드는 'ru'를 '러시아어'로 읽고,
+-- 마이그레이션 적용과 앱 배포 사이에도 지금 코드가 'ru'를 계속 읽을 수 있다.
 
 alter table public.phoneme_learners
   add constraint phoneme_learners_home_language_check
@@ -41,6 +42,6 @@ create index if not exists phoneme_learner_notes_learner_idx
 
 alter table public.phoneme_learner_notes enable row level security;
 
-revoke all on public.phoneme_learner_notes from anon, authenticated;
+revoke all on table public.phoneme_learner_notes from public, anon, authenticated;
 
 grant select, insert, update, delete on public.phoneme_learner_notes to service_role;

@@ -116,6 +116,9 @@ const LEARNER_FIELDS: Record<string, string> = {
   exampleReading: "example_reading",
 };
 
+/** 표준 UUID 모양만 받는다. 모양이 틀린 id는 DB까지 보내지 않고 '없음'으로 처리한다(400·500 대신 404). */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const inList = (ids: string[]) => `in.(${ids.map((id) => encodeURIComponent(id)).join(",")})`;
 
 export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fetch): AccountsRepo {
@@ -167,7 +170,7 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
       return rows.map(learnerFrom);
     },
     async learner(id) {
-      if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+      if (!UUID.test(id)) return null;
       const rows = await call("GET", `phoneme_learners?id=eq.${id}`);
       return rows[0] ? learnerFrom(rows[0]) : null;
     },
@@ -188,6 +191,7 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
       return learnerFrom(rows[0] as Row);
     },
     async updateLearner(id, patch) {
+      if (!UUID.test(id)) return null;
       const body: Row = { updated_at: nowIso() };
       for (const [key, column] of Object.entries(LEARNER_FIELDS)) {
         if (key in patch) body[column] = (patch as Row)[key];
@@ -197,19 +201,19 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
       return rows[0] ? learnerFrom(rows[0]) : null;
     },
     async setLearnerStatus(id, status) {
-      if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+      if (!UUID.test(id)) return null;
       const rows = await call("PATCH", `phoneme_learners?id=eq.${id}`, { status, updated_at: nowIso() }, "return=representation");
       return rows[0] ? learnerFrom(rows[0]) : null;
     },
     async deleteLearner(id) {
-      if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
+      if (!UUID.test(id)) return false;
       // 초대·기기 세션·학습 기록은 외래 키의 on delete cascade로 함께 지워진다.
       const rows = await call("DELETE", `phoneme_learners?id=eq.${id}`, undefined, "return=representation");
       return rows.length > 0;
     },
     async notes(learnerId) {
-      if (!/^[0-9a-f-]{36}$/i.test(learnerId)) return [];
-      const rows = await call("GET", `phoneme_learner_notes?learner_id=eq.${learnerId}&order=created_at.desc`);
+      if (!UUID.test(learnerId)) return [];
+      const rows = await call("GET", `phoneme_learner_notes?learner_id=eq.${learnerId}&order=created_at.desc,id.desc`);
       return rows.map(noteFrom);
     },
     async addNote(learnerId, teacherId, body) {
@@ -222,7 +226,7 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
       return noteFrom(rows[0] as Row);
     },
     async updateNote(learnerId, noteId, body) {
-      if (!/^[0-9a-f-]{36}$/i.test(learnerId) || !/^[0-9a-f-]{36}$/i.test(noteId)) return null;
+      if (!UUID.test(learnerId) || !UUID.test(noteId)) return null;
       const rows = await call(
         "PATCH",
         `phoneme_learner_notes?id=eq.${noteId}&learner_id=eq.${learnerId}`,

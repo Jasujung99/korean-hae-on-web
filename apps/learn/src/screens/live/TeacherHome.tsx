@@ -42,13 +42,19 @@ function DictOptions({ except }: { except?: DictLanguage }) {
 
 function useTeacherView() {
   const [state, setState] = useState<GateState>({ kind: "loading" });
+  // 연달아 다시 받을 때 늦게 도착한 옛 응답이 새 목록을 덮지 않도록 마지막 요청만 반영한다.
+  const latest = useRef(0);
   const load = useCallback(() => {
+    const ticket = ++latest.current;
     teacherApi
       .learners()
-      .then((view) => setState({ kind: "ready", view }))
-      .catch((error: unknown) =>
-        setState(error instanceof PreviewApiError && error.status === 401 ? { kind: "login" } : { kind: "error" }),
-      );
+      .then((view) => {
+        if (ticket === latest.current) setState({ kind: "ready", view });
+      })
+      .catch((error: unknown) => {
+        if (ticket !== latest.current) return;
+        setState(error instanceof PreviewApiError && error.status === 401 ? { kind: "login" } : { kind: "error" });
+      });
   }, []);
   useEffect(() => {
     load();
@@ -438,17 +444,36 @@ function HomeLanguageCell({
   onSave: (homeLanguage: string | null) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState(saved ?? "");
+  // 이 칸이 알고 있는 저장값. 저장에 성공하면 목록을 다시 받기 전에 바로 바꿔 둔다.
+  const [committed, setCommitted] = useState(saved ?? "");
+  const committedRef = useRef(saved ?? "");
+  const saving = useRef(false);
   const [note, setNote] = useState<"saved" | "cleared" | null>(null);
-  const dirty = draft.trim() !== (saved ?? "");
-  // 목록을 다시 받아 저장값이 바뀌면, 고치는 중이 아닐 때만 입력 칸을 맞춘다.
+  const dirty = draft.trim() !== committed;
+  // 목록을 다시 받아 저장값이 바뀌면, 고치는 중이 아닐 때(입력이 이전 저장값과 같을 때)만 입력 칸을 맞춘다.
   useEffect(() => {
-    setDraft((current) => (current.trim() === (saved ?? "") ? current : saved ?? ""));
+    const next = saved ?? "";
+    const before = committedRef.current;
+    if (next === before) return;
+    committedRef.current = next;
+    setCommitted(next);
+    setDraft((current) => (current.trim() === before ? next : current));
   }, [saved]);
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!dirty || disabled) return;
-    const next = draft.trim() || null;
-    if (await onSave(next)) setNote(next ? "saved" : "cleared");
+    if (!dirty || disabled || saving.current) return;
+    const next = draft.trim();
+    saving.current = true;
+    try {
+      if (await onSave(next || null)) {
+        committedRef.current = next;
+        setCommitted(next);
+        setDraft((current) => (current.trim() === next ? next : current));
+        setNote(next ? "saved" : "cleared");
+      }
+    } finally {
+      saving.current = false;
+    }
   };
   return (
     <form className="acct-inline-save" onSubmit={(event) => void save(event)} noValidate>
