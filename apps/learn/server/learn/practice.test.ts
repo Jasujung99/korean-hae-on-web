@@ -203,6 +203,21 @@ describe("preview API", () => {
     expect((await store.all())).toHaveLength(1);
   });
 
+  it("replaces lone surrogates in event payloads instead of failing the batch", async () => {
+    const { app, store } = await setup();
+    const event = {
+      id: "event-0009-abcd",
+      sessionId: null,
+      seq: 1,
+      type: "audio_play_start",
+      clientTime: new Date().toISOString(),
+      payload: { role: "example", label: "예문\uD83D", wordId: "w-jada" },
+    };
+    expect((await post(app, "/api/learn/events", { events: [event] })).status).toBe(200);
+    const stored = (await store.all()).find((row) => row.id === "event-0009-abcd");
+    expect(stored?.payload.label).toBe("예문�");
+  });
+
   it("shows the teacher only their own learners, with the connected learner's record", async () => {
     const { app, teacher, learnerId, kit } = await setup();
     const session = await newSession(app);

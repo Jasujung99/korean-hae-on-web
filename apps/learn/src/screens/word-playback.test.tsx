@@ -70,7 +70,10 @@ const fixtures = vi.hoisted(() => {
 vi.mock("../preview/telemetry", () => ({ track: () => {}, flushEvents: async () => {} }));
 vi.mock("../preview/api", () => ({
   previewApi: {
-    words: async () => ({ words: [fixtures.word] }),
+    words: async (stage?: number) =>
+      stage === 2
+        ? { words: [{ ...fixtures.word, id: "w-gongjang", word: "공장", wordAudioRef: "ref-gongjang", partners: [] }] }
+        : { words: [fixtures.word] },
     course: async () => ({ note: "", sourceCommit: "", roadmapPriority: [], groups: [] }),
   },
 }));
@@ -114,7 +117,29 @@ describe("word card playback", () => {
       renderAt(screenName);
       const partner = await screen.findByRole("button", { name: /차다/ });
       fireEvent.click(partner);
-      expect(fixtures.play).toHaveBeenLastCalledWith("ref-partner", "word", "차다", "w-jada");
+      expect(fixtures.play).toHaveBeenLastCalledWith("ref-partner", "partner", "차다", "w-jada");
+      fixtures.finish();
+      cleanup();
+      fixtures.reset();
+    }
+  });
+
+  it("tags the stage-2 preview with that word's own id, not the open card's", async () => {
+    renderAt("canvas");
+    const preview = await screen.findByRole("button", { name: /공장/ });
+    fireEvent.click(preview);
+    expect(fixtures.play).toHaveBeenLastCalledWith("ref-gongjang", "word", "공장", "w-gongjang");
+  });
+
+  it("tags the head word and its example with the open card's id", async () => {
+    for (const screenName of ["canvas", "live"] as const) {
+      renderAt(screenName);
+      fireEvent.click(await screen.findByRole("button", { name: "여성(1) 단어 듣기" }));
+      expect(fixtures.play).toHaveBeenLastCalledWith("ref-word-e", "word", "자다", "w-jada");
+      fixtures.finish();
+      await waitFor(() => expect(fixtures.get()).toBeNull());
+      fireEvent.click(screen.getByRole("button", { name: "여성(1) 예문 듣기" }));
+      expect(fixtures.play).toHaveBeenLastCalledWith("ref-example-e", "example", "아이가 일찍 자요.", "w-jada");
       fixtures.finish();
       cleanup();
       fixtures.reset();

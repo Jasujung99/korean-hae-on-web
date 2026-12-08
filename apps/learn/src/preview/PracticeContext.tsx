@@ -189,16 +189,18 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
   const playRole = useCallback(
     async (ref: string | null, role: PlayRole, label?: string, wordId?: string) => {
       setPlaying(role);
-      await playRef(ref, role, wordId ? { label, wordId } : { itemId: item?.itemId, label });
+      // 문항 id는 듣고 고르기의 정답·고른 답 다시 듣기에만 붙인다(설정의 목소리 듣기 등에는 붙이지 않음).
+      const itemId = role === "answer" || role === "chosen" ? item?.itemId : undefined;
+      await playRef(ref, role, wordId ? { label, wordId } : { itemId, label });
       setPlaying(currentPlayingRole());
     },
-    [emit, item],
+    [item],
   );
 
   const playSound = useCallback(
-    async (ref: string | null, _text: string, role: PlayRole) => {
+    async (ref: string | null, text: string, role: PlayRole) => {
       setPlaying(role);
-      await emit(ref, role);
+      await playRef(ref, role, { label: text });
       setPlaying(currentPlayingRole());
     },
     [emit],

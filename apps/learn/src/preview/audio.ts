@@ -3,7 +3,7 @@
 import { audioUrl } from "./api";
 import { track } from "./telemetry";
 
-export type PlayRole = "listen" | "stimulus" | "answer" | "chosen" | "abx_a" | "abx_b" | "abx_x" | "word" | "example" | "example_more" | "voice";
+export type PlayRole = "listen" | "stimulus" | "answer" | "chosen" | "abx_a" | "abx_b" | "abx_x" | "word" | "partner" | "example" | "example_more" | "voice";
 
 export type PlayOutcome = { ok: boolean; completed: boolean; playedMs: number; reason: string | null };
 
@@ -43,7 +43,8 @@ export function playRef(
   const base = {
     role,
     itemId: context.itemId ?? null,
-    label: context.label ? context.label.slice(0, 120) : null,
+    // 글자 단위로 잘라 이모지 같은 두 칸 문자가 반쪽으로 남지 않게 한다.
+    label: context.label ? Array.from(context.label).slice(0, 120).join("") : null,
     ...(context.wordId ? { wordId: context.wordId } : {}),
   };
   if (!ref) {

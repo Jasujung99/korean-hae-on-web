@@ -71,9 +71,16 @@ export function CanvasWords() {
   }
 
   const busy = practice.playing !== null;
-  const play = (key: string, ref: string | null, role: "word" | "example" | "example_more", label: string) => {
+  // 소리 기록에는 그 소리의 낱말 id를 남긴다. 기본은 열린 카드, 2단계 미리 듣기는 그 낱말.
+  const play = (
+    key: string,
+    ref: string | null,
+    role: "word" | "partner" | "example" | "example_more",
+    label: string,
+    targetWordId: string = word.id,
+  ) => {
     setActive(key);
-    void practice.playRole(ref, role, label, word.id).finally(() => {
+    void practice.playRole(ref, role, label, targetWordId).finally(() => {
       setActive((current) => (current === key ? null : current));
     });
   };
@@ -151,7 +158,7 @@ export function CanvasWords() {
                     key={`${partner.consonant}-${partner.word}`}
                     type="button"
                     disabled={busy || !partner.audioRef}
-                    onClick={() => play(key, partner.audioRef, "word", partner.word)}
+                    onClick={() => play(key, partner.audioRef, "partner", partner.word)}
                   >
                     <b>{partner.consonant}</b> {partner.word}
                     {on ? " · 듣는 중" : partner.audioRef ? "" : " · 음원 준비 중"}
@@ -223,10 +230,10 @@ export function CanvasWords() {
               <button
                 type="button"
                 className="c-link"
-                onClick={() => void practice.playRole(row.audioRef, "example_more", row.text, word.id)}
+                onClick={() => play(`more:${row.key}`, row.audioRef, "example_more", row.text)}
                 disabled={busy || !row.audioRef}
               >
-                {row.audioRef ? "이 예문 듣기" : "예문 음원 준비 중"}
+                {listening(`more:${row.key}`) ? "이 예문 듣는 중" : row.audioRef ? "이 예문 듣기" : "예문 음원 준비 중"}
               </button>
             </div>
           ))}
@@ -263,7 +270,7 @@ export function CanvasWords() {
                         key={row.id}
                         type="button"
                         disabled={busy || !row.wordAudioRef}
-                        onClick={() => play(key, row.wordAudioRef, "word", row.word)}
+                        onClick={() => play(key, row.wordAudioRef, "word", row.word, row.id)}
                       >
                         <b>{row.consonant}</b> {row.word}
                         {listening(key) ? " · 듣는 중" : row.wordAudioRef ? "" : " · 음원 준비 중"}
