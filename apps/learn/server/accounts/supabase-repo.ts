@@ -1,7 +1,7 @@
 // Supabase(PostgREST) 저장소. 같은 origin 학습 서버만 secret 키로 부른다. 키는 환경 변수로만 받고 남기지 않는다.
 // phoneme_* 표는 RLS가 켜져 있고 브라우저 키로는 접근할 수 없다.
 import type { StoredEvent } from "../preview/store.ts";
-import { DICT_LANGUAGES, type AccountsRepo, type ClaimStatus, type DictLanguage, type InvitationRow, type LearnerRow, type SessionRow } from "./repo.ts";
+import { DICT_LANGUAGES, type AccountsRepo, type ClaimStatus, type DictLanguage, type InvitationRow, type LearnerNoteRow, type LearnerRow, type SessionRow } from "./repo.ts";
 
 export type DbConfig = { url: string; secretKey: string };
 
@@ -41,7 +41,7 @@ function learnerFrom(row: Row): LearnerRow {
     teacherId: String(row.teacher_id),
     nickname: String(row.nickname),
     classLabel: (row.class_label as string | null) ?? null,
-    homeLanguage: row.home_language === "ru" ? "ru" : null,
+    homeLanguage: homeLanguageFrom(row.home_language),
     dictLanguages: dictLanguagesFrom(row.dict_languages),
     uiStyle: row.ui_style === "proto" ? "proto" : "canvas",
     practiceVoice: String(row.practice_voice ?? "charon"),
@@ -51,6 +51,25 @@ function learnerFrom(row: Row): LearnerRow {
     status: row.status === "archived" ? "archived" : "active",
     isTest: row.is_test === true,
     createdAt: String(row.created_at),
+  };
+}
+
+/** 옛 값 'ru'는 화면에 보이던 이름으로 읽는다. 빈 글자는 null. */
+function homeLanguageFrom(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  if (!text) return null;
+  return text === "ru" ? "러시아어" : text;
+}
+
+function noteFrom(row: Row): LearnerNoteRow {
+  return {
+    id: String(row.id),
+    learnerId: String(row.learner_id),
+    teacherId: (row.teacher_id as string | null) ?? null,
+    body: String(row.body ?? ""),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at ?? row.created_at),
   };
 }
 
@@ -96,6 +115,9 @@ const LEARNER_FIELDS: Record<string, string> = {
   itemKind: "item_kind",
   exampleReading: "example_reading",
 };
+
+/** 표준 UUID 모양만 받는다. 모양이 틀린 id는 DB까지 보내지 않고 '없음'으로 처리한다(400·500 대신 404). */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const inList = (ids: string[]) => `in.(${ids.map((id) => encodeURIComponent(id)).join(",")})`;
 
@@ -148,7 +170,7 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
       return rows.map(learnerFrom);
     },
     async learner(id) {
-      if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+      if (!UUID.test(id)) return null;
       const rows = await call("GET", `phoneme_learners?id=eq.${id}`);
       return rows[0] ? learnerFrom(rows[0]) : null;
     },
@@ -169,6 +191,7 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
       return learnerFrom(rows[0] as Row);
     },
     async updateLearner(id, patch) {
+      if (!UUID.test(id)) return null;
       const body: Row = { updated_at: nowIso() };
       for (const [key, column] of Object.entries(LEARNER_FIELDS)) {
         if (key in patch) body[column] = (patch as Row)[key];
@@ -178,15 +201,39 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
       return rows[0] ? learnerFrom(rows[0]) : null;
     },
     async setLearnerStatus(id, status) {
-      if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+      if (!UUID.test(id)) return null;
       const rows = await call("PATCH", `phoneme_learners?id=eq.${id}`, { status, updated_at: nowIso() }, "return=representation");
       return rows[0] ? learnerFrom(rows[0]) : null;
     },
     async deleteLearner(id) {
-      if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
+      if (!UUID.test(id)) return false;
       // 초대·기기 세션·학습 기록은 외래 키의 on delete cascade로 함께 지워진다.
       const rows = await call("DELETE", `phoneme_learners?id=eq.${id}`, undefined, "return=representation");
       return rows.length > 0;
+    },
+    async notes(learnerId) {
+      if (!UUID.test(learnerId)) return [];
+      const rows = await call("GET", `phoneme_learner_notes?learner_id=eq.${learnerId}&order=created_at.desc,id.desc`);
+      return rows.map(noteFrom);
+    },
+    async addNote(learnerId, teacherId, body) {
+      const rows = await call(
+        "POST",
+        "phoneme_learner_notes",
+        { learner_id: learnerId, teacher_id: teacherId, body },
+        "return=representation",
+      );
+      return noteFrom(rows[0] as Row);
+    },
+    async updateNote(learnerId, noteId, body) {
+      if (!UUID.test(learnerId) || !UUID.test(noteId)) return null;
+      const rows = await call(
+        "PATCH",
+        `phoneme_learner_notes?id=eq.${noteId}&learner_id=eq.${learnerId}`,
+        { body, updated_at: nowIso() },
+        "return=representation",
+      );
+      return rows[0] ? noteFrom(rows[0]) : null;
     },
     async createInvitation(learnerId, teacherId, tokenHash, expiresAt) {
       await this.revokeOpenInvitations(learnerId);

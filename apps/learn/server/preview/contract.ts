@@ -329,7 +329,8 @@ export type TeacherLearnerRow = {
   id: string;
   nickname: string;
   classLabel: string | null;
-  homeLanguage: "ru" | null;
+  /** 선생님이 적은 모어. 비어 있으면 null. */
+  homeLanguage: string | null;
   dictLanguages: DictLanguage[];
   isTest: boolean;
   /** active = 진행 중, archived = 종료함(링크·기기 연결이 끊기고 기록은 남음) */
@@ -338,6 +339,9 @@ export type TeacherLearnerRow = {
   devices: number;
   summary: LearnerSummary;
 };
+
+/** 선생님 메모(학습자에게 보이지 않음). 새것이 앞에 온다. */
+export type TeacherNoteView = { id: string; body: string; createdAt: string; updatedAt: string };
 
 export type TeacherView = { teacher: { displayName: string }; inviteOrigin: string; learners: TeacherLearnerRow[] };
 

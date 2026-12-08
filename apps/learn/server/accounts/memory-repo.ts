@@ -1,7 +1,7 @@
 // 시험용 메모리 저장소. Supabase 구현과 같은 규칙(초대 일회성, 재시도 복구, 이벤트 중복 제거)을 지킨다.
 import { randomUUID } from "node:crypto";
 import type { StoredEvent } from "../preview/store.ts";
-import type { AccountsRepo, InvitationRow, LearnerRow, SessionRow } from "./repo.ts";
+import type { AccountsRepo, InvitationRow, LearnerNoteRow, LearnerRow, SessionRow } from "./repo.ts";
 
 type Invitation = InvitationRow & { tokenHash: string; claimKeyHash: string | null; deviceSessionId: string | null };
 type Device = SessionRow & { tokenHash: string };
@@ -15,6 +15,7 @@ export function createMemoryRepo(options: { now?: () => Date; teachers?: Array<{
   const teacherSessions: Device[] = [];
   const events = new Map<string, StoredEvent[]>();
   const settings = new Map<string, unknown>();
+  const notes: LearnerNoteRow[] = [];
   const iso = () => now().toISOString();
 
   const repo: AccountsRepo & { addTeacher(userId: string, displayName: string): void } = {
@@ -74,7 +75,31 @@ export function createMemoryRepo(options: { now?: () => Date; teachers?: Array<{
         if (devices[index]?.ownerId === id) devices.splice(index, 1);
       }
       events.delete(id);
+      for (let index = notes.length - 1; index >= 0; index -= 1) {
+        if (notes[index]?.learnerId === id) notes.splice(index, 1);
+      }
       return true;
+    },
+    async notes(learnerId) {
+      // 같은 시각이면 나중에 넣은 것이 앞(Supabase의 created_at desc, id desc와 같은 뜻으로 맞춘다).
+      return notes
+        .filter((row) => row.learnerId === learnerId)
+        .reverse()
+        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
+        .map((row) => ({ ...row }));
+    },
+    async addNote(learnerId, teacherId, body) {
+      const at = iso();
+      const row: LearnerNoteRow = { id: randomUUID(), learnerId, teacherId, body, createdAt: at, updatedAt: at };
+      notes.push(row);
+      return { ...row };
+    },
+    async updateNote(learnerId, noteId, body) {
+      const row = notes.find((note) => note.id === noteId && note.learnerId === learnerId);
+      if (!row) return null;
+      row.body = body;
+      row.updatedAt = iso();
+      return { ...row };
     },
     async createInvitation(learnerId, _teacherId, tokenHash, expiresAt) {
       await repo.revokeOpenInvitations(learnerId);

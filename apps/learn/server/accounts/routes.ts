@@ -24,6 +24,7 @@ import type {
   MeView,
   PracticeVoiceView,
   TeacherLearnerRow,
+  TeacherNoteView,
   TeacherView,
   VoicesView,
 } from "../preview/contract.ts";
@@ -32,7 +33,7 @@ import { buildInventory } from "../preview/inventory.ts";
 import { detail, summarize } from "../preview/observe.ts";
 import { createSharedAttemptLimiter, deviceTokenFor, makeHasher, randomToken, type TeacherAuth } from "./auth.ts";
 import { createEventCache } from "./events.ts";
-import { isLive, parseDictLanguages, type AccountsRepo, type InvitationRow, type LearnerRow } from "./repo.ts";
+import { isLive, parseDictLanguages, type AccountsRepo, type InvitationRow, type LearnerNoteRow, type LearnerRow } from "./repo.ts";
 
 export const DEVICE_COOKIE = "learn_device";
 export const TEACHER_COOKIE = "learn_teacher";
@@ -41,7 +42,7 @@ const DEVICE_TTL_MS = 30 * 24 * 60 * 60_000;
 const TEACHER_TTL_MS = 12 * 60 * 60_000;
 const TOKEN = /^[A-Za-z0-9_-]{20,128}$/;
 const CLAIM_KEY = /^[A-Za-z0-9-]{16,64}$/;
-const LANGUAGE_LABEL = { ru: "러시아어" } as const;
+const NOTE_MAX = 2000;
 const DICT_LABEL = { ru: "Русский", en: "English", es: "Español", fr: "Français" } as const;
 
 export type AccountsDeps = {
@@ -92,6 +93,25 @@ function cleanText(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
   const text = value.replace(/[\u0000-\u001f\u007f]/g, "").trim();
   return text.length >= 1 && text.length <= max ? text : null;
+}
+
+/** 모어: 비우면 null, 1~40자. undefined는 틀린 값. */
+/** 짝 없는 서로게이트(깨진 UTF-16)는 DB가 받지 못하므로 미리 거른다. */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+function homeLanguageInput(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== "string" || LONE_SURROGATE.test(value)) return undefined;
+  const text = value.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  if (!text) return null;
+  return text.length <= 40 ? text : undefined;
+}
+
+/** 메모 본문: 줄바꿈은 살리고 다른 제어 문자는 뺀다. 1~2000자. */
+function noteText(value: unknown): string | null {
+  if (typeof value !== "string" || LONE_SURROGATE.test(value)) return null;
+  const text = value.replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim();
+  return text.length >= 1 && text.length <= NOTE_MAX ? text : null;
 }
 
 /** 운영은 Cloudflare가 넣는 주소, 로컬 Node는 프록시 헤더나 "local". */
@@ -444,11 +464,13 @@ export function createAccountRoutes(deps: AccountsDeps) {
     // 사전 언어를 보내지 않으면 러시아어 하나.
     const dictLanguages = body?.dictLanguages === undefined ? ["ru" as const] : parseDictLanguages(body.dictLanguages);
     if (!dictLanguages) return c.json({ error: "invalid_dict_languages" }, 400);
+    const homeLanguage = body?.homeLanguage === undefined ? null : homeLanguageInput(body.homeLanguage);
+    if (homeLanguage === undefined) return c.json({ error: "invalid_home_language" }, 400);
     const learner = await repo.createLearner({
       teacherId: c.get("teacherId"),
       nickname,
       classLabel,
-      homeLanguage: body?.homeLanguage === "ru" ? "ru" : null,
+      homeLanguage,
       dictLanguages,
       isTest: body?.isTest === true,
     });
@@ -476,7 +498,11 @@ export function createAccountRoutes(deps: AccountsDeps) {
       patch.nickname = nickname;
     }
     if ("classLabel" in body) patch.classLabel = body.classLabel === "" || body.classLabel === null ? null : cleanText(body.classLabel, 40);
-    if (body.homeLanguage === "ru" || body.homeLanguage === null) patch.homeLanguage = body.homeLanguage;
+    if ("homeLanguage" in body) {
+      const homeLanguage = homeLanguageInput(body.homeLanguage);
+      if (homeLanguage === undefined) return c.json({ error: "invalid_home_language" }, 400);
+      patch.homeLanguage = homeLanguage;
+    }
     if (body.dictLanguages !== undefined) {
       const dictLanguages = parseDictLanguages(body.dictLanguages);
       if (!dictLanguages) return c.json({ error: "invalid_dict_languages" }, 400);
@@ -485,6 +511,36 @@ export function createAccountRoutes(deps: AccountsDeps) {
     if (body.itemKind === "word" || body.itemKind === "pseudo") patch.itemKind = body.itemKind;
     await repo.updateLearner(learner.id, patch);
     return c.json({ ok: true });
+  });
+
+  // 선생님 메모. 담당 학습자 것만 읽고 쓴다. 학습자 API로는 보내지 않는다.
+  const noteView = (row: LearnerNoteRow): TeacherNoteView => ({ id: row.id, body: row.body, createdAt: row.createdAt, updatedAt: row.updatedAt });
+
+  teacher.get("/learners/:id/notes", async (c) => {
+    const id = c.req.param("id");
+    if (id === EXAMPLE_LEARNER.id) return c.json({ notes: [] });
+    const learner = await ownLearner(c.get("teacherId"), id);
+    if (!learner) return c.json({ error: "not_found" }, 404);
+    return c.json({ notes: (await repo.notes(learner.id)).map(noteView) });
+  });
+
+  teacher.post("/learners/:id/notes", async (c) => {
+    const learner = await ownLearner(c.get("teacherId"), c.req.param("id"));
+    if (!learner) return c.json({ error: "not_found" }, 404);
+    const body = noteText((await readJson(c))?.body);
+    if (!body) return c.json({ error: "note_required" }, 400);
+    const note = await repo.addNote(learner.id, c.get("teacherId"), body);
+    return c.json({ note: noteView(note) }, 201);
+  });
+
+  teacher.post("/learners/:id/notes/:noteId", async (c) => {
+    const learner = await ownLearner(c.get("teacherId"), c.req.param("id"));
+    if (!learner) return c.json({ error: "not_found" }, 404);
+    const body = noteText((await readJson(c))?.body);
+    if (!body) return c.json({ error: "note_required" }, 400);
+    const note = await repo.updateNote(learner.id, c.req.param("noteId"), body);
+    if (!note) return c.json({ error: "not_found" }, 404);
+    return c.json({ note: noteView(note) });
   });
 
   teacher.post("/learners/:id/invitations", async (c) => {
@@ -613,7 +669,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
 }
 
 function summaryBase(learner: LearnerRow) {
-  const home = learner.homeLanguage ? LANGUAGE_LABEL[learner.homeLanguage] : "모어 미기록";
+  const home = learner.homeLanguage ?? "모어 미기록";
   return {
     id: learner.id,
     name: learner.isTest ? `${learner.nickname} (시험)` : learner.nickname,

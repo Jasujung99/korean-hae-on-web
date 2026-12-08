@@ -42,13 +42,19 @@ function DictOptions({ except }: { except?: DictLanguage }) {
 
 function useTeacherView() {
   const [state, setState] = useState<GateState>({ kind: "loading" });
+  // 연달아 다시 받을 때 늦게 도착한 옛 응답이 새 목록을 덮지 않도록 마지막 요청만 반영한다.
+  const latest = useRef(0);
   const load = useCallback(() => {
+    const ticket = ++latest.current;
     teacherApi
       .learners()
-      .then((view) => setState({ kind: "ready", view }))
-      .catch((error: unknown) =>
-        setState(error instanceof PreviewApiError && error.status === 401 ? { kind: "login" } : { kind: "error" }),
-      );
+      .then((view) => {
+        if (ticket === latest.current) setState({ kind: "ready", view });
+      })
+      .catch((error: unknown) => {
+        if (ticket !== latest.current) return;
+        setState(error instanceof PreviewApiError && error.status === 401 ? { kind: "login" } : { kind: "error" });
+      });
   }, []);
   useEffect(() => {
     load();
@@ -172,7 +178,7 @@ function IssuedLink({ issued, nickname, onClose }: { issued: InviteIssued; nickn
 function AddLearner({ onAdded }: { onAdded: () => void }) {
   const [nickname, setNickname] = useState("");
   const [classLabel, setClassLabel] = useState("");
-  const [homeLanguage, setHomeLanguage] = useState<"ru" | "">("ru");
+  const [homeLanguage, setHomeLanguage] = useState("");
   const [dict1, setDict1] = useState<DictLanguage>("ru");
   const [dict2, setDict2] = useState<DictLanguage | "">("");
   const [isTest, setIsTest] = useState(false);
@@ -191,13 +197,13 @@ function AddLearner({ onAdded }: { onAdded: () => void }) {
       await teacherApi.addLearner({
         nickname: nickname.trim(),
         classLabel: classLabel.trim(),
-        homeLanguage: homeLanguage || null,
+        homeLanguage: homeLanguage.trim() || null,
         dictLanguages: dictPair(dict1, dict2),
         isTest,
       });
       setNickname("");
       setClassLabel("");
-      setHomeLanguage("ru");
+      setHomeLanguage("");
       setDict1("ru");
       setDict2("");
       setIsTest(false);
@@ -221,10 +227,7 @@ function AddLearner({ onAdded }: { onAdded: () => void }) {
       </label>
       <label className="acct-field">
         <span>모어</span>
-        <select value={homeLanguage} onChange={(event) => setHomeLanguage(event.target.value === "ru" ? "ru" : "")}>
-          <option value="ru">러시아어</option>
-          <option value="">기록 안 함</option>
-        </select>
+        <input value={homeLanguage} maxLength={40} onChange={(event) => setHomeLanguage(event.target.value)} placeholder="적지 않음" />
       </label>
       <label className="acct-field">
         <span>사전 1</span>
@@ -428,6 +431,79 @@ function ManageMenu({
   );
 }
 
+/** 모어 칸: 자유 입력 + 저장. 비우고 저장하면 '모어 미기록'. */
+function HomeLanguageCell({
+  nickname,
+  saved,
+  disabled,
+  onSave,
+}: {
+  nickname: string;
+  saved: string | null;
+  disabled: boolean;
+  onSave: (homeLanguage: string | null) => Promise<boolean>;
+}) {
+  const [draft, setDraft] = useState(saved ?? "");
+  // 이 칸이 알고 있는 저장값. 저장에 성공하면 목록을 다시 받기 전에 바로 바꿔 둔다.
+  const [committed, setCommitted] = useState(saved ?? "");
+  const committedRef = useRef(saved ?? "");
+  const saving = useRef(false);
+  const [note, setNote] = useState<"saved" | "cleared" | null>(null);
+  const dirty = draft.trim() !== committed;
+  // 목록을 다시 받아 저장값이 바뀌면, 고치는 중이 아닐 때(입력이 이전 저장값과 같을 때)만 입력 칸을 맞춘다.
+  useEffect(() => {
+    const next = saved ?? "";
+    const before = committedRef.current;
+    if (next === before) return;
+    committedRef.current = next;
+    setCommitted(next);
+    setDraft((current) => (current.trim() === before ? next : current));
+  }, [saved]);
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!dirty || disabled || saving.current) return;
+    const next = draft.trim();
+    saving.current = true;
+    try {
+      if (await onSave(next || null)) {
+        committedRef.current = next;
+        setCommitted(next);
+        setDraft((current) => (current.trim() === next ? next : current));
+        setNote(next ? "saved" : "cleared");
+      }
+    } finally {
+      saving.current = false;
+    }
+  };
+  return (
+    <form className="acct-inline-save" onSubmit={(event) => void save(event)} noValidate>
+      <div className="acct-inline-row">
+        <input
+          aria-label={`${nickname} 모어`}
+          value={draft}
+          maxLength={40}
+          disabled={disabled}
+          placeholder="적지 않음"
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setNote(null);
+          }}
+        />
+        <button type="submit" className="acct-inline-btn" disabled={disabled || !dirty}>
+          저장
+        </button>
+      </div>
+      {dirty ? (
+        <small className="acct-sub">저장하지 않은 변경</small>
+      ) : note === "saved" ? (
+        <small className="acct-sub">방금 저장했어요</small>
+      ) : note === "cleared" ? (
+        <small className="acct-sub">지웠어요 · 모어 미기록</small>
+      ) : null}
+    </form>
+  );
+}
+
 function RosterRow({
   row,
   onChanged,
@@ -440,11 +516,12 @@ function RosterRow({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const archived = isArchived(row);
-  const run = async (work: () => Promise<unknown>) => {
+  const run = async (work: () => Promise<unknown>): Promise<boolean> => {
     setBusy(true);
     setMessage(null);
     try {
       await work();
+      return true;
     } catch (error) {
       setMessage(
         error instanceof PreviewApiError && error.code === "learner_archived"
@@ -453,6 +530,7 @@ function RosterRow({
             ? "진행 중인 학습자는 먼저 종료해야 지울 수 있어요."
             : "처리하지 못했어요. 다시 시도해 주세요.",
       );
+      return false;
     } finally {
       setBusy(false);
       onChanged();
@@ -522,18 +600,12 @@ function RosterRow({
         {row.classLabel ? <small className="acct-sub">{row.classLabel}</small> : null}
       </th>
       <td data-label="모어">
-        <select
-          aria-label={`${row.nickname} 모어`}
-          value={row.homeLanguage ?? ""}
+        <HomeLanguageCell
+          nickname={row.nickname}
+          saved={row.homeLanguage}
           disabled={busy || archived}
-          onChange={(event) => {
-            const homeLanguage = event.target.value === "ru" ? "ru" : null;
-            confirmChange("모어", homeLanguage ? "러시아어" : "기록 안 함", () => teacherApi.updateLearner(row.id, { homeLanguage }));
-          }}
-        >
-          <option value="ru">러시아어</option>
-          <option value="">기록 안 함</option>
-        </select>
+          onSave={(homeLanguage) => run(() => teacherApi.updateLearner(row.id, { homeLanguage }))}
+        />
       </td>
       <td data-label="사전 언어">
         <select

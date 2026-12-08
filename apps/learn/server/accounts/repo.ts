@@ -15,7 +15,8 @@ export type LearnerRow = {
   teacherId: string;
   nickname: string;
   classLabel: string | null;
-  homeLanguage: "ru" | null;
+  /** 선생님이 적은 모어(1~40자). 비어 있으면 null. */
+  homeLanguage: string | null;
   dictLanguages: DictLanguage[];
   uiStyle: UiStyle;
   practiceVoice: string;
@@ -34,9 +35,19 @@ export type NewLearner = {
   teacherId: string;
   nickname: string;
   classLabel: string | null;
-  homeLanguage: "ru" | null;
+  homeLanguage: string | null;
   dictLanguages: DictLanguage[];
   isTest: boolean;
+};
+
+/** 선생님 메모. 학습자에게는 보내지 않는다. */
+export type LearnerNoteRow = {
+  id: string;
+  learnerId: string;
+  teacherId: string | null;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type InvitationRow = {
@@ -78,6 +89,12 @@ export type AccountsRepo = {
   setLearnerStatus(id: string, status: LearnerRow["status"]): Promise<LearnerRow | null>;
   /** 학습자 한 줄을 지운다. 초대·기기 세션·학습 기록도 함께 사라진다(DB는 on delete cascade). */
   deleteLearner(id: string): Promise<boolean>;
+
+  /** 선생님 메모. 새것이 앞에 온다. */
+  notes(learnerId: string): Promise<LearnerNoteRow[]>;
+  addNote(learnerId: string, teacherId: string, body: string): Promise<LearnerNoteRow>;
+  /** 같은 학습자의 메모만 고친다. 없으면 null. */
+  updateNote(learnerId: string, noteId: string, body: string): Promise<LearnerNoteRow | null>;
 
   /** 같은 학습자의 쓰지 않은 이전 초대를 폐기하고 새 초대를 만든다. */
   createInvitation(learnerId: string, teacherId: string, tokenHash: string, expiresAt: string): Promise<InvitationRow>;

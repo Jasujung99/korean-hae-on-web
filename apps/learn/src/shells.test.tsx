@@ -110,7 +110,7 @@ const teacherView: TeacherView = {
       id: "learner-1",
       nickname: "알렉세이",
       classLabel: null,
-      homeLanguage: "ru",
+      homeLanguage: "러시아어",
       dictLanguages: ["ru"],
       isTest: false,
       status: "active",
@@ -129,7 +129,7 @@ const lifecycleView: TeacherView = {
       id: "learner-2",
       nickname: "시험 마리아",
       classLabel: null,
-      homeLanguage: "ru",
+      homeLanguage: "러시아어",
       dictLanguages: ["en"],
       isTest: true,
       status: "active",
@@ -141,7 +141,7 @@ const lifecycleView: TeacherView = {
       id: "learner-3",
       nickname: "보리스",
       classLabel: "화목 저녁반",
-      homeLanguage: "ru",
+      homeLanguage: "러시아어",
       dictLanguages: ["ru"],
       isTest: false,
       status: "archived",
@@ -540,6 +540,7 @@ describe("stage 1 shells", () => {
       "GET /api/me": unauthorized,
       "GET /api/teacher/learners": teacherView,
       "GET /api/teacher/learners/learner-1": { detail: previewDetail },
+      "GET /api/teacher/learners/learner-1/notes": { notes: [{ id: "note-1", body: "ㅈ·ㅊ 헷갈림", createdAt: "2026-12-08T09:00:00Z", updatedAt: "2026-12-08T09:00:00Z" }] },
     });
     renderAt("/teach/detail?learner=learner-1", true);
     expect(await screen.findByRole("heading", { level: 2, name: "알렉세이" })).toBeInTheDocument();
@@ -549,6 +550,8 @@ describe("stage 1 shells", () => {
     const table = screen.getByRole("table", { name: /듣고 세 소리 고르기 · 모음 사이/ });
     expect(table.querySelectorAll("td")).toHaveLength(9);
     expect(screen.getByText("김해온 선생님")).toBeInTheDocument();
+    expect(await screen.findByText("ㅈ·ㅊ 헷갈림")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "메모 추가" })).toBeEnabled();
   });
 
   it("lets the teacher add learners and make invitation links", async () => {

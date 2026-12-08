@@ -25,6 +25,7 @@ import type {
   MeView,
   SessionView,
   TeacherContentView,
+  TeacherNoteView,
   TeacherView,
   ReplaceMarkView,
   TtsUsageView,
@@ -110,7 +111,7 @@ export const accountApi = {
 export type NewLearnerInput = {
   nickname: string;
   classLabel: string;
-  homeLanguage: "ru" | null;
+  homeLanguage: string | null;
   dictLanguages: DictLanguage[];
   isTest: boolean;
 };
@@ -122,9 +123,17 @@ export const teacherApi = {
   learners: () => getJson<TeacherView>("/api/teacher/learners"),
   addLearner: (input: NewLearnerInput) => postJson<{ id: string }>("/api/teacher/learners", input),
   learner: (id: string) => getJson<{ detail: LearnerDetail }>(`/api/teacher/learners/${encodeURIComponent(id)}`),
+  notes: (id: string) => getJson<{ notes: TeacherNoteView[] }>(`/api/teacher/learners/${encodeURIComponent(id)}/notes`),
+  addNote: (id: string, body: string) =>
+    postJson<{ note: TeacherNoteView }>(`/api/teacher/learners/${encodeURIComponent(id)}/notes`, { body }),
+  updateNote: (id: string, noteId: string, body: string) =>
+    postJson<{ note: TeacherNoteView }>(
+      `/api/teacher/learners/${encodeURIComponent(id)}/notes/${encodeURIComponent(noteId)}`,
+      { body },
+    ),
   updateLearner: (
     id: string,
-    patch: Partial<{ nickname: string; classLabel: string; homeLanguage: "ru" | null; dictLanguages: DictLanguage[]; itemKind: ItemKind }>,
+    patch: Partial<{ nickname: string; classLabel: string; homeLanguage: string | null; dictLanguages: DictLanguage[]; itemKind: ItemKind }>,
   ) => postJson<{ ok: boolean }>(`/api/teacher/learners/${encodeURIComponent(id)}/settings`, patch),
   invite: (id: string) => postJson<InviteIssued>(`/api/teacher/learners/${encodeURIComponent(id)}/invitations`, {}),
   revokeInvites: (id: string) =>

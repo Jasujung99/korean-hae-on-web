@@ -160,6 +160,124 @@
   font: var(--text-doc-body);
 }
 
+/* 선생님 메모: 이름·메타 줄 아래, 수치 위. 날짜별로 쌓이고 새것이 위. */
+.tc-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.tc-notes-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+}
+
+.tc-notes-head h3 {
+  font: var(--text-doc-heading);
+}
+
+.tc-notes-head small,
+.tc-notes-empty,
+.tc-notes-list time {
+  color: var(--ink-muted);
+  font: var(--text-doc-label);
+}
+
+.tc-notes-add {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+.tc-notes textarea {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font: var(--text-doc-body);
+  font-size: 15px;
+  resize: vertical;
+}
+
+.tc-notes-add button {
+  flex: 0 0 auto;
+}
+
+.tc-notes-message {
+  color: var(--ink);
+  font: var(--text-doc-label);
+}
+
+.tc-notes-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tc-notes-list li {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: baseline;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
+
+.tc-notes-list li > p {
+  font: var(--text-doc-body);
+  font-size: 15px;
+  white-space: pre-wrap;
+}
+
+.tc-notes-edit {
+  display: contents;
+}
+
+.tc-notes-actions {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.tc-notes-link {
+  min-height: 32px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-bottom: 1px solid var(--olive);
+  border-radius: 0;
+  color: var(--olive);
+  font-size: 14px;
+}
+
+@media (max-width: 640px) {
+  .tc-notes {
+    padding: var(--space-4);
+  }
+
+  .tc-notes-add {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tc-notes-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .tc-notes-list li > p,
+  .tc-notes-list li textarea {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
 /* 번호 붙은 구획 */
 .tc-section {
   display: flex;
