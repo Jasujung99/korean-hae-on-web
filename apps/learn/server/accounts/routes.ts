@@ -30,7 +30,8 @@ import type {
 } from "../preview/contract.ts";
 import { exampleDetail, EXAMPLE_LEARNER } from "../preview/example.ts";
 import { buildInventory } from "../preview/inventory.ts";
-import { detail, summarize } from "../preview/observe.ts";
+import { detail, firstAnswers, summarize } from "../preview/observe.ts";
+import { wordActivity } from "../preview/observe-words.ts";
 import { createSharedAttemptLimiter, deviceTokenFor, makeHasher, randomToken, type TeacherAuth } from "./auth.ts";
 import { createEventCache } from "./events.ts";
 import { isLive, parseDictLanguages, type AccountsRepo, type InvitationRow, type LearnerNoteRow, type LearnerRow } from "./repo.ts";
@@ -483,7 +484,9 @@ export function createAccountRoutes(deps: AccountsDeps) {
     const learner = await ownLearner(c.get("teacherId"), id);
     if (!learner) return c.json({ error: "not_found" }, 404);
     const events = (await learnerStore(learner.id)).all();
-    return c.json({ detail: detail(summarize(summaryBase(learner), events), events) });
+    const { snapshot } = await resolveContent();
+    const words = wordActivity(snapshot, events, firstAnswers(events), now());
+    return c.json({ detail: detail(summarize(summaryBase(learner), events), events, words) });
   });
 
   teacher.post("/learners/:id/settings", async (c) => {
