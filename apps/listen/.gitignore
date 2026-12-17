@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.preview-data/
+.wrangler/
+.env
+.env.*
+!.env.example

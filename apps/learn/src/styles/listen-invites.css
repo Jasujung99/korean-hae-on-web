@@ -1,0 +1,83 @@
+/* 콘텐츠 화면 '해온 듣기 초대'(ListenInvites.tsx). 접두사 lsn- */
+
+.lsn-section {
+  margin-top: var(--space-6);
+}
+
+.lsn-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.lsn-add .acct-field {
+  flex: 1 1 240px;
+  max-width: 360px;
+}
+
+.lsn-table-wrap {
+  overflow-x: auto;
+}
+
+.lsn-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+.lsn-table th,
+.lsn-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.lsn-table thead th {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.lsn-table tbody th {
+  font-weight: 500;
+}
+
+.lsn-table tr.lsn-off th,
+.lsn-table tr.lsn-off td {
+  color: var(--ink-muted);
+}
+
+.lsn-used {
+  display: block;
+  white-space: nowrap;
+}
+
+.lsn-meter {
+  display: block;
+  width: 120px;
+  height: 4px;
+  margin-top: var(--space-1);
+  border-radius: 2px;
+  background: var(--wash-sage);
+}
+
+.lsn-meter i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--olive);
+}
+
+.lsn-actions {
+  white-space: nowrap;
+}
+
+.lsn-ask {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

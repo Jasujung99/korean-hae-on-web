@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { supabaseTeacherAuth } from "../accounts/auth.ts";
 import type { AccountsDeps } from "../accounts/routes.ts";
 import { createSupabaseRepo } from "../accounts/supabase-repo.ts";
+import { createSupabaseListenInviteRepo } from "../listen-invites.ts";
 import type { LearnConfig } from "../config.ts";
 import { createLocalAudioStore } from "../content/local-audio-store.ts";
 import { createSupabaseContentRepo } from "../content/supabase-repo.ts";
@@ -27,5 +28,7 @@ export function accountsDeps(appRoot: string, config: LearnConfig): AccountsDeps
     secureCookies,
     dictReview: config.screenPreview,
     ttsApiKey: config.ttsApiKey ?? null,
+    listenInvites: createSupabaseListenInviteRepo({ url: db.dbUrl, secretKey: db.secretKey }),
+    listenOrigin: config.listenOrigin ?? null,
   };
 }

@@ -18,6 +18,7 @@ import { PreviewApiError, teacherApi } from "../../preview/api";
 import { usePractice } from "../../preview/PracticeContext";
 import { ScreenTitle } from "../../ui";
 import { formatDay } from "./format";
+import { ListenInvites } from "./ListenInvites";
 
 const CONTEXT_LABEL: Record<string, string> = {
   medial_vcv: "모음 사이",
@@ -1939,6 +1940,7 @@ export function ContentOpsScreen() {
           </p>
 
           {view.writable ? <ReleaseBar release={view.release} onPublished={load} /> : null}
+          {view.writable ? <ListenInvites /> : null}
         </>
       ) : null}
     </div>
