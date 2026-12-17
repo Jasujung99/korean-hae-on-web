@@ -38,7 +38,7 @@ function FailBox({ state, onRetry, onSkip }: { state: PartState; onRetry: () => 
     state.error === "busy"
       ? "요청이 몰렸어요. 잠시 뒤 다시 시도해 주세요."
       : state.error === "daily_limit"
-        ? "오늘 만들 수 있는 양이 다 찼어요. 내일 다시 들어 주세요."
+        ? "오늘 만들 수 있는 양이 다 찼어요. 한국 시간 오후 5시쯤 다시 채워져요."
         : "잠깐 연결이 끊겼을 수 있어요. 앞부분은 그대로 다시 들을 수 있어요.";
   return (
     <div className="ls-fail" role="alert">
@@ -65,7 +65,10 @@ export function ListenScreen(props: {
   cache: ClipCache;
   sample: SamplePlayer;
   pickerOpen: boolean;
+  /** '듣기'를 누를 때 깨워 둔 소리 요소(iOS) */
+  audio: HTMLAudioElement;
   onRemaining: (remaining: number) => void;
+  onLost: () => void;
   onEdit: () => void;
   onNew: () => void;
   onOpenPicker: () => void;
@@ -79,6 +82,8 @@ export function ListenScreen(props: {
         cache: props.cache,
         speak: (recipe, text, signal) => api.speak(recipe, text, signal),
         onRemaining: props.onRemaining,
+        onLost: props.onLost,
+        audio: props.audio,
         title: () => `해온 듣기 · ${nameRef.current}`,
       }),
   );
@@ -132,7 +137,7 @@ export function ListenScreen(props: {
   const preparedPct = total > 0 ? Math.max(playedPct, (prepared / total) * 100) : 0;
   const currentState = snap.states[snap.current];
   const failed = currentState?.status === "failed";
-  const showPause = snap.playing && !snap.waiting;
+  const showPause = snap.playing && !snap.waiting && !failed;
 
   const seekBar = (
     <div className="ls-progress">
@@ -165,7 +170,9 @@ export function ListenScreen(props: {
       <button type="button" className="ls-icon-btn is-mid" aria-label="15초 뒤로" onClick={() => player.seek(-15)}>
         −15
       </button>
-      <button type="button" className="ls-play is-main" aria-label={showPause ? "멈추기" : snap.waiting ? "준비하는 중, 멈추기" : "재생"} onClick={() => player.toggle()}>
+      <button type="button" className="ls-play is-main" aria-label={failed ? "다시 시도" : showPause ? "멈추기" : snap.waiting ? "준비하는 중, 멈추기" : "재생"}
+        onClick={() => (failed ? player.retry(snap.current) : player.toggle())}
+      >
         {snap.waiting ? <Spinner size={28} /> : showPause ? <PauseIcon size={20} /> : <PlayIcon size={20} />}
       </button>
       <button type="button" className="ls-icon-btn is-mid" aria-label="15초 앞으로" onClick={() => player.seek(15)}>

@@ -1,5 +1,5 @@
 // Supabase(PostgREST) 저장소. 이 앱 서버만 secret 키로 부른다. 키는 환경 변수로만 받고 남기지 않는다.
-// listen_* 표는 RLS가 켜져 있고 브라우저 키로는 읽을 수 없다(마이그레이션 20261217000000_listen_invites.sql).
+// listen_* 표는 RLS가 켜져 있고 브라우저 키로는 읽을 수 없다(마이그레이션 apps/learn/supabase/migrations/20261217120000_listen_invites.sql).
 import { parseRecipe, type Recipe, type SavedVoice } from "../shared/voices.ts";
 import type { InviteRow, ListenRepo } from "./repo.ts";
 
@@ -78,8 +78,8 @@ export function createSupabaseListenRepo(config: { url: string; secretKey: strin
       const rows = await call("GET", `listen_usage?select=chars&invite_id=eq.${inviteId}&month=eq.${encodeURIComponent(month)}&limit=1`);
       return Number(rows[0]?.chars ?? 0);
     },
-    async reserve(inviteId, month, chars) {
-      const rows = (await call("POST", "rpc/listen_reserve_chars", { p_invite: inviteId, p_month: month, p_chars: chars })) as unknown[];
+    async reserve(inviteId, epoch, month, chars) {
+      const rows = (await call("POST", "rpc/listen_reserve_chars", { p_invite: inviteId, p_epoch: epoch, p_month: month, p_chars: chars })) as unknown[];
       const value = Number(rows[0]);
       return Number.isFinite(value) && value >= 0 ? value : null;
     },
@@ -91,11 +91,16 @@ export function createSupabaseListenRepo(config: { url: string; secretKey: strin
       const rows = await call("GET", `listen_voices?select=id,name,recipe&invite_id=eq.${inviteId}&order=created_at.asc&limit=50`);
       return rows.map(voiceFrom).filter((row): row is SavedVoice => row !== null);
     },
-    async addVoice(inviteId, name, recipe: Recipe) {
-      const rows = (await call("POST", "rpc/listen_add_voice", { p_invite: inviteId, p_name: name, p_recipe: recipe })) as unknown[];
+    async addVoice(inviteId, epoch, name, recipe: Recipe) {
+      const rows = (await call("POST", "rpc/listen_add_voice", { p_invite: inviteId, p_epoch: epoch, p_name: name, p_recipe: recipe })) as unknown[];
       const row = rows[0];
       if (!row || typeof row !== "object") return null;
       return voiceFrom(row as Row);
+    },
+    async takeRequest(day, max) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+      const rows = (await call("POST", "rpc/listen_take_request", { p_day: day, p_max: max })) as unknown[];
+      return rows[0] === true;
     },
     async deleteVoice(inviteId, voiceId) {
       if (!UUID.test(inviteId) || !UUID.test(voiceId)) return false;

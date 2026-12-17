@@ -2,7 +2,7 @@
 // 링크 하나에 한 달 15,000자 한도와 저장한 목소리가 묶인다. 링크 원문은 만들 때 한 번만 보여 준다.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { ListenInviteView, ListenInvitesView } from "../../../server/listen-invites.ts";
-import { teacherApi } from "../../preview/api";
+import { PreviewApiError, teacherApi } from "../../preview/api";
 
 function formatWhen(iso: string | null): string {
   if (!iso) return "아직 안 씀";
@@ -117,7 +117,7 @@ export function ListenInvites() {
   const [failed, setFailed] = useState(false);
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState(false);
-  const [addFailed, setAddFailed] = useState(false);
+  const [addFailed, setAddFailed] = useState<false | "failed" | "too_many">(false);
   const [issued, setIssued] = useState<Issued | null>(null);
 
   const load = useCallback(() => {
@@ -145,8 +145,8 @@ export function ListenInvites() {
       setIssued({ label: result.invite.label, url: result.url, renewed: false });
       setLabel("");
       load();
-    } catch {
-      setAddFailed(true);
+    } catch (error) {
+      setAddFailed(error instanceof PreviewApiError && error.code === "too_many_invites" ? "too_many" : "failed");
     } finally {
       setBusy(false);
     }
@@ -186,7 +186,13 @@ export function ListenInvites() {
               링크 만들기
             </button>
           </form>
-          {addFailed ? <p className="acct-error">링크를 만들지 못했어요. 다시 눌러 주세요.</p> : null}
+          {addFailed ? (
+            <p className="acct-error">
+              {addFailed === "too_many"
+                ? "열어 둔 링크가 30개예요. 쓰지 않는 링크를 끊은 뒤 만들어 주세요."
+                : "링크를 만들지 못했어요. 다시 눌러 주세요."}
+            </p>
+          ) : null}
           {issued ? <IssuedLink issued={issued} onClose={() => setIssued(null)} /> : null}
 
           {view.invites.length === 0 ? (

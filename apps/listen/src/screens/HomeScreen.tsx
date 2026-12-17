@@ -212,7 +212,7 @@ export function SampleError({ code }: { code: string }) {
       : code === "busy"
         ? "요청이 몰렸어요. 잠시 뒤 다시 눌러 주세요."
         : code === "daily_limit"
-          ? "오늘 만들 수 있는 양이 다 찼어요. 내일 다시 들어 주세요."
+          ? "오늘 만들 수 있는 양이 다 찼어요. 한국 시간 오후 5시쯤 다시 채워져요."
           : "맛보기를 만들지 못했어요. 다시 눌러 주세요.";
   return (
     <p className="ls-hint ls-error" role="status">

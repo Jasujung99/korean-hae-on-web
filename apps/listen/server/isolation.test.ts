@@ -23,7 +23,9 @@ const isTest = (path: string) => /\.test\.tsx?$/.test(path);
 describe("listen app boundary", () => {
   const scanned = walk(listenRoot).filter((path) => /\.(ts|tsx|css|mjs|html|json|toml)$/.test(path) && !path.endsWith("package-lock.json"));
   const code = scanned.filter((path) => !isTest(path)).map((path) => readFileSync(path, "utf8"));
-  const client = scanned.filter((path) => path.includes(`${sep}src${sep}`) && !isTest(path)).map((path) => readFileSync(path, "utf8")).join("\n");
+  // 브라우저 번들에 들어가는 곳: src/, shared/, index.html
+  const inBrowser = (path: string) => path.includes(`${sep}src${sep}`) || path.includes(`${sep}shared${sep}`) || path.endsWith(`${sep}index.html`);
+  const client = scanned.filter((path) => inBrowser(path) && !isTest(path)).map((path) => readFileSync(path, "utf8")).join("\n");
 
   it("keeps keys, the TTS host and the DB out of the browser code", () => {
     expect(client).not.toMatch(/GEMINI_API_KEY|generativelanguage|gemini/i);

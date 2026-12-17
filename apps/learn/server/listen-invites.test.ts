@@ -4,6 +4,7 @@ import { DbError } from "./accounts/supabase-repo.ts";
 import {
   createListenInviteRoutes,
   createMemoryListenInviteRepo,
+  LISTEN_ACTIVE_MAX,
   listenMonth,
   listenTokenHash,
   type ListenInviteRepo,
@@ -67,6 +68,20 @@ describe("listen invite routes", () => {
 
     expect((await mine.post(`/${invite.id}/revoke`)).status).toBe(200);
     expect((await mine.post(`/${invite.id}/rotate`)).status).toBe(404);
+  });
+
+  it("stops at the open-link cap and lists open links first", async () => {
+    const repo = createMemoryListenInviteRepo();
+    const { app, post } = mount(repo);
+    const first = (await (await post("/", { label: "처음" })).json()) as { invite: { id: string } };
+    expect((await post(`/${first.invite.id}/revoke`)).status).toBe(200);
+    for (let index = 0; index < LISTEN_ACTIVE_MAX; index += 1) expect((await post("/", { label: `학습자 ${index}` })).status).toBe(201);
+    const over = await post("/", { label: "하나 더" });
+    expect(over.status).toBe(409);
+    expect(((await over.json()) as { error: string }).error).toBe("too_many_invites");
+    const list = (await (await app.request("/")).json()) as ListenInvitesView;
+    expect(list.enabled && list.invites.at(-1)?.id).toBe(first.invite.id);
+    expect(list.enabled && list.invites[0]?.status).toBe("active");
   });
 
   it("refuses empty or long names", async () => {

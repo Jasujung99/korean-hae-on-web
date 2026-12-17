@@ -25,6 +25,7 @@ export type CloudEnv = {
   LISTEN_DB_SECRET_KEY?: string;
   LISTEN_SESSION_SECRET?: string;
   GEMINI_API_KEY?: string;
+  LISTEN_DAILY_REQUESTS?: string;
 };
 
 export function createR2SampleStore(bucket: SampleBucket): SampleStore {
@@ -44,13 +45,16 @@ let readyApp: ReturnType<typeof createListenApp> | null = null;
 function buildApp(env: CloudEnv) {
   const { ASSETS: _assets, SAMPLES: _samples, ...vars } = env;
   const config = readListenConfig(vars);
+  const origins = [config.origin, ...config.extraOrigins].filter((item): item is string => Boolean(item));
   return createListenApp({
-    origins: [config.origin, ...config.extraOrigins].filter((item): item is string => Boolean(item)),
+    origins,
     repo: config.db ? createSupabaseListenRepo(config.db) : null,
     sessionSecret: config.sessionSecret,
     tts: createTtsCaller(config.ttsApiKey),
     samples: env.SAMPLES ? createR2SampleStore(env.SAMPLES) : createMemorySampleStore(),
-    secureCookies: (config.origin ?? "").startsWith("https://"),
+    // 운영 주소가 http(로컬 시험)일 때만 Secure·__Host- 를 뺀다.
+    secureCookies: !origins.some((origin) => origin.startsWith("http://")),
+    dailyRequests: config.dailyRequests,
   });
 }
 

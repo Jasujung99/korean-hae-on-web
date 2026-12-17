@@ -18,10 +18,14 @@ export function sampleKeyOf(recipe: Recipe, text: string | null): string {
   return `${recipeKey(recipe)}\u0000${text ?? ""}`;
 }
 
+/** 페이지 메모리에 둘 맛보기 수. 넘으면 오래된 것부터 버린다. */
+const KEEP_SAMPLES = 12;
+
 export class SamplePlayer {
   private audio: HTMLAudioElement | null = null;
   private urls = new Map<string, string>();
   private controller: AbortController | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
   private listeners = new Set<() => void>();
   private snapshot: SampleSnapshot = { key: null, busy: false, playing: false, error: null, position: 0, duration: 0 };
 
@@ -59,6 +63,7 @@ export class SamplePlayer {
 
   /** 받아서(없으면) 처음부터 튼다. 사용자 동작 안에서 부른다. */
   async play(recipe: Recipe, text: string | null) {
+    this.cancelTimer();
     const key = sampleKeyOf(recipe, text);
     const audio = this.element();
     this.controller?.abort();
@@ -82,7 +87,7 @@ export class SamplePlayer {
       const { blob, remaining } = await api.sample(recipe, text, controller.signal);
       if (remaining !== null) this.onRemaining?.(remaining);
       const url = URL.createObjectURL(blob);
-      this.urls.set(key, url);
+      this.remember(key, url);
       if (controller.signal.aborted) return;
       this.set({ busy: false });
       audio.src = url;
@@ -91,6 +96,45 @@ export class SamplePlayer {
       if (controller.signal.aborted) return;
       if (error instanceof ApiError && error.code === "monthly_limit" && error.remaining !== null) this.onRemaining?.(error.remaining);
       this.set({ busy: false, playing: false, error: error instanceof ApiError ? error.code : "failed" });
+    }
+  }
+
+  /**
+   * 조정 단추를 연달아 누를 때: 소리 요소는 지금(사용자 동작 안) 깨우고, 받기는 잠깐 기다려 마지막 조합만 받는다.
+   * 이미 받은 조합은 바로 튼다.
+   */
+  playSoon(recipe: Recipe, text: string | null, delayMs = 450) {
+    const key = sampleKeyOf(recipe, text);
+    if (this.urls.has(key)) {
+      void this.play(recipe, text);
+      return;
+    }
+    this.cancelTimer();
+    this.controller?.abort();
+    const audio = this.element();
+    audio.pause();
+    audio.src = silence();
+    audio.play().catch(() => {});
+    this.set({ key, busy: true, playing: false, error: null, position: 0, duration: 0 });
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      void this.play(recipe, text);
+    }, delayMs);
+  }
+
+  private cancelTimer() {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  private remember(key: string, url: string) {
+    this.urls.delete(key);
+    this.urls.set(key, url);
+    while (this.urls.size > KEEP_SAMPLES) {
+      const [oldest, oldUrl] = this.urls.entries().next().value!;
+      if (oldest === this.snapshot.key) break;
+      URL.revokeObjectURL(oldUrl);
+      this.urls.delete(oldest);
     }
   }
 
@@ -106,6 +150,7 @@ export class SamplePlayer {
   }
 
   stop() {
+    this.cancelTimer();
     this.controller?.abort();
     this.audio?.pause();
     this.set({ busy: false, playing: false });

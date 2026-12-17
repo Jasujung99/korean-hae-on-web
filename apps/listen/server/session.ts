@@ -5,6 +5,11 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 export const SESSION_COOKIE = "listen_session";
+
+/** HTTPS 운영에서는 __Host- 접두사를 붙여, 다른 하위 도메인이 같은 이름의 쿠키로 가리지 못하게 한다. */
+export function sessionCookieName(secure: boolean): string {
+  return secure ? `__Host-${SESSION_COOKIE}` : SESSION_COOKIE;
+}
 export const SESSION_TTL_MS = 180 * 24 * 60 * 60_000;
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 

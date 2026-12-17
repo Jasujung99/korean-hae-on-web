@@ -17,12 +17,14 @@ export interface ListenRepo {
   /** 그 달에 쓴 글자 수 */
   usage(inviteId: string, month: string): Promise<number>;
   /** 한도 안이면 chars만큼 더하고 더한 뒤 값을, 넘거나 초대가 끊겼으면 null을 돌려준다. DB에서는 한 번의 원자적 갱신이다. */
-  reserve(inviteId: string, month: string, chars: number): Promise<number | null>;
+  reserve(inviteId: string, epoch: number, month: string, chars: number): Promise<number | null>;
   /** 소리를 만들지 못했을 때 되돌린다. 0 밑으로는 내려가지 않는다. */
   refund(inviteId: string, month: string, chars: number): Promise<void>;
   voices(inviteId: string): Promise<SavedVoice[]>;
   /** 이미 SAVED_VOICE_MAX개면 null */
-  addVoice(inviteId: string, name: string, recipe: Recipe): Promise<SavedVoice | null>;
+  addVoice(inviteId: string, epoch: number, name: string, recipe: Recipe): Promise<SavedVoice | null>;
+  /** 모든 링크 합 하루 TTS 요청 상한. 쓸 수 있으면 하나 세고 true. day는 미국 태평양 날짜 YYYY-MM-DD. */
+  takeRequest(day: string, max: number): Promise<boolean>;
   deleteVoice(inviteId: string, voiceId: string): Promise<boolean>;
 }
 
@@ -36,6 +38,7 @@ export function createMemoryListenRepo(): MemoryListenRepo {
   const invites = new Map<string, InviteRow & { tokenHash: string }>();
   const usage = new Map<string, number>();
   const voices = new Map<string, Array<SavedVoice & { createdAt: number }>>();
+  const daily = new Map<string, number>();
   const usageKey = (inviteId: string, month: string) => `${inviteId}|${month}`;
   const strip = (row: InviteRow & { tokenHash: string }): InviteRow => ({
     id: row.id,
@@ -73,9 +76,9 @@ export function createMemoryListenRepo(): MemoryListenRepo {
     async usage(inviteId, month) {
       return usage.get(usageKey(inviteId, month)) ?? 0;
     },
-    async reserve(inviteId, month, chars) {
+    async reserve(inviteId, epoch, month, chars) {
       const row = invites.get(inviteId);
-      if (!row || row.status !== "active" || !Number.isInteger(chars) || chars < 1) return null;
+      if (!row || row.status !== "active" || row.epoch !== epoch || !Number.isInteger(chars) || chars < 1) return null;
       const used = usage.get(usageKey(inviteId, month)) ?? 0;
       if (used + chars > row.monthlyChars) return null;
       usage.set(usageKey(inviteId, month), used + chars);
@@ -88,7 +91,9 @@ export function createMemoryListenRepo(): MemoryListenRepo {
     async voices(inviteId) {
       return (voices.get(inviteId) ?? []).map(({ id, name, recipe }) => ({ id, name, recipe }));
     },
-    async addVoice(inviteId, name, recipe) {
+    async addVoice(inviteId, epoch, name, recipe) {
+      const owner = invites.get(inviteId);
+      if (!owner || owner.status !== "active" || owner.epoch !== epoch) return null;
       const list = voices.get(inviteId) ?? [];
       if (list.length >= SAVED_VOICE_MAX) return null;
       const parsed = parseRecipe(recipe);
@@ -96,6 +101,12 @@ export function createMemoryListenRepo(): MemoryListenRepo {
       const row = { id: randomUUID(), name, recipe: parsed, createdAt: Date.now() };
       voices.set(inviteId, [...list, row]);
       return { id: row.id, name: row.name, recipe: row.recipe };
+    },
+    async takeRequest(day, max) {
+      const used = daily.get(day) ?? 0;
+      if (used >= max) return false;
+      daily.set(day, used + 1);
+      return true;
     },
     async deleteVoice(inviteId, voiceId) {
       const list = voices.get(inviteId) ?? [];

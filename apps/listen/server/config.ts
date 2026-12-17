@@ -8,6 +8,8 @@ export type ListenConfig = {
   db: { url: string; secretKey: string } | null;
   sessionSecret: string | null;
   ttsApiKey: string | null;
+  /** 모든 링크 합 하루 TTS 요청 상한(LISTEN_DAILY_REQUESTS, 기본 60) */
+  dailyRequests: number;
 };
 
 function readOrigin(name: string, value: string | undefined): string | null {
@@ -22,6 +24,14 @@ function readOrigin(name: string, value: string | undefined): string | null {
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error(`${name} must use http or https`);
   if (url.username || url.password) throw new Error(`${name} must not include credentials`);
   return url.origin;
+}
+
+function readCount(name: string, value: string | undefined, fallback: number): number {
+  const raw = value?.trim() ?? "";
+  if (!raw) return fallback;
+  const count = Number(raw);
+  if (!Number.isInteger(count) || count < 1 || count > 10_000) throw new Error(`${name} must be an integer between 1 and 10000`);
+  return count;
 }
 
 export function readListenConfig(env: Record<string, string | undefined>): ListenConfig {
@@ -48,5 +58,6 @@ export function readListenConfig(env: Record<string, string | undefined>): Liste
     db,
     sessionSecret,
     ttsApiKey: env.GEMINI_API_KEY?.trim() || null,
+    dailyRequests: readCount("LISTEN_DAILY_REQUESTS", env.LISTEN_DAILY_REQUESTS, 60),
   };
 }

@@ -93,12 +93,16 @@ export function VoicePicker(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const hear = (next: Recipe, options: { own?: boolean; cmp?: "before" | "after" } = {}) => {
+  const hear = (next: Recipe, options: { own?: boolean; cmp?: "before" | "after"; soon?: boolean } = {}) => {
     const nextOwn = options.own ?? false;
     const nextCmp = options.cmp ?? "after";
     setOwn(nextOwn);
     setCmp(nextCmp);
-    void sample.play(nextCmp === "before" ? baseOf(next) : next, nextOwn && sentence ? sentence : null);
+    const target = nextCmp === "before" ? baseOf(next) : next;
+    const line = nextOwn && sentence ? sentence : null;
+    // 단추를 연달아 누르면 마지막 조합만 받는다(한도·하루 요청 수 아끼기).
+    if (options.soon) sample.playSoon(target, line);
+    else void sample.play(target, line);
   };
 
   const change = (next: Recipe) => {
@@ -106,7 +110,7 @@ export function VoicePicker(props: {
     setMine(null);
     setJustSaved(false);
     setAskDelete(false);
-    hear(next);
+    hear(next, { soon: true });
   };
 
   const choose = (key: "g" | "a" | "s", value: number) => {
@@ -146,7 +150,7 @@ export function VoicePicker(props: {
     setBusySave(true);
     setSaveError(null);
     try {
-      const row = await props.onSave(nameText.slice(0, VOICE_NAME_MAX), recipe);
+      const row = await props.onSave([...nameText].slice(0, VOICE_NAME_MAX).join(""), recipe);
       setMine(row.id);
       setSaving(false);
       setJustSaved(true);

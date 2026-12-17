@@ -1,5 +1,6 @@
 // 이어 듣기 엔진. 부분마다 소리를 만들고(지금 부분과 바로 다음 부분만), 하나의 <audio>로 차례로 튼다.
 // - 소리는 메모리(Blob URL)에만 둔다. 같은 글·같은 목소리는 다시 만들지 않는다(ClipCache, 페이지를 닫으면 사라짐).
+//   휴대폰 메모리를 지키려고 합이 CLIP_CACHE_BYTES를 넘으면 지금 부분에서 먼 것부터 버린다(다시 들으면 다시 만든다).
 // - 목소리를 바꾸면 지금 듣는 부분 다음부터 새 목소리로 만든다. 지금 부분을 아직 못 들었으면 지금 부분부터.
 // - 잠금 화면 단추(Media Session)로 멈추고 넘길 수 있다.
 import { pcmToWav } from "../../shared/audio.ts";
@@ -11,7 +12,16 @@ import { ApiError, type ApiErrorCode } from "../api.ts";
 export type PartStatus = "idle" | "making" | "ready" | "failed";
 export type PartState = { status: PartStatus; error?: ApiErrorCode; seconds?: number | null };
 
-export type Clip = { url: string; seconds: number | null };
+export type Clip = { url: string; seconds: number | null; bytes: number };
+
+/** 만든 소리를 메모리에 둘 상한(약 25분 분량) */
+export const CLIP_CACHE_BYTES = 72 * 1024 * 1024;
+
+/** 캐시를 모두 비운다(새 글을 들을 때). */
+export function clearClips(cache: ClipCache) {
+  for (const clip of cache.values()) URL.revokeObjectURL(clip.url);
+  cache.clear();
+}
 export type ClipCache = Map<string, Clip>;
 
 export type PlayerSnapshot = {
@@ -58,6 +68,8 @@ export class ListenPlayer {
       cache: ClipCache;
       speak: Speak;
       onRemaining?: (remaining: number) => void;
+      /** 링크가 끊겼을 때(새 링크·끊기) */
+      onLost?: () => void;
       title?: () => string;
       audio?: HTMLAudioElement;
     },
@@ -251,7 +263,10 @@ export class ListenPlayer {
     if (this.loaded >= 0) return;
     this.switching = true;
     this.audio.src = silence();
-    this.audio.play().catch(() => {});
+    this.audio.play().catch(() => {
+      // 막혔으면 다음 단추를 누를 때 다시 깨운다.
+      this.unlocked = false;
+    });
   }
 
   private goto(index: number, offset = 0) {
@@ -271,8 +286,10 @@ export class ListenPlayer {
     this.set({ current: target, position: offset, finished: false });
     this.updateMetadata();
     const state = this.snapshot.states[target];
-    if (state?.status === "ready") this.load(target, offset);
-    else if (state?.status !== "failed") this.make(target);
+    if (state?.status === "ready") {
+      this.load(target, offset);
+      this.prefetch();
+    } else if (state?.status !== "failed") this.make(target);
   }
 
   private make(index: number) {
@@ -293,7 +310,8 @@ export class ListenPlayer {
       .speak(this.recipes[index]!, this.parts[index]!.text, controller.signal)
       .then((result) => {
         const url = URL.createObjectURL(result.blob);
-        this.deps.cache.set(key, { url, seconds: result.seconds });
+        this.deps.cache.set(key, { url, seconds: result.seconds, bytes: result.blob.size });
+        this.trimCache();
         if (result.remaining !== null) this.deps.onRemaining?.(result.remaining);
         if (controller.signal.aborted) return;
         this.controllers.delete(index);
@@ -308,6 +326,10 @@ export class ListenPlayer {
         if (controller.signal.aborted) return;
         this.controllers.delete(index);
         const code = error instanceof ApiError ? error.code : "failed";
+        if (code === "not_connected") {
+          this.deps.onLost?.();
+          return;
+        }
         if (error instanceof ApiError && code === "monthly_limit" && error.remaining !== null) this.deps.onRemaining?.(error.remaining);
         this.setState(index, { status: "failed", error: code });
       });
@@ -328,9 +350,40 @@ export class ListenPlayer {
     if (next < this.parts.length && states[next]?.status === "idle") this.make(next);
   }
 
+  /** 메모리 상한을 넘으면 지금·앞뒤 부분이 아닌 소리를, 지금 부분에서 먼 것부터 버린다. */
+  private trimCache() {
+    const cache = this.deps.cache;
+    let total = 0;
+    for (const clip of cache.values()) total += clip.bytes;
+    if (total <= CLIP_CACHE_BYTES) return;
+    const { current } = this.snapshot;
+    const keep = new Set<string>();
+    for (const index of [current - 1, current, current + 1]) if (index >= 0 && index < this.parts.length) keep.add(this.key(index));
+    const indexOf = new Map<string, number>();
+    this.parts.forEach((_part, index) => indexOf.set(this.key(index), index));
+    // 이 글에 없는 소리(바꾸기 전 목소리) → 지금 부분에서 먼 소리 순서
+    const distance = (key: string) => (indexOf.has(key) ? Math.abs(indexOf.get(key)! - current) : 1e9);
+    const order = [...cache.keys()]
+      .filter((key) => !keep.has(key))
+      .sort((a, b) => distance(b) - distance(a));
+    for (const key of order) {
+      if (total <= CLIP_CACHE_BYTES) break;
+      const clip = cache.get(key)!;
+      URL.revokeObjectURL(clip.url);
+      cache.delete(key);
+      total -= clip.bytes;
+      const index = indexOf.get(key);
+      if (index !== undefined && this.snapshot.states[index]?.status === "ready") this.setState(index, { status: "idle" });
+    }
+  }
+
   private load(index: number, offset: number) {
     const clip = this.deps.cache.get(this.key(index));
-    if (!clip) return;
+    if (!clip) {
+      this.setState(index, { status: "idle" });
+      this.make(index);
+      return;
+    }
     this.switching = true;
     this.loaded = index;
     this.audio.src = clip.url;
@@ -387,10 +440,9 @@ export class ListenPlayer {
 
   private updateMetadata() {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
-    const part = this.parts[this.snapshot.current];
-    const first = part?.paragraphs[0] ?? "";
+    // 잠금 화면에는 글 내용을 띄우지 않는다(개인적인 글일 수 있다).
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: first.length > 40 ? `${first.slice(0, 40)}…` : first,
+      title: `${this.snapshot.current + 1} / ${this.parts.length}`,
       artist: this.deps.title?.() ?? "해온 듣기",
       album: "해온 듣기",
     });

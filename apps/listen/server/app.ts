@@ -3,14 +3,16 @@
 // 흐름
 // 1. 교사가 소리 앱 콘텐츠 화면에서 링크(https://listen…/#k=토큰)를 만든다. 토큰은 # 뒤라 서버 기록에 남지 않는다.
 // 2. 화면이 토큰을 POST /api/claim으로 보내면, 이 기기에 서명한 쿠키를 준다. 같은 링크는 여러 기기에서 열 수 있다.
-// 3. 소리를 만들 때마다 먼저 그 링크의 이번 달 글자 수를 DB에서 원자적으로 늘리고(한도를 넘으면 거절), 실패하면 되돌린다.
+// 3. 소리를 만들 때마다 먼저 그 링크의 이번 달 글자 수를 DB에서 원자적으로 늘리고(한도를 넘으면 거절),
+//    모든 링크 합 하루 요청 수도 하나 센다. 상류가 확실히 실패했을 때만 글자 수를 되돌린다.
+//    화면이 요청을 거둔 경우(연결 끊김)는 상류가 이미 소리를 만들고 있을 수 있어 되돌리지 않는다.
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { countChars, monthKey, nextMonthStart, OWN_SAMPLE_MAX, PART_MAX, SAMPLE_TEXT } from "../shared/text.ts";
 import { parseRecipe, VOICE_NAME_MAX, type SavedVoice } from "../shared/voices.ts";
 import { createWindowLimiter } from "./limiter.ts";
 import type { InviteRow, ListenRepo } from "./repo.ts";
-import { makeSessionValue, readSessionValue, SESSION_COOKIE, SESSION_TTL_MS, TOKEN_PATTERN, tokenHash } from "./session.ts";
+import { makeSessionValue, readSessionValue, sessionCookieName, SESSION_TTL_MS, TOKEN_PATTERN, tokenHash } from "./session.ts";
 import { sampleKey, wavFromResponse, type SampleStore, type TtsCaller } from "./tts.ts";
 
 export type ListenDeps = {
@@ -24,7 +26,19 @@ export type ListenDeps = {
   now?: () => Date;
   /** 링크 하나가 10분에 만들 수 있는 소리 수(부분·맛보기 합). */
   generationLimit?: number;
+  /** 모든 링크 합 하루(미국 태평양 날짜) TTS 요청 상한. 소리 앱과 같은 키의 하루 한도를 남겨 두려고 둔다. */
+  dailyRequests?: number;
 };
+
+/** 미국 태평양 날짜 'YYYY-MM-DD'. Gemini의 하루 요청 한도가 이 날짜로 끊긴다(한국 시간 오후 4~5시). */
+export function pacificDay(now: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+/** 오디오가 없는 응답(거절·오류 JSON)으로 보는 본문 크기 */
+const MIN_AUDIO_BODY = 2048;
 
 export type MeView = {
   label: string;
@@ -57,11 +71,62 @@ async function readJson(c: Context): Promise<Record<string, unknown> | null> {
   }
 }
 
+/** 짝 없는 서로게이트(반쪽 이모지)는 DB가 받지 않는다. */
+const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+
 function cleanName(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const name = value.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
+  const name = value.normalize("NFC").replace(LONE_SURROGATE, "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
   if (!name || [...name].length > VOICE_NAME_MAX) return null;
   return name;
+}
+
+/** 응답을 보낸 뒤에도(연결이 끊겨도) 끝까지 돌게 한다. Node 개발 서버에는 실행 문맥이 없어 그냥 둔다. */
+function background(c: Context, task: Promise<unknown>) {
+  try {
+    c.executionCtx.waitUntil(task);
+  } catch {
+    // 실행 문맥 없음
+  }
+}
+
+/**
+ * 상류 본문을 그대로 넘기되 끝나는 모양을 본다.
+ * - 상류가 도중에 끊기면, 또는 다 받았는데 오디오라 하기엔 너무 작으면 settle(true)(되돌리기)
+ * - 화면이 끊으면 settle(false): 상류는 이미 소리를 만들었을 수 있다.
+ */
+function relayBody(body: ReadableStream<Uint8Array>, settle: (refund: boolean) => void): ReadableStream<Uint8Array> {
+  const reader = body.getReader();
+  let bytes = 0;
+  let settled = false;
+  const finish = (refund: boolean) => {
+    if (settled) return;
+    settled = true;
+    settle(refund);
+  };
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      let chunk: ReadableStreamReadResult<Uint8Array>;
+      try {
+        chunk = await reader.read();
+      } catch {
+        finish(true);
+        controller.error(new Error("upstream ended early"));
+        return;
+      }
+      if (chunk.done) {
+        finish(bytes < MIN_AUDIO_BODY);
+        controller.close();
+        return;
+      }
+      bytes += chunk.value.byteLength;
+      controller.enqueue(chunk.value);
+    },
+    cancel(reason) {
+      finish(false);
+      return reader.cancel(reason).catch(() => {});
+    },
+  });
 }
 
 export function createListenApp(deps: ListenDeps) {
@@ -69,6 +134,8 @@ export function createListenApp(deps: ListenDeps) {
   const app = new Hono();
   const limitClaim = createWindowLimiter(30, 10 * 60_000);
   const limitGenerate = createWindowLimiter(deps.generationLimit ?? 40, 10 * 60_000);
+  const dailyRequests = deps.dailyRequests ?? 60;
+  const cookieName = sessionCookieName(deps.secureCookies);
 
   app.use("*", async (c, next) => {
     await next();
@@ -105,11 +172,11 @@ export function createListenApp(deps: ListenDeps) {
   };
 
   async function currentInvite(c: Context): Promise<InviteRow | null> {
-    const claim = readSessionValue(secret!, getCookie(c, SESSION_COOKIE), now());
+    const claim = readSessionValue(secret!, getCookie(c, cookieName), now());
     if (!claim) return null;
     const invite = await repo!.invite(claim.inviteId);
     if (!invite || invite.status !== "active" || invite.epoch !== claim.epoch) {
-      deleteCookie(c, SESSION_COOKIE, { path: "/", secure: deps.secureCookies });
+      deleteCookie(c, cookieName, { path: "/", secure: deps.secureCookies });
       return null;
     }
     return invite;
@@ -135,7 +202,7 @@ export function createListenApp(deps: ListenDeps) {
     if (!TOKEN_PATTERN.test(token)) return c.json({ error: "invite_unavailable" }, 410);
     const invite = await repo.inviteByTokenHash(tokenHash(token));
     if (!invite || invite.status !== "active") return c.json({ error: "invite_unavailable" }, 410);
-    setCookie(c, SESSION_COOKIE, makeSessionValue(secret, invite.id, invite.epoch, now()), cookieOptions);
+    setCookie(c, cookieName, makeSessionValue(secret, invite.id, invite.epoch, now()), cookieOptions);
     return c.json(await meView(invite));
   });
 
@@ -152,7 +219,7 @@ export function createListenApp(deps: ListenDeps) {
     const name = cleanName(body?.name);
     const recipe = parseRecipe(body?.recipe);
     if (!name || !recipe) return c.json({ error: "invalid_voice" }, 400);
-    const voice = await repo.addVoice(invite.id, name, recipe);
+    const voice = await repo.addVoice(invite.id, invite.epoch, name, recipe);
     if (!voice) return c.json({ error: "too_many_voices" }, 409);
     return c.json({ voice }, 201);
   });
@@ -164,15 +231,33 @@ export function createListenApp(deps: ListenDeps) {
     return removed ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
   });
 
-  /** 글자 수를 먼저 잡는다. 넘으면 402와 남은 양을 돌려준다. */
-  async function reserve(c: Context, invite: InviteRow, chars: number) {
+  type Held = { month: string; chars: number; remaining: number };
+
+  /**
+   * 글자 수를 먼저 잡고, 하루 요청 수를 하나 센다.
+   * 달 한도를 넘으면 402와 남은 양을, 하루 상한에 닿으면 503(daily_limit)을 돌려준다.
+   */
+  async function hold(c: Context, invite: InviteRow, chars: number) {
     const month = monthKey(now());
-    const used = await repo!.reserve(invite.id, month, chars);
+    const used = await repo!.reserve(invite.id, invite.epoch, month, chars);
     if (used === null) {
       const current = await repo!.usage(invite.id, month);
       return { ok: false as const, response: c.json({ error: "monthly_limit", remaining: Math.max(0, invite.monthlyChars - current) }, 402) };
     }
-    return { ok: true as const, month, remaining: Math.max(0, invite.monthlyChars - used) };
+    if (!(await repo!.takeRequest(pacificDay(now()), dailyRequests))) {
+      await repo!.refund(invite.id, month, chars);
+      return { ok: false as const, response: c.json({ error: "daily_limit" }, 503) };
+    }
+    return { ok: true as const, held: { month, chars, remaining: Math.max(0, invite.monthlyChars - used) } satisfies Held };
+  }
+
+  /** 상류가 확실히 실패했을 때만 되돌린다. 연결이 끊겨도 끝까지 반영되게 한다. */
+  async function giveBack(c: Context, invite: InviteRow, held: Held) {
+    const task = repo!.refund(invite.id, held.month, held.chars).catch(() => {
+      console.error("listen refund failed");
+    });
+    background(c, task);
+    await task;
   }
 
   app.post("/api/sample", async (c) => {
@@ -181,7 +266,7 @@ export function createListenApp(deps: ListenDeps) {
     const body = await readJson(c);
     const recipe = parseRecipe(body?.recipe);
     if (!recipe) return c.json({ error: "invalid_voice" }, 400);
-    const own = typeof body?.text === "string" ? body.text.replace(/\s+/g, " ").trim() : "";
+    const own = typeof body?.text === "string" ? body.text.normalize("NFC").replace(/\s+/g, " ").trim() : "";
     if (own && (own.length > OWN_SAMPLE_MAX + 20 || countChars(own) < 1)) return c.json({ error: "too_long" }, 413);
     const text = own || SAMPLE_TEXT;
 
@@ -196,20 +281,31 @@ export function createListenApp(deps: ListenDeps) {
       }
     }
     if (!limitGenerate(invite.id)) return c.json({ error: "busy" }, 429);
-    const held = await reserve(c, invite, countChars(text));
-    if (!held.ok) return held.response;
-    const result = await deps.tts(text, recipe, c.req.raw.signal);
-    if (!result.ok) {
-      await repo.refund(invite.id, held.month, countChars(text));
-      return c.json({ error: result.error }, result.status);
-    }
-    const wav = await wavFromResponse(result.response);
-    if (!wav) {
-      await repo.refund(invite.id, held.month, countChars(text));
-      return c.json({ error: "failed" }, 502);
-    }
-    if (key) await deps.samples.put(key, wav).catch(() => {});
-    return new Response(wav as Uint8Array<ArrayBuffer>, {
+    const taken = await hold(c, invite, countChars(text));
+    if (!taken.ok) return taken.response;
+    const { held } = taken;
+
+    // 맛보기 문장은 화면이 다른 조합으로 넘어가도 끝까지 만들어 저장해 둔다(다음에 누르면 공짜).
+    // 내 글 맛보기는 저장하지 않으므로 화면이 거두면 상류 요청도 거둔다.
+    const signal = key ? undefined : c.req.raw.signal;
+    const work = (async () => {
+      const result = await deps.tts(text, recipe, signal);
+      if (!result.ok) {
+        if (!signal?.aborted) await giveBack(c, invite, held);
+        return { ok: false as const, error: result.error, status: result.status };
+      }
+      const wav = await wavFromResponse(result.response);
+      if (!wav) {
+        await giveBack(c, invite, held);
+        return { ok: false as const, error: "failed" as const, status: 502 as const };
+      }
+      if (key) await deps.samples.put(key, wav).catch(() => {});
+      return { ok: true as const, wav };
+    })();
+    if (key) background(c, work);
+    const outcome = await work;
+    if (!outcome.ok) return c.json({ error: outcome.error }, outcome.status);
+    return new Response(outcome.wav as Uint8Array<ArrayBuffer>, {
       headers: { "content-type": "audio/wav", "cache-control": "no-store", "x-listen-remaining": String(held.remaining) },
     });
   });
@@ -220,21 +316,33 @@ export function createListenApp(deps: ListenDeps) {
     const body = await readJson(c);
     const recipe = parseRecipe(body?.recipe);
     if (!recipe) return c.json({ error: "invalid_voice" }, 400);
-    const text = typeof body?.text === "string" ? body.text.trim() : "";
+    const text = typeof body?.text === "string" ? body.text.normalize("NFC").trim() : "";
     const chars = countChars(text);
     if (chars < 1) return c.json({ error: "empty" }, 400);
     // 화면은 PART_MAX 안으로 나눠 보낸다. 문단 사이 빈 줄 몇 개만큼 여유를 둔다.
     if (text.length > PART_MAX + 100) return c.json({ error: "too_long" }, 413);
     if (!limitGenerate(invite.id)) return c.json({ error: "busy" }, 429);
-    const held = await reserve(c, invite, chars);
-    if (!held.ok) return held.response;
-    const result = await deps.tts(text, recipe, c.req.raw.signal);
+    const taken = await hold(c, invite, chars);
+    if (!taken.ok) return taken.response;
+    const { held } = taken;
+    const signal = c.req.raw.signal;
+    const result = await deps.tts(text, recipe, signal);
     if (!result.ok) {
-      await repo.refund(invite.id, held.month, chars);
+      if (!signal.aborted) await giveBack(c, invite, held);
       return c.json({ error: result.error }, result.status);
     }
+    if (!result.response.body) {
+      await giveBack(c, invite, held);
+      return c.json({ error: "failed" }, 502);
+    }
     // 본문은 풀지 않고 그대로 보낸다. 화면이 소리를 꺼낸다(shared/audio.ts).
-    return new Response(result.response.body, {
+    // 도중에 끊기거나 오디오가 없는 작은 응답이면 다 보낸 뒤에 되돌린다.
+    let release!: () => void;
+    background(c, new Promise<void>((resolve) => (release = resolve)));
+    const stream = relayBody(result.response.body, (refund) => {
+      (refund ? giveBack(c, invite, held) : Promise.resolve()).finally(() => release());
+    });
+    return new Response(stream, {
       headers: { "content-type": "application/json", "cache-control": "no-store", "x-listen-remaining": String(held.remaining) },
     });
   });

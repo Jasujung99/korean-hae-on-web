@@ -11,6 +11,8 @@ compatibility_flags = ["nodejs_compat"]
 LISTEN_APP_ORIGIN = "https://listen.haeonkorean.com"
 LISTEN_EXTRA_ORIGINS = "https://haeon-listen.pages.dev"
 LISTEN_DB_URL = "https://cryirvqcpgcdmaupyllq.supabase.co"
+# 모든 링크 합 하루(미국 태평양 날짜) TTS 요청 상한. 같은 Gemini 키를 쓰는 소리 앱 몫을 남겨 둔다.
+LISTEN_DAILY_REQUESTS = "60"
 
 # 맛보기 소리 캐시. 사용자 글로 만든 소리는 저장하지 않는다.
 [[r2_buckets]]

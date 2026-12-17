@@ -14,6 +14,8 @@ export function createWindowLimiter(limit: number, windowMs: number, now: () => 
     hits.set(key, list);
     if (hits.size > 5000) {
       for (const [other, times] of hits) if (!times.some((time) => time > since)) hits.delete(other);
+      // 모두 살아 있어도 크기를 묶는다(가장 먼저 들어온 열쇠부터 지운다).
+      while (hits.size > 5000) hits.delete(hits.keys().next().value!);
     }
     return true;
   };

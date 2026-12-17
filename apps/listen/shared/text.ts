@@ -3,8 +3,12 @@
 
 /** 한 번에 들을 수 있는 글자 수 */
 export const REQUEST_MAX_CHARS = 10_000;
-/** 한 부분(한 번의 TTS 요청)에 넣는 원문 길이 상한(띄어쓰기 포함). 약 5분 분량. */
-export const PART_MAX = 1_500;
+/**
+ * 한 부분(한 번의 TTS 요청)에 넣는 원문 길이 상한(띄어쓰기 포함). 약 2분 분량.
+ * 응답은 소리를 다 만든 뒤에야 오므로, 길면 Cloudflare 응답 대기(약 100초)와 출력 토큰 상한에 걸릴 수 있다.
+ * 실제 모델로 느린 낭독 조합의 응답 시간을 재 보고 조정한다.
+ */
+export const PART_MAX = 800;
 /** 첫 부분은 짧게 나눠 빨리 시작한다. */
 export const FIRST_PART_TARGET = 300;
 /** 분량 어림: 1분에 읽는 글자 수(띄어쓰기 뺌) */
@@ -16,14 +20,17 @@ export const SAMPLE_TEXT = "새침하게 흐린 품이 눈이 올 듯하더니 �
 
 export function countChars(text: string): number {
   let count = 0;
-  for (const char of text) if (!/\s/u.test(char)) count += 1;
+  // 맥 등에서 온 풀어 쓴 한글(NFD)은 음절당 2~3자로 세지므로 먼저 모아 쓴다.
+  for (const char of text.normalize("NFC")) if (!/\s/u.test(char)) count += 1;
   return count;
 }
 
-/** 줄바꿈을 \n으로 맞추고, 빈 줄은 하나로 줄이고, 줄 끝 공백을 지운다. */
+/** 한글을 모아 쓰고(NFC), 줄바꿈을 \n으로 맞추고, 빈 줄은 하나로 줄이고, 줄 끝 공백과 같은 문장부호의 긴 반복을 줄인다. */
 export function normalizeText(text: string): string {
   return text
+    .normalize("NFC")
     .replace(/\r\n?/g, "\n")
+    .replace(/([.!?…。~-])\1{3,}/gu, "$1$1$1")
     .replace(/[  -​　]/g, " ")
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")

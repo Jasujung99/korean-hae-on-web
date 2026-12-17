@@ -11,6 +11,8 @@ import { DbError } from "./accounts/supabase-repo.ts";
 import { readJson } from "./learn/practice.ts";
 
 export const LISTEN_MONTHLY_CHARS = 15_000;
+/** 교사 한 명이 동시에 열어 둘 수 있는 링크 수. 링크를 마구 만들어 한도를 늘리는 것을 막는다. */
+export const LISTEN_ACTIVE_MAX = 30;
 
 export function listenTokenHash(token: string): string {
   return createHash("sha256").update(`listen-invite:${token}`).digest("hex");
@@ -91,7 +93,7 @@ export function createSupabaseListenInviteRepo(config: { url: string; secretKey:
   return {
     async list(teacherId, month) {
       if (!UUID.test(teacherId)) return [];
-      const rows = await call("GET", `listen_invites?select=${columns}&created_by=eq.${teacherId}&order=created_at.desc&limit=200`);
+      const rows = await call("GET", `listen_invites?select=${columns}&created_by=eq.${teacherId}&order=status.asc,created_at.desc&limit=200`);
       if (rows.length === 0) return [];
       const ids = rows.map((row) => String(row.id)).filter((id) => UUID.test(id));
       const usage = await call("GET", `listen_usage?select=invite_id,chars&month=eq.${encodeURIComponent(month)}&invite_id=in.(${ids.join(",")})`);
@@ -141,7 +143,9 @@ export function createMemoryListenInviteRepo(): ListenInviteRepo & { tokenHashOf
   return {
     tokenHashOf: (id) => rows.find((row) => row.id === id)?.tokenHash,
     async list(teacherId) {
-      return rows.filter((row) => row.teacherId === teacherId).reverse().map(strip);
+      // 쓰는 링크를 먼저, 그다음 끊은 링크(각각 최근 것부터)
+      const mine = rows.filter((row) => row.teacherId === teacherId).reverse();
+      return [...mine.filter((row) => row.status === "active"), ...mine.filter((row) => row.status !== "active")].map(strip);
     },
     async create(teacherId, label, tokenHash, monthlyChars) {
       const row: Stored = {
@@ -182,7 +186,12 @@ function isMissingTable(error: unknown): boolean {
 
 function cleanLabel(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const text = value.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
+  const text = value
+    .normalize("NFC")
+    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "")
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
   return text.length >= 1 && text.length <= 40 ? text : null;
 }
 
@@ -215,6 +224,8 @@ export function createListenInviteRoutes(deps: { repo: ListenInviteRepo | null; 
     if (ready(c)) return c.json({ error: "listen_not_ready" }, 409);
     const label = cleanLabel((await readJson(c))?.label);
     if (!label) return c.json({ error: "label_required" }, 400);
+    const current = await deps.repo!.list(c.get("teacherId"), listenMonth(deps.now()));
+    if (current.filter((row) => row.status === "active").length >= LISTEN_ACTIVE_MAX) return c.json({ error: "too_many_invites" }, 409);
     const token = randomToken();
     const invite = await deps.repo!.create(c.get("teacherId"), label, listenTokenHash(token), LISTEN_MONTHLY_CHARS);
     return c.json<ListenInviteIssued>({ invite, url: linkFor(token) }, 201);

@@ -8,6 +8,8 @@ const designSystem = fileURLToPath(new URL("../../src/design-system", import.met
 
 export default defineConfig({
   tsconfig: "./tsconfig.json",
+  // 화면 번들에 환경 변수를 넣지 않는다(비밀값이 VITE_ 이름으로 새는 것을 막는다).
+  envPrefix: "LISTEN_CLIENT_NEVER_",
   plugins: [react(), listenApiPlugin()],
   resolve: {
     alias: {

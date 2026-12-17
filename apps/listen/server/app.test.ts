@@ -3,14 +3,15 @@ import { countChars, SAMPLE_TEXT } from "../shared/text.ts";
 import { DEFAULT_RECIPE, type Recipe } from "../shared/voices.ts";
 import { createListenApp } from "./app.ts";
 import { createMemoryListenRepo } from "./repo.ts";
-import { SESSION_COOKIE, tokenHash } from "./session.ts";
+import { sessionCookieName, tokenHash } from "./session.ts";
 import { createFakeTtsCaller, createMemorySampleStore, type TtsCaller } from "./tts.ts";
 import { buildInteractionBody, voiceFor } from "./voice-style.ts";
 
+const SESSION_COOKIE = sessionCookieName(true);
 const ORIGIN = "https://listen.example.test";
 const TOKEN = "A".repeat(43);
 
-function setup(options: { monthly?: number; tts?: TtsCaller } = {}) {
+function setup(options: { monthly?: number; tts?: TtsCaller; daily?: number } = {}) {
   const repo = createMemoryListenRepo();
   const invite = repo.addInvite({ label: "민지", tokenHash: tokenHash(TOKEN), monthlyChars: options.monthly ?? 15_000 });
   let calls = 0;
@@ -27,9 +28,10 @@ function setup(options: { monthly?: number; tts?: TtsCaller } = {}) {
     samples: createMemorySampleStore(),
     secureCookies: true,
     now: () => new Date("2026-12-17T03:00:00Z"),
+    dailyRequests: options.daily,
   });
   let cookie = "";
-  const send = async (path: string, body?: unknown, extra: Record<string, string> = {}) => {
+  const send = async (path: string, body?: unknown, extra: Record<string, string> = {}, signal?: AbortSignal) => {
     const response = await app.request(path, {
       method: body === undefined ? "GET" : "POST",
       headers: {
@@ -38,6 +40,7 @@ function setup(options: { monthly?: number; tts?: TtsCaller } = {}) {
         ...extra,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     });
     const set = response.headers.get("set-cookie");
     if (set?.startsWith(`${SESSION_COOKIE}=`)) cookie = set.split(";")[0]!;
@@ -135,6 +138,53 @@ describe("speak", () => {
     expect((await send("/api/speak", { recipe: DEFAULT_RECIPE, text: "만들지 못하는 글." })).status).toBe(429);
     const me = (await (await send("/api/me")).json()) as { used: number };
     expect(me.used).toBe(0);
+  });
+
+  it("does not give characters back when the listener cancelled", async () => {
+    const controller = new AbortController();
+    const cancelling: TtsCaller = async () => {
+      controller.abort();
+      return { ok: false, error: "failed", status: 502 };
+    };
+    const second = setup({ tts: cancelling });
+    await second.send("/api/claim", { token: TOKEN });
+    const response = await second.send("/api/speak", { recipe: DEFAULT_RECIPE, text: "듣다가 거둔 글." }, {}, controller.signal);
+    expect(response.status).toBe(502);
+    const me = (await (await second.send("/api/me")).json()) as { used: number };
+    expect(me.used).toBe(countChars("듣다가 거둔 글."));
+  });
+
+  it("gives characters back when the reply carries no audio", async () => {
+    const empty: TtsCaller = async () => ({ ok: true, response: Response.json({ status: "completed", steps: [] }) });
+    const { send } = setup({ tts: empty });
+    await send("/api/claim", { token: TOKEN });
+    const response = await send("/api/speak", { recipe: DEFAULT_RECIPE, text: "소리가 없는 응답." });
+    expect(response.status).toBe(200);
+    await response.text();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const me = (await (await send("/api/me")).json()) as { used: number };
+    expect(me.used).toBe(0);
+  });
+
+  it("stops at the daily request cap shared by all links", async () => {
+    const { send, calls } = setup({ daily: 2 });
+    await send("/api/claim", { token: TOKEN });
+    expect((await send("/api/speak", { recipe: DEFAULT_RECIPE, text: "첫째." })).status).toBe(200);
+    expect((await send("/api/speak", { recipe: DEFAULT_RECIPE, text: "둘째." })).status).toBe(200);
+    const third = await send("/api/speak", { recipe: DEFAULT_RECIPE, text: "셋째." });
+    expect(third.status).toBe(503);
+    expect(((await third.json()) as { error: string }).error).toBe("daily_limit");
+    expect(calls()).toBe(2);
+    const me = (await (await send("/api/me")).json()) as { used: number };
+    expect(me.used).toBe(countChars("첫째.둘째."));
+  });
+
+  it("counts decomposed Hangul as whole syllables", async () => {
+    const { send } = setup();
+    await send("/api/claim", { token: TOKEN });
+    await send("/api/speak", { recipe: DEFAULT_RECIPE, text: "한글".normalize("NFD") });
+    const me = (await (await send("/api/me")).json()) as { used: number };
+    expect(me.used).toBe(2);
   });
 
   it("refuses broken recipes and overlong parts", async () => {

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { countChars, REQUEST_MAX_CHARS, splitParts, type Part } from "../shared/text.ts";
 import { DEFAULT_RECIPE, describeRecipe, recipeKey, type Recipe, type SavedVoice } from "../shared/voices.ts";
 import { api, ApiError, type MeView } from "./api.ts";
-import type { ClipCache } from "./player/engine.ts";
+import { clearClips, silence, type ClipCache } from "./player/engine.ts";
 import { SamplePlayer } from "./sample.ts";
 import { HomeScreen } from "./screens/HomeScreen.tsx";
 import { ListenScreen } from "./screens/ListenScreen.tsx";
@@ -37,6 +37,12 @@ export function App() {
   const [picker, setPicker] = useState<null | "home" | "listen">(null);
   const [session, setSession] = useState<{ id: number; parts: Part[] } | null>(null);
   const cache = useRef<ClipCache>(new Map());
+  /** 지금 캐시에 소리가 든 글. 다른 글을 들으면 캐시를 비운다(휴대폰 메모리). */
+  const cachedText = useRef<string | null>(null);
+  /** 이어 듣기가 쓰는 소리 요소. '듣기'를 누른 순간에 깨워야 iOS가 나중 재생을 막지 않는다. */
+  const listenAudio = useMemo(() => new Audio(), []);
+  /** 주소에서 지운 링크 토큰. 연결이 잠깐 실패해도 '다시 시도'에 쓴다(메모리에만). */
+  const pendingToken = useRef<string | null>(null);
 
   const onRemaining = useCallback((remaining: number) => {
     setMe((current) => (current ? { ...current, remaining, used: Math.max(0, current.limit - remaining) } : current));
@@ -44,14 +50,19 @@ export function App() {
   const sample = useMemo(() => new SamplePlayer(onRemaining), [onRemaining]);
 
   const connect = useCallback(async () => {
-    const token = takeToken();
+    pendingToken.current = takeToken() ?? pendingToken.current;
+    const token = pendingToken.current;
     try {
       const view = token ? await api.claim(token) : await api.me();
+      pendingToken.current = null;
       setMe(view);
       if (view.voices[0]) setVoice({ recipe: view.voices[0].recipe, savedId: view.voices[0].id });
       setStage({ kind: "ready" });
     } catch (error) {
-      if (error instanceof ApiError && error.code === "invite_unavailable") setStage({ kind: "locked", reason: "link_gone" });
+      if (error instanceof ApiError && error.code === "invite_unavailable") {
+        pendingToken.current = null;
+        setStage({ kind: "locked", reason: "link_gone" });
+      }
       else if (error instanceof ApiError && error.code === "not_connected") setStage({ kind: "locked", reason: "no_link" });
       else setStage({ kind: "locked", reason: "error" });
     }
@@ -64,6 +75,20 @@ export function App() {
     started.current = true;
     void connect();
   }, [connect]);
+
+  // 쓰는 도중 링크가 끊기면(새 링크·끊기) 잠금 화면으로
+  const lose = useCallback(() => {
+    listenAudio.pause();
+    setPicker(null);
+    setStage({ kind: "locked", reason: "link_gone" });
+  }, [listenAudio]);
+  useEffect(
+    () =>
+      sample.subscribe(() => {
+        if (sample.getSnapshot().error === "not_connected") lose();
+      }),
+    [sample, lose],
+  );
 
   // 뒤로 가기: 이어 듣기 → 글 넣기
   useEffect(() => {
@@ -79,6 +104,13 @@ export function App() {
     const parts = splitParts(input);
     if (parts.length === 0) return;
     sample.stop();
+    // 사용자 동작 안에서 소리 요소를 깨운다(iOS).
+    listenAudio.src = silence();
+    listenAudio.play().catch(() => {});
+    if (cachedText.current !== input) {
+      clearClips(cache.current);
+      cachedText.current = input;
+    }
     setSession((current) => ({ id: (current?.id ?? 0) + 1, parts }));
     setView("listen");
     window.history.pushState({ view: "listen" }, "");
@@ -87,8 +119,8 @@ export function App() {
   const backHome = (clear: boolean) => {
     if (clear) {
       setText("");
-      for (const clip of cache.current.values()) URL.revokeObjectURL(clip.url);
-      cache.current.clear();
+      clearClips(cache.current);
+      cachedText.current = null;
     }
     setView("home");
     if (window.history.state?.view === "listen") window.history.back();
@@ -148,7 +180,9 @@ export function App() {
           cache={cache.current}
           sample={sample}
           pickerOpen={picker !== null}
+          audio={listenAudio}
           onRemaining={onRemaining}
+          onLost={lose}
           onEdit={() => backHome(false)}
           onNew={() => backHome(true)}
           onOpenPicker={() => {

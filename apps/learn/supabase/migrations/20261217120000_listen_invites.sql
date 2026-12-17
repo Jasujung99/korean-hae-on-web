@@ -57,7 +57,7 @@ grant select, insert, update, delete on table public.listen_voices to service_ro
 -- 글자 수 잡기. 한도 안이면 더한 뒤 값을, 넘거나 끊긴 링크면 -1을 돌려준다.
 -- update … where chars + p_chars <= 한도 는 한 행 잠금 안에서 다시 판단되므로, 동시에 들어와도 한도를 넘지 않는다.
 -- security invoker·빈 search_path는 phoneme_hit_rate_limit과 같은 까닭이다(20261204000000 참고).
-create function public.listen_reserve_chars(p_invite uuid, p_month text, p_chars integer)
+create function public.listen_reserve_chars(p_invite uuid, p_epoch integer, p_month text, p_chars integer)
 returns integer
 language plpgsql
 volatile
@@ -73,7 +73,7 @@ begin
   end if;
   select invites.monthly_chars into monthly
   from public.listen_invites as invites
-  where invites.id = p_invite and invites.status = 'active';
+  where invites.id = p_invite and invites.epoch = p_epoch and invites.status = 'active';
   if monthly is null then
     return -1;
   end if;
@@ -109,7 +109,7 @@ as $$
 $$;
 
 -- 목소리 저장. 링크 하나에 20개까지. 초대 행을 잠가 동시에 눌러도 20개를 넘지 않는다.
-create function public.listen_add_voice(p_invite uuid, p_name text, p_recipe jsonb)
+create function public.listen_add_voice(p_invite uuid, p_epoch integer, p_name text, p_recipe jsonb)
 returns jsonb
 language plpgsql
 volatile
@@ -121,7 +121,7 @@ declare
   added public.listen_voices;
 begin
   perform 1 from public.listen_invites as invites
-  where invites.id = p_invite and invites.status = 'active'
+  where invites.id = p_invite and invites.epoch = p_epoch and invites.status = 'active'
   for update;
   if not found then
     return null;
@@ -137,9 +137,49 @@ begin
 end;
 $$;
 
-revoke all on function public.listen_reserve_chars(uuid, text, integer) from public, anon, authenticated;
+revoke all on function public.listen_reserve_chars(uuid, integer, text, integer) from public, anon, authenticated;
 revoke all on function public.listen_refund_chars(uuid, text, integer) from public, anon, authenticated;
-revoke all on function public.listen_add_voice(uuid, text, jsonb) from public, anon, authenticated;
-grant execute on function public.listen_reserve_chars(uuid, text, integer) to service_role;
+revoke all on function public.listen_add_voice(uuid, integer, text, jsonb) from public, anon, authenticated;
+grant execute on function public.listen_reserve_chars(uuid, integer, text, integer) to service_role;
 grant execute on function public.listen_refund_chars(uuid, text, integer) to service_role;
-grant execute on function public.listen_add_voice(uuid, text, jsonb) to service_role;
+grant execute on function public.listen_add_voice(uuid, integer, text, jsonb) to service_role;
+
+-- 하루 TTS 요청 상한(모든 링크 합). Gemini 키는 소리 앱과 같아 하루 요청 수 한도를 나눠 쓴다.
+-- 듣기 앱이 그중 정해진 수(서버 설정)만 쓰도록, 미국 태평양 날짜(Gemini가 하루를 끊는 기준)마다 센다.
+-- isolate 메모리 제한기와 달리 여러 isolate가 함께 센다.
+create table public.listen_daily (
+  day date primary key,
+  requests integer not null default 0 check (requests >= 0)
+);
+
+alter table public.listen_daily enable row level security;
+revoke all on table public.listen_daily from public, anon, authenticated;
+grant select, insert, update, delete on table public.listen_daily to service_role;
+
+-- 한 번 쓸 수 있으면 true. 상한에 닿았으면 false.
+create function public.listen_take_request(p_day date, p_max integer)
+returns boolean
+language plpgsql
+volatile
+security invoker
+set search_path = ''
+as $$
+declare
+  taken integer;
+begin
+  if p_day is null or p_max is null or p_max < 1 then
+    return false;
+  end if;
+  insert into public.listen_daily (day, requests)
+  values (p_day, 0)
+  on conflict (day) do nothing;
+  update public.listen_daily as d
+  set requests = d.requests + 1
+  where d.day = p_day and d.requests < p_max
+  returning d.requests into taken;
+  return taken is not null;
+end;
+$$;
+
+revoke all on function public.listen_take_request(date, integer) from public, anon, authenticated;
+grant execute on function public.listen_take_request(date, integer) to service_role;
