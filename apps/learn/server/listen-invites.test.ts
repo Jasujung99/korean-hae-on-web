@@ -44,7 +44,7 @@ describe("listen invite routes", () => {
     expect(created.status).toBe(201);
     const { invite, url } = (await created.json()) as { invite: { id: string; label: string; monthlyChars: number }; url: string };
     expect(invite.label).toBe("민지");
-    expect(invite.monthlyChars).toBe(15_000);
+    expect(invite.monthlyChars).toBe(12_000);
     const token = url.match(/^https:\/\/listen\.example\.test\/#k=([A-Za-z0-9_-]{43})$/)?.[1];
     expect(token).toBeTruthy();
     expect(repo.tokenHashOf(invite.id)).toBe(listenTokenHash(token!));

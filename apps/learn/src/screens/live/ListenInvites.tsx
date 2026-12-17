@@ -1,5 +1,5 @@
 // 콘텐츠 화면의 '해온 듣기 초대'. 받는 사람마다 링크를 하나 만들어 보낸다.
-// 링크 하나에 한 달 15,000자 한도와 저장한 목소리가 묶인다. 링크 원문은 만들 때 한 번만 보여 준다.
+// 링크 하나에 한 달 12,000자 한도와 저장한 목소리가 묶인다. 링크 원문은 만들 때 한 번만 보여 준다.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { ListenInviteView, ListenInvitesView } from "../../../server/listen-invites.ts";
 import { PreviewApiError, teacherApi } from "../../preview/api";
@@ -155,7 +155,7 @@ export function ListenInvites() {
   return (
     <section className="tc-section lsn-section" aria-labelledby="listen-invites-title">
       <h3 id="listen-invites-title">
-        해온 듣기 초대 <small>글을 넣으면 이어서 읽어 주는 곳 · 링크 하나에 한 달 15,000자</small>
+        해온 듣기 초대 <small>글을 넣으면 이어서 읽어 주는 곳 · 링크 하나에 한 달 12,000자</small>
       </h3>
       <p className="co-sub">받는 사람마다 링크를 하나씩 만들어 보내 주세요. 한도와 저장한 목소리는 링크에 묶여요. 달이 바뀌면 한도가 다시 채워져요.</p>
 

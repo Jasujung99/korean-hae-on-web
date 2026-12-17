@@ -13,7 +13,7 @@ const TOKEN = "A".repeat(43);
 
 function setup(options: { monthly?: number; tts?: TtsCaller; daily?: number } = {}) {
   const repo = createMemoryListenRepo();
-  const invite = repo.addInvite({ label: "민지", tokenHash: tokenHash(TOKEN), monthlyChars: options.monthly ?? 15_000 });
+  const invite = repo.addInvite({ label: "민지", tokenHash: tokenHash(TOKEN), monthlyChars: options.monthly ?? 12_000 });
   let calls = 0;
   const fake = options.tts ?? createFakeTtsCaller({ delayMs: 0 });
   const tts: TtsCaller = async (...args) => {
@@ -65,7 +65,7 @@ describe("claim and session", () => {
     expect(claim.headers.get("set-cookie")).toMatch(/Secure/i);
     const me = (await (await send("/api/me")).json()) as { label: string; remaining: number; resetsOn: string };
     expect(me.label).toBe("민지");
-    expect(me.remaining).toBe(15_000);
+    expect(me.remaining).toBe(12_000);
     expect(me.resetsOn).toBe("2027-01-01");
   });
 
@@ -116,7 +116,7 @@ describe("speak", () => {
     const text = "첫 문장이에요. 둘째 문장이에요.";
     const response = await send("/api/speak", { recipe: DEFAULT_RECIPE, text });
     expect(response.status).toBe(200);
-    expect(response.headers.get("x-listen-remaining")).toBe(String(15_000 - countChars(text)));
+    expect(response.headers.get("x-listen-remaining")).toBe(String(12_000 - countChars(text)));
     const body = (await response.json()) as { steps: unknown[] };
     expect(body.steps.length).toBe(1);
     expect(calls()).toBe(1);

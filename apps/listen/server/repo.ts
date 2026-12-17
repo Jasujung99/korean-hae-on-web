@@ -49,7 +49,7 @@ export function createMemoryListenRepo(): MemoryListenRepo {
   });
 
   return {
-    addInvite({ label, tokenHash, monthlyChars = 15_000 }) {
+    addInvite({ label, tokenHash, monthlyChars = 12_000 }) {
       const row = { id: randomUUID(), label, epoch: 1, monthlyChars, status: "active" as const, tokenHash };
       invites.set(row.id, row);
       return strip(row);

@@ -11,8 +11,8 @@ export const REQUEST_MAX_CHARS = 10_000;
 export const PART_MAX = 800;
 /** 첫 부분은 짧게 나눠 빨리 시작한다. */
 export const FIRST_PART_TARGET = 300;
-/** 분량 어림: 1분에 읽는 글자 수(띄어쓰기 뺌) */
-export const CHARS_PER_MINUTE = 320;
+/** 분량 어림: 1분에 읽는 글자 수(띄어쓰기 뺌). 2026-12-17 실측: 기본 목소리 약 260자, 느린 낭독 약 210자 */
+export const CHARS_PER_MINUTE = 240;
 /** '내 글로 들어 보기'에 쓰는 첫 문장 길이 상한 */
 export const OWN_SAMPLE_MAX = 200;
 /** 맛보기 문장: 현진건, 「운수 좋은 날」(1924)의 첫 문장. 저작권이 끝난 글이다. */

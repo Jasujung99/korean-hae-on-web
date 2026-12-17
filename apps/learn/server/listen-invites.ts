@@ -1,5 +1,5 @@
 // 해온 듣기(listen.haeonkorean.com) 초대 링크. 교사가 콘텐츠 화면에서 만들고 끊는다.
-// - 링크 하나 = 한 사람. 한도(한 달 15,000자)와 저장한 목소리는 링크에 묶인다.
+// - 링크 하나 = 한 사람. 한도(한 달 12,000자)와 저장한 목소리는 링크에 묶인다.
 // - 토큰 원문은 만들 때 한 번만 보여 주고 저장하지 않는다. DB에는 sha256('listen-invite:' + 토큰)만 둔다.
 //   듣기 앱(apps/listen/server/session.ts)이 같은 식으로 확인한다. 두 앱이 비밀값을 나누지 않으려고 HMAC을 쓰지 않는다.
 // - '새 링크'는 같은 행의 토큰을 바꾸고 세대(epoch)를 올린다. 쓴 양과 저장한 목소리는 그대로, 옛 링크와 그 링크로 연 기기는 끊긴다.
@@ -10,7 +10,7 @@ import { randomToken } from "./accounts/auth.ts";
 import { DbError } from "./accounts/supabase-repo.ts";
 import { readJson } from "./learn/practice.ts";
 
-export const LISTEN_MONTHLY_CHARS = 15_000;
+export const LISTEN_MONTHLY_CHARS = 12_000;
 /** 교사 한 명이 동시에 열어 둘 수 있는 링크 수. 링크를 마구 만들어 한도를 늘리는 것을 막는다. */
 export const LISTEN_ACTIVE_MAX = 30;
 
