@@ -13,6 +13,8 @@ export type LearnConfig = {
   inviteOrigin?: string | null;
   /** 단건 TTS 생성 키. 서버 내부 전용이며 공개 설정 응답에는 넣지 않는다. */
   ttsApiKey?: string | null;
+  /** 해온 듣기 앱 주소(듣기 초대 링크에 쓴다). 비우면 콘텐츠 화면의 듣기 초대가 꺼진다. */
+  listenOrigin?: string | null;
 };
 
 export type AccountsConfig = {
@@ -107,6 +109,7 @@ export function readLearnConfig(env: NodeJS.ProcessEnv): LearnConfig {
     accounts: readAccounts(env),
     inviteOrigin: readOrigin(env.LEARN_INVITE_ORIGIN),
     ttsApiKey: readApiKey(env),
+    listenOrigin: readOrigin(env.LISTEN_ORIGIN),
   };
 }
 

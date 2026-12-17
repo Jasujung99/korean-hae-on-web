@@ -1,0 +1,114 @@
+name: Deploy listen app
+
+# 듣기 앱(apps/listen)을 Cloudflare Pages 프로젝트 haeon-listen(listen.haeonkorean.com)에 올린다.
+# main에 apps/listen 변경이 push되면 시험·빌드 뒤 배포한다. 손으로 wrangler 배포하지 않는다.
+# 필요한 GitHub 비밀값: CLOUDFLARE_API_TOKEN(Pages 편집 권한), CLOUDFLARE_ACCOUNT_ID. 소리 앱과 같은 값을 쓴다.
+# 토큰이 없거나, Pages 프로젝트·R2 버킷이 아직 없거나, Pages 운영 브랜치가 main이 아니면 시험·빌드까지만 하고 배포는 건너뛴다.
+# PR에서는 시험·빌드만 한다.
+# DB 마이그레이션(apps/learn/supabase)과 Cloudflare 비밀값·R2 버킷은 여기서 만들지 않는다.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/listen/**"
+      - "src/design-system/**"
+      - ".github/workflows/listen-deploy.yml"
+  pull_request:
+    paths:
+      - "apps/listen/**"
+      - "src/design-system/**"
+      - ".github/workflows/listen-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: listen-deploy
+  cancel-in-progress: false
+
+jobs:
+  test-build-deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/listen
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/listen/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build for Cloudflare Pages
+        run: npm run build:cloud
+
+      - name: Check deploy token and project
+        id: token
+        if: github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Cloudflare secrets are not set, so this run only tested and built the app."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/haeon-listen" || true)
+          if [ "$code" != "200" ]; then
+            echo "::warning::Pages project haeon-listen was not found (HTTP $code), so this run only tested and built the app."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          branch=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/haeon-listen" | jq -r '.result.production_branch // ""')
+          if [ "$branch" != "main" ]; then
+            echo "::warning::Pages project haeon-listen has production branch '$branch', not main. Fix it before deploying."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 버킷이 없으면(404) R2 바인딩 때문에 배포가 실패하므로 건너뛴다. 토큰에 R2 읽기 권한이 없으면(403) 그대로 배포한다.
+          bucket=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/haeon-listen-audio" || true)
+          if [ "$bucket" = "404" ]; then
+            echo "::warning::R2 bucket haeon-listen-audio was not found, so this run only tested and built the app."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.token.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler pages deploy --branch main --commit-hash "$GITHUB_SHA"
+
+      - name: Check the live app
+        if: steps.token.outputs.ready == 'true'
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" https://listen.haeonkorean.com/api/health || true)
+            if [ "$code" = "200" ]; then echo "health 200"; exit 0; fi
+            sleep 10
+          done
+          echo "::warning::https://listen.haeonkorean.com/api/health did not return 200. Check the custom domain and secrets."

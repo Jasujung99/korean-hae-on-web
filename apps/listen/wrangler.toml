@@ -1,0 +1,20 @@
+# Cloudflare Pages 프로젝트 설정 (해온 듣기 listen.haeonkorean.com)
+# 배포: npm run build:cloud && npm run deploy:cloud (보통은 .github/workflows/listen-deploy.yml이 main에서 한다)
+# 비밀값(LISTEN_DB_SECRET_KEY, LISTEN_SESSION_SECRET, GEMINI_API_KEY)은 여기 적지 않고
+# `wrangler pages secret put` 으로 Cloudflare에만 둔다.
+name = "haeon-listen"
+pages_build_output_dir = "dist/client"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+LISTEN_APP_ORIGIN = "https://listen.haeonkorean.com"
+LISTEN_EXTRA_ORIGINS = "https://haeon-listen.pages.dev"
+LISTEN_DB_URL = "https://cryirvqcpgcdmaupyllq.supabase.co"
+# 모든 링크 합 하루(미국 태평양 날짜) TTS 요청 상한. 같은 Gemini 키를 쓰는 소리 앱 몫을 남겨 둔다.
+LISTEN_DAILY_REQUESTS = "60"
+
+# 맛보기 소리 캐시. 사용자 글로 만든 소리는 저장하지 않는다.
+[[r2_buckets]]
+binding = "SAMPLES"
+bucket_name = "haeon-listen-audio"

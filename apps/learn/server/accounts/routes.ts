@@ -12,6 +12,7 @@ import { AUDITION_TEXT, AUDITION_VOICES, auditionAudioId, flatAuditionAudioId } 
 import type { AudioObjectStore } from "../content/audio-store.ts";
 import type { ContentRepo } from "../content/repo.ts";
 import { createContentRoutes } from "../content/routes.ts";
+import { createListenInviteRoutes, type ListenInviteRepo } from "../listen-invites.ts";
 import { createAssetsInventoryAudio, createSnapshotAudio, createSnapshotCache, type SnapshotCache } from "../content/runtime.ts";
 import { isMissingContentTableError } from "../content/supabase-repo.ts";
 import { audioPicker, createPracticeRoutes, readJson, serveAudio, type LearnVars } from "../learn/practice.ts";
@@ -68,6 +69,9 @@ export type AccountsDeps = {
   now?: () => Date;
   /** 학습 기록을 읽을 때마다 캐시를 비운다. 운영 워커가 앱을 재사용할 때 쓴다. */
   reloadEventCache?: boolean;
+  /** 해온 듣기 초대 링크 저장소와 듣기 앱 주소. 둘 다 있어야 콘텐츠 화면에서 링크를 만든다. */
+  listenInvites?: ListenInviteRepo | null;
+  listenOrigin?: string | null;
 };
 
 type TeacherVars = { Variables: { teacherId: string } };
@@ -666,6 +670,8 @@ export function createAccountRoutes(deps: AccountsDeps) {
     await repo.setAppSetting("voiceChoice", voice);
     return c.json(await voicesView());
   });
+
+  teacher.route("/listen-invites", createListenInviteRoutes({ repo: deps.listenInvites ?? null, listenOrigin: deps.listenOrigin ?? null, now }));
 
   app.route("/teacher", teacher);
   return app;

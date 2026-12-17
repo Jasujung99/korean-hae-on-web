@@ -6,6 +6,7 @@
 //   학습 기록은 요청마다 DB에서 다시 읽는다. 제한은 isolate마다 따로 센다.
 import { supabaseTeacherAuth } from "../accounts/auth.ts";
 import { createSupabaseRepo } from "../accounts/supabase-repo.ts";
+import { createSupabaseListenInviteRepo } from "../listen-invites.ts";
 import { createLearnApp } from "../app.ts";
 import { readLearnConfig } from "../config.ts";
 import type { ContentRepo } from "../content/repo.ts";
@@ -35,6 +36,8 @@ export type CloudEnv = {
   LEARN_DB_PUBLISHABLE_KEY?: string;
   LEARN_SESSION_SECRET?: string;
   GEMINI_API_KEY?: string;
+  /** 해온 듣기 앱 주소. 콘텐츠 화면의 듣기 초대 링크에 쓴다. */
+  LISTEN_ORIGIN?: string;
 };
 
 const audioSource = createR2AudioSource(previewAudioIds());
@@ -116,6 +119,8 @@ function buildApp(env: CloudEnv): ReadyApp {
       secureCookies: (config.origin ?? "").startsWith("https://"),
       ttsApiKey: config.ttsApiKey ?? null,
       reloadEventCache: true,
+      listenInvites: createSupabaseListenInviteRepo({ url: db.dbUrl, secretKey: db.secretKey }),
+      listenOrigin: config.listenOrigin ?? null,
     }),
     refreshAudio: async (current) => {
       slot.current = await audioSource(current.AUDIO, db.sessionSecret);
