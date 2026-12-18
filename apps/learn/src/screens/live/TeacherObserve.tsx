@@ -326,7 +326,7 @@ function DetailView({ detail }: { detail: LearnerDetail }) {
   return (
     <>
       <Link className="tc-ul tc-back" to="/teach">
-        사람 화면으로
+        학습자 화면으로
       </Link>
       <div className="tc-head">
         <h2 className="tc-title" id="teacher-detail-title">
@@ -617,7 +617,7 @@ export function TeacherDetail() {
           <p>살펴볼 학습자를 먼저 골라 주세요.</p>
           <p className="muted">사람 카드의 ‘기록 보기’나 학습 관찰 표의 ‘자세히’를 누르면 이 화면으로 와요.</p>
           <Link className="tc-ul" to="/teach">
-            사람 화면으로 가기
+            학습자 화면으로 가기
           </Link>
         </section>
       </div>
@@ -631,7 +631,7 @@ export function TeacherDetail() {
         <p className="notice" role="status">
           기록을 불러오지 못했어요. 담당 학습자인지, 로그인이 이어지는지 확인해 주세요.{" "}
           <Link className="tc-ul" to="/teach">
-            사람 화면으로
+            학습자 화면으로
           </Link>
         </p>
       ) : null}

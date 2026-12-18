@@ -631,8 +631,8 @@ describe("stage 1 shells", () => {
   it("shows people as cards with the apps each one uses, and observes only sori users", async () => {
     stubPreviewApi({ "GET /api/me": unauthorized, "GET /api/teacher/learners": lifecycleView, "GET /api/teacher/listen-invites": listenView });
     renderAt("/teach", true);
-    expect(await screen.findByRole("heading", { level: 2, name: "사람" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "사람" })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("heading", { level: 2, name: "학습자" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "학습자" })).toHaveAttribute("aria-current", "page");
     const active = screen.getByRole("list", { name: "진행 중인 사람" });
 
     const alexei = within(active).getByRole("article", { name: "알렉세이" });

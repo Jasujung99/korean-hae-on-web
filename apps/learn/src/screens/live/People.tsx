@@ -1195,7 +1195,7 @@ export function People({ view, reload }: { view: TeacherView; reload: () => void
         <div>
           <p className="tc-label">선생님 화면</p>
           <h2 id="people-title" className="tc-title">
-            사람
+            학습자
           </h2>
         </div>
         <p className="tc-label">한 사람을 한 번만 만들고, 쓸 앱을 골라 링크를 보내요.</p>

@@ -122,7 +122,7 @@ export function TeacherHome() {
       <TeacherGate>
         {(view, reload) => (
           <>
-            <ScreenTitle title="사람" />
+            <ScreenTitle title="학습자" />
             <TeacherBar name={view.teacher.displayName} />
             <People view={view} reload={reload} />
             {/* 학습 관찰 목록에는 소리 앱을 쓰는 진행 중인 사람만 넣는다. */}
@@ -137,7 +137,7 @@ export function TeacherHome() {
 }
 
 const TEACHER_TABS = [
-  { to: "/teach", label: "사람", match: (path: string) => path === "/teach" || path === "/teach/" },
+  { to: "/teach", label: "학습자", match: (path: string) => path === "/teach" || path === "/teach/" },
   { to: "/teach/detail", label: "관찰", match: (path: string) => path.startsWith("/teach/detail") },
   { to: "/teach/content", label: "콘텐츠", match: (path: string) => path.startsWith("/teach/content") },
   { to: "/teach/dict", label: "사전 검수", match: (path: string) => path.startsWith("/teach/dict") },
