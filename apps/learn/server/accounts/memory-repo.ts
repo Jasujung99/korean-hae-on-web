@@ -46,6 +46,7 @@ export function createMemoryRepo(options: { now?: () => Date; teachers?: Array<{
         exampleReading: "spoken",
         status: "active",
         isTest: input.isTest,
+        usesSori: input.usesSori,
         createdAt: iso(),
       };
       learners.set(row.id, row);

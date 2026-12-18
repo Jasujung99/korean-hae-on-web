@@ -114,6 +114,7 @@ const teacherView: TeacherView = {
       dictLanguages: ["ru"],
       isTest: false,
       status: "active",
+      usesSori: true,
       invite: { status: "used", expiresAt: null, createdAt: null },
       devices: 1,
       summary: previewDetail.learner,
@@ -133,6 +134,7 @@ const lifecycleView: TeacherView = {
       dictLanguages: ["en"],
       isTest: true,
       status: "active",
+      usesSori: true,
       invite: { status: "open", expiresAt: "2026-11-25T00:00:00.000Z", createdAt: "2026-11-22T00:00:00.000Z" },
       devices: 0,
       summary: { ...previewDetail.learner, id: "learner-2", name: "시험 마리아 (시험)" },
@@ -145,9 +147,23 @@ const lifecycleView: TeacherView = {
       dictLanguages: ["ru"],
       isTest: false,
       status: "archived",
+      usesSori: true,
       invite: { status: "revoked", expiresAt: null, createdAt: null },
       devices: 0,
       summary: { ...previewDetail.learner, id: "learner-3", name: "보리스" },
+    },
+    {
+      id: "learner-4",
+      nickname: "먼지",
+      classLabel: "동료",
+      homeLanguage: null,
+      dictLanguages: ["ru"],
+      isTest: false,
+      status: "active",
+      usesSori: false,
+      invite: { status: "none", expiresAt: null, createdAt: null },
+      devices: 0,
+      summary: { ...previewDetail.learner, id: "learner-4", name: "먼지", lastActive: null, days: 0 },
     },
   ],
 };
@@ -566,37 +582,190 @@ describe("stage 1 shells", () => {
     expect(screen.getByRole("button", { name: "메모 추가" })).toBeEnabled();
   });
 
-  it("lets the teacher add learners and make invitation links", async () => {
-    stubPreviewApi({ "GET /api/me": unauthorized, "GET /api/teacher/learners": teacherView });
+  const listenView = {
+    enabled: true,
+    month: "2026-12",
+    invites: [
+      {
+        id: "listen-1",
+        learnerId: "learner-1",
+        label: "알렉세이",
+        status: "active",
+        createdAt: "2026-12-17T08:00:00.000Z",
+        lastUsedAt: "2026-12-18T08:00:00.000Z",
+        monthlyChars: 12_000,
+        usedChars: 3_240,
+      },
+      {
+        id: "listen-4",
+        learnerId: "learner-4",
+        label: "먼지",
+        status: "active",
+        createdAt: "2026-12-17T08:48:00.000Z",
+        lastUsedAt: null,
+        monthlyChars: 12_000,
+        usedChars: 0,
+      },
+    ],
+  };
+  const noListen = { enabled: true, month: "2026-12", invites: [] };
+
+  /** 요청을 적어 두면서 정해 둔 응답을 돌려준다. */
+  function stubRecorded(routes: Record<string, unknown>) {
+    const calls: Array<{ key: string; body: unknown }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(typeof input === "string" ? input : input.toString(), "http://127.0.0.1:4174");
+        const key = `${(init?.method ?? "GET").toUpperCase()} ${url.pathname}`;
+        calls.push({ key, body: init?.body ? JSON.parse(String(init.body)) : null });
+        if (!(key in routes)) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
+        const body = routes[key] as Record<string, unknown>;
+        const status = typeof body?.__status === "number" ? body.__status : 200;
+        return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+      }),
+    );
+    return calls;
+  }
+
+  it("shows people as cards with the apps each one uses, and observes only sori users", async () => {
+    stubPreviewApi({ "GET /api/me": unauthorized, "GET /api/teacher/learners": lifecycleView, "GET /api/teacher/listen-invites": listenView });
     renderAt("/teach", true);
-    expect(await screen.findByRole("heading", { level: 3, name: "학습자 관리" })).toBeInTheDocument();
-    expect(screen.getByRole("form", { name: "학습자 추가" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "링크 새로 만들기" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "알렉세이 관리" }));
-    expect(screen.getByRole("menuitem", { name: "링크 새로 만들기" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "기기 연결 끊기" })).toBeInTheDocument();
-    expect(screen.getByRole("table", { name: "담당 학습자와 초대 상태" })).toHaveTextContent("연결됨");
-    expect(screen.queryByText(/종료한 학습자/)).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "사람" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "사람" })).toHaveAttribute("aria-current", "page");
+    const active = screen.getByRole("list", { name: "진행 중인 사람" });
+
+    const alexei = within(active).getByRole("article", { name: "알렉세이" });
+    expect(alexei).toHaveTextContent(/연결됨 · 기기 1대/);
+    expect(await within(alexei).findByText("3,240 / 12,000자")).toBeInTheDocument();
+    expect(within(alexei).getByRole("link", { name: "기록 보기" })).toHaveAttribute("href", "/teach/detail?learner=learner-1");
+
+    const mungi = within(active).getByRole("article", { name: "먼지" });
+    expect(mungi).toHaveTextContent("소리 앱 안 씀");
+    expect(mungi).toHaveTextContent("0 / 12,000자 · 아직 안 씀");
+    expect(within(mungi).queryByRole("link", { name: "기록 보기" })).not.toBeInTheDocument();
+    expect(within(mungi).getByRole("button", { name: "먼지 소리 앱 열기" })).toBeEnabled();
+
+    const maria = within(active).getByRole("article", { name: /^시험 마리아/ });
+    expect(maria).toHaveTextContent(/링크 전달 대기 · 11월 25일까지/);
+    expect(maria).toHaveTextContent("해온 듣기 안 씀");
+    expect(within(maria).getByRole("button", { name: "시험 마리아 해온 듣기 열기" })).toBeEnabled();
+
+    // 학습 관찰 목록에는 소리 앱을 쓰는 진행 중인 사람만 들어간다.
+    const observe = screen.getByRole("table", { name: "학습자 2명의 기록" });
+    expect(observe).toHaveTextContent("알렉세이");
+    expect(observe).not.toHaveTextContent("먼지");
+    expect(observe).not.toHaveTextContent("보리스");
   });
 
-  it("groups row actions under one ⋯ manage menu, in order of risk and by learner status", async () => {
-    stubPreviewApi({ "GET /api/me": unauthorized, "GET /api/teacher/learners": lifecycleView });
+  it("starts the add form with only the sori app and adds a listen-only person with one link", async () => {
+    const calls = stubRecorded({
+      "GET /api/me": unauthorized,
+      "GET /api/teacher/learners": teacherView,
+      "GET /api/teacher/listen-invites": noListen,
+      "POST /api/teacher/learners": { id: "learner-9" },
+      "POST /api/teacher/listen-invites": { id: "listen-9", url: "https://listen.example.test/#k=TOKEN" },
+    });
     renderAt("/teach", true);
-    expect(await screen.findByRole("heading", { level: 3, name: "학습자 관리" })).toBeInTheDocument();
+    const form = await screen.findByRole("form", { name: "사람 추가" });
+    const sori = within(form).getByRole("checkbox", { name: "소리 앱" });
+    const listen = within(form).getByRole("checkbox", { name: /해온 듣기/ });
+    expect(sori).toBeChecked();
+    await vi.waitFor(() => expect(listen).toBeEnabled());
+    expect(listen).not.toBeChecked();
+    expect(within(form).getByRole("combobox", { name: "사전 1" })).toBeInTheDocument();
+
+    fireEvent.change(within(form).getByRole("textbox", { name: "이름이나 별칭" }), { target: { value: "먼지" } });
+    fireEvent.click(sori);
+    expect(within(form).queryByRole("combobox", { name: "사전 1" })).not.toBeInTheDocument();
+    fireEvent.click(within(form).getByRole("button", { name: "추가하고 링크 받기" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("쓸 앱을 하나 이상 골라 주세요.");
+    fireEvent.click(listen);
+    fireEvent.click(within(form).getByRole("button", { name: "추가하고 링크 받기" }));
+
+    const panel = await screen.findByRole("status", { name: "먼지 님에게 보낼 링크" });
+    expect(within(panel).getByRole("textbox", { name: "해온 듣기 링크" })).toHaveValue("https://listen.example.test/#k=TOKEN");
+    expect(within(panel).queryByRole("textbox", { name: "소리 앱 링크" })).not.toBeInTheDocument();
+    expect(calls.find((call) => call.key === "POST /api/teacher/learners")?.body).toMatchObject({ nickname: "먼지", usesSori: false, isTest: false });
+    expect(calls.find((call) => call.key === "POST /api/teacher/listen-invites")?.body).toEqual({ learnerId: "learner-9" });
+    expect(calls.some((call) => call.key.endsWith("/invitations"))).toBe(false);
+
+    // 링크가 하나면 번호 없이 안내 글을 복사한다.
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    try {
+      fireEvent.click(within(panel).getByRole("button", { name: "안내 글과 함께 복사" }));
+      await vi.waitFor(() =>
+        expect(writeText).toHaveBeenCalledWith(
+          "먼지 님, 해온 한국어에서 보내는 링크예요.\n\n해온 듣기\nhttps://listen.example.test/#k=TOKEN\n글을 넣으면 이어서 읽어 줘요. 한 달에 12,000자까지 들을 수 있어요.",
+        ),
+      );
+    } finally {
+      delete (navigator as { clipboard?: unknown }).clipboard;
+    }
+  });
+
+  it("adds a sori user with both links and numbers them in the notice", async () => {
+    stubRecorded({
+      "GET /api/me": unauthorized,
+      "GET /api/teacher/learners": teacherView,
+      "GET /api/teacher/listen-invites": noListen,
+      "POST /api/teacher/learners": { id: "learner-9" },
+      "POST /api/teacher/learners/learner-9/invitations": { url: "http://127.0.0.1:4174/join#token=SORI", expiresAt: "2026-12-22T06:00:00.000Z" },
+      "POST /api/teacher/listen-invites": { id: "listen-9", url: "https://listen.example.test/#k=LISTEN" },
+    });
+    renderAt("/teach", true);
+    const form = await screen.findByRole("form", { name: "사람 추가" });
+    const listen = within(form).getByRole("checkbox", { name: /해온 듣기/ });
+    await vi.waitFor(() => expect(listen).toBeEnabled());
+    fireEvent.change(within(form).getByRole("textbox", { name: "이름이나 별칭" }), { target: { value: "나탈리아" } });
+    fireEvent.click(listen);
+    fireEvent.click(within(form).getByRole("button", { name: "추가하고 링크 받기" }));
+    const panel = await screen.findByRole("status", { name: "나탈리아 님에게 보낼 링크" });
+    expect(within(panel).getByRole("textbox", { name: "소리 앱 링크" })).toHaveValue("http://127.0.0.1:4174/join#token=SORI");
+    expect(within(panel).getByRole("textbox", { name: "해온 듣기 링크" })).toHaveValue("https://listen.example.test/#k=LISTEN");
+    const notice = panel.querySelector("pre")?.textContent ?? "";
+    expect(notice).toContain("1. 소리 앱 연습\nhttp://127.0.0.1:4174/join#token=SORI\n");
+    expect(notice).toContain("2. 해온 듣기\nhttps://listen.example.test/#k=LISTEN\n");
+  });
+
+  it("opens the sori app from a listen-only card with dictionary languages", async () => {
+    const calls = stubRecorded({
+      "GET /api/me": unauthorized,
+      "GET /api/teacher/learners": lifecycleView,
+      "GET /api/teacher/listen-invites": listenView,
+      "POST /api/teacher/learners/learner-4/sori": { url: "http://127.0.0.1:4174/join#token=OPEN", expiresAt: "2026-12-22T06:00:00.000Z" },
+    });
+    renderAt("/teach", true);
+    fireEvent.click(await screen.findByRole("button", { name: "먼지 소리 앱 열기" }));
+    const form = screen.getByRole("form", { name: "먼지 소리 앱 열기" });
+    expect(within(form).getByRole("combobox", { name: "사전 1" })).toHaveFocus();
+    fireEvent.change(within(form).getByRole("combobox", { name: "사전 1" }), { target: { value: "en" } });
+    fireEvent.click(within(form).getByRole("button", { name: "열고 링크 받기" }));
+    const card = screen.getByRole("article", { name: "먼지" });
+    const panel = await within(card).findByRole("status", { name: "먼지 님에게 보낼 링크" });
+    expect(within(panel).getByRole("textbox", { name: "소리 앱 링크" })).toHaveValue("http://127.0.0.1:4174/join#token=OPEN");
+    expect(calls.find((call) => call.key === "POST /api/teacher/learners/learner-4/sori")?.body).toEqual({ dictLanguages: ["en"], homeLanguage: null });
+  });
+
+  it("groups card actions under one ⋯ manage menu, in order of risk and by status", async () => {
+    stubPreviewApi({ "GET /api/me": unauthorized, "GET /api/teacher/learners": lifecycleView, "GET /api/teacher/listen-invites": listenView });
+    renderAt("/teach", true);
+    const active = await screen.findByRole("list", { name: "진행 중인 사람" });
+    await within(active).findByText("3,240 / 12,000자");
     const names = (menu: HTMLElement) => within(menu).getAllByRole("menuitem").map((item) => item.textContent);
 
     const toggle = screen.getByRole("button", { name: "알렉세이 관리" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(toggle).toHaveAttribute("aria-haspopup", "menu");
-    // '기록 보기'는 펼침 밖에 그대로 있다.
-    const active = screen.getByRole("table", { name: "담당 학습자와 초대 상태" });
+    // '기록 보기'는 펼침 밖에 그대로 있다(소리 앱을 쓰는 사람만).
     expect(within(active).getAllByRole("link", { name: "기록 보기" })).toHaveLength(2);
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     const menu = screen.getByRole("menu", { name: "알렉세이 관리" });
-    expect(names(menu)).toEqual(["링크 새로 만들기", "기기 연결 끊기", "종료"]);
-    // 되돌리기 어려운 일은 칸막이 아래에 묶인다.
-    expect(within(menu).getByRole("separator")).toBeInTheDocument();
+    expect(names(menu)).toEqual(["소리 앱 새 링크", "기기 연결 끊기", "듣기 새 링크", "듣기 끊기", "정보 고치기", "종료"]);
+    // 앱마다 칸막이로 나누고, 되돌리기 어려운 일은 맨 아래 칸막이 밑에 묶인다.
+    expect(within(menu).getAllByRole("separator")).toHaveLength(3);
     expect(within(menu).getByText("되돌리기 어려운 일")).toBeInTheDocument();
     expect(within(menu).getAllByRole("menuitem")[0]).toHaveFocus();
 
@@ -606,11 +775,15 @@ describe("stage 1 shells", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "시험 마리아 관리" }));
     const busiest = screen.getByRole("menu", { name: "시험 마리아 관리" });
-    expect(names(busiest)).toEqual(["링크 새로 만들기", "링크 폐기", "종료", "삭제"]);
+    expect(names(busiest)).toEqual(["소리 앱 새 링크", "소리 앱 링크 폐기", "정보 고치기", "종료", "삭제"]);
     expect(within(busiest).getByRole("menuitem", { name: "삭제" })).toHaveClass("danger");
     fireEvent.keyDown(busiest, { key: "Escape" });
     expect(screen.queryByRole("menu", { name: "시험 마리아 관리" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "시험 마리아 관리" })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: "먼지 관리" }));
+    expect(names(screen.getByRole("menu", { name: "먼지 관리" }))).toEqual(["듣기 새 링크", "듣기 끊기", "정보 고치기", "종료"]);
+    fireEvent.keyDown(screen.getByRole("menu", { name: "먼지 관리" }), { key: "Escape" });
 
     fireEvent.click(screen.getByRole("button", { name: "보리스 관리" }));
     expect(names(screen.getByRole("menu", { name: "보리스 관리" }))).toEqual(["다시 열기", "삭제"]);
@@ -625,78 +798,113 @@ describe("stage 1 shells", () => {
     expect(remove).toHaveFocus();
   });
 
-  it("shows archived learners in a separate fold and keeps them out of the observation list", async () => {
-    stubPreviewApi({ "GET /api/me": unauthorized, "GET /api/teacher/learners": lifecycleView });
+  it("shows ended people in a separate fold without open buttons", async () => {
+    stubPreviewApi({ "GET /api/me": unauthorized, "GET /api/teacher/learners": lifecycleView, "GET /api/teacher/listen-invites": listenView });
     renderAt("/teach", true);
-    expect(await screen.findByRole("heading", { level: 3, name: "학습자 관리" })).toBeInTheDocument();
-    const active = screen.getByRole("table", { name: "담당 학습자와 초대 상태" });
+    const active = await screen.findByRole("list", { name: "진행 중인 사람" });
     expect(active).not.toHaveTextContent("보리스");
 
-    const fold = screen.getByText("종료한 학습자 1명");
+    const fold = screen.getByText("종료한 사람 1명");
     expect(fold.tagName).toBe("SUMMARY");
     const details = fold.closest("details")!;
     expect(details).not.toHaveAttribute("open");
-    const archived = within(details).getByRole("table", { name: "종료한 학습자" });
+    const archived = within(details).getByRole("list", { name: "종료한 사람" });
     expect(archived).toHaveTextContent("보리스");
     expect(archived).toHaveTextContent("종료함");
     expect(within(archived).getByRole("link", { name: "기록 보기" })).toHaveAttribute("href", "/teach/detail?learner=learner-3");
-    expect(within(archived).getByRole("combobox", { name: "보리스 사전 1" })).toBeDisabled();
-    expect(within(archived).getByRole("combobox", { name: "보리스 사전 2" })).toBeDisabled();
+    expect(within(archived).queryByRole("button", { name: /열기/ })).not.toBeInTheDocument();
   });
 
-  it("archives after confirming and deletes only when the alias is typed exactly", async () => {
-    const calls: string[] = [];
-    stubPreviewApi({ "GET /api/me": unauthorized, "GET /api/teacher/learners": lifecycleView });
-    const base = globalThis.fetch;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = new URL(typeof input === "string" ? input : input.toString(), "http://127.0.0.1:4174");
-        const key = `${(init?.method ?? "GET").toUpperCase()} ${url.pathname}`;
-        if (key.startsWith("POST /api/teacher/learners/") || key.startsWith("DELETE /api/teacher/learners/")) {
-          calls.push(key);
-          return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
-        }
-        return base(input, init);
-      }),
-    );
+  it("asks inside the card: ending cuts the listen link by default, deleting needs the exact name", async () => {
+    const calls = stubRecorded({
+      "GET /api/me": unauthorized,
+      "GET /api/teacher/learners": lifecycleView,
+      "GET /api/teacher/listen-invites": listenView,
+      "POST /api/teacher/learners/learner-1/archive": { status: "archived", revokedInvitations: 0, revokedDevices: 1, revokedListen: true },
+      "POST /api/teacher/learners/learner-4/archive": { status: "archived", revokedInvitations: 0, revokedDevices: 0, revokedListen: false },
+      "DELETE /api/teacher/learners/learner-2": { deleted: true },
+    });
     const confirm = vi.fn(() => true);
-    const prompt = vi.fn(() => "시험 마리");
     vi.stubGlobal("confirm", confirm);
-    vi.stubGlobal("prompt", prompt);
     renderAt("/teach", true);
-    expect(await screen.findByRole("heading", { level: 3, name: "학습자 관리" })).toBeInTheDocument();
+    await screen.findByText("3,240 / 12,000자");
 
     fireEvent.click(screen.getByRole("button", { name: "알렉세이 관리" }));
     fireEvent.click(within(screen.getByRole("menu", { name: "알렉세이 관리" })).getByRole("menuitem", { name: "종료" }));
-    expect(confirm).toHaveBeenCalledWith(
-      "알렉세이 님의 학습을 종료할까요? 링크와 기기 연결이 모두 끊기고, 기록은 남아요. 나중에 다시 열 수 있어요.",
+    const ask = screen.getByRole("group", { name: "알렉세이 종료 확인" });
+    expect(ask).toHaveTextContent("알렉세이 님의 학습을 종료할까요?");
+    expect(within(ask).getByRole("button", { name: "취소" })).toHaveFocus();
+    expect(within(ask).getByRole("checkbox", { name: /해온 듣기 링크도 끊기/ })).toBeChecked();
+    expect(ask).toHaveTextContent("이번 달 3,240자 썼어요.");
+    fireEvent.click(within(ask).getByRole("button", { name: "종료" }));
+    await vi.waitFor(() =>
+      expect(calls.find((call) => call.key === "POST /api/teacher/learners/learner-1/archive")?.body).toEqual({ listen: true }),
     );
-    await vi.waitFor(() => expect(calls).toContain("POST /api/teacher/learners/learner-1/archive"));
+
+    fireEvent.click(screen.getByRole("button", { name: "먼지 관리" }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "먼지 관리" })).getByRole("menuitem", { name: "종료" }));
+    const mungi = screen.getByRole("group", { name: "먼지 종료 확인" });
+    expect(mungi).toHaveTextContent("먼지 님을 종료할까요?");
+    fireEvent.click(within(mungi).getByRole("checkbox", { name: /해온 듣기 링크도 끊기/ }));
+    fireEvent.click(within(mungi).getByRole("button", { name: "종료" }));
+    await vi.waitFor(() =>
+      expect(calls.find((call) => call.key === "POST /api/teacher/learners/learner-4/archive")?.body).toEqual({ listen: false }),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "시험 마리아 관리" }));
     fireEvent.click(within(screen.getByRole("menu", { name: "시험 마리아 관리" })).getByRole("menuitem", { name: "삭제" }));
-    expect(prompt).toHaveBeenCalledWith(
-      "시험 마리아 님과 모든 학습 기록을 지워요. 되돌릴 수 없어요. 지우려면 별칭을 그대로 입력해 주세요.",
-    );
-    expect(await screen.findByText("별칭이 맞지 않아 지우지 않았어요.")).toBeInTheDocument();
-    expect(calls.some((call) => call.startsWith("DELETE"))).toBe(false);
+    const remove = screen.getByRole("group", { name: "시험 마리아 삭제 확인" });
+    expect(remove).toHaveTextContent("소리 앱 학습 기록도 함께 지워져요.");
+    const typed = within(remove).getByRole("textbox", { name: "지우려면 이름을 그대로 적어 주세요" });
+    expect(typed).toHaveFocus();
+    const go = within(remove).getByRole("button", { name: "지우기" });
+    expect(go).toBeDisabled();
+    fireEvent.change(typed, { target: { value: "시험 마리" } });
+    expect(go).toBeDisabled();
+    fireEvent.change(typed, { target: { value: "시험 마리아" } });
+    expect(go).toBeEnabled();
+    fireEvent.click(go);
+    await vi.waitFor(() => expect(calls.map((call) => call.key)).toContain("DELETE /api/teacher/learners/learner-2"));
+    // 브라우저 기본 확인 창은 쓰지 않는다.
+    expect(confirm).not.toHaveBeenCalled();
+  });
 
-    prompt.mockReturnValue("시험 마리아");
-    fireEvent.click(screen.getByRole("button", { name: "시험 마리아 관리" }));
-    fireEvent.click(within(screen.getByRole("menu", { name: "시험 마리아 관리" })).getByRole("menuitem", { name: "삭제" }));
-    await vi.waitFor(() => expect(calls).toContain("DELETE /api/teacher/learners/learner-2"));
+  it("asks before a new listen link and shows it inside the card", async () => {
+    const calls = stubRecorded({
+      "GET /api/me": unauthorized,
+      "GET /api/teacher/learners": lifecycleView,
+      "GET /api/teacher/listen-invites": listenView,
+      "POST /api/teacher/listen-invites/listen-1/rotate": { id: "listen-1", url: "https://listen.example.test/#k=NEW" },
+    });
+    renderAt("/teach", true);
+    await screen.findByText("3,240 / 12,000자");
+    fireEvent.click(screen.getByRole("button", { name: "알렉세이 관리" }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "알렉세이 관리" })).getByRole("menuitem", { name: "듣기 새 링크" }));
+    const ask = screen.getByRole("group", { name: "알렉세이 듣기 새 링크 확인" });
+    fireEvent.keyDown(ask, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "알렉세이 듣기 새 링크 확인" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "알렉세이 관리" })).toHaveFocus();
+    expect(calls.some((call) => call.key.endsWith("/rotate"))).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "알렉세이 관리" }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "알렉세이 관리" })).getByRole("menuitem", { name: "듣기 새 링크" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "알렉세이 듣기 새 링크 확인" })).getByRole("button", { name: "새 링크 만들기" }));
+    const card = screen.getByRole("article", { name: "알렉세이" });
+    const panel = await within(card).findByRole("status", { name: "알렉세이 님에게 보낼 링크" });
+    expect(within(panel).getByRole("textbox", { name: "해온 듣기 링크" })).toHaveValue("https://listen.example.test/#k=NEW");
+    expect(panel).toHaveTextContent("예전 링크와 그 링크로 연 기기는 이제 끊겼어요.");
   });
 
   it("tells the teacher to reopen first when the server refuses a link for an archived learner", async () => {
     stubPreviewApi({
       "GET /api/me": unauthorized,
       "GET /api/teacher/learners": teacherView,
+      "GET /api/teacher/listen-invites": noListen,
       "POST /api/teacher/learners/learner-1/invitations": { __status: 409, error: "learner_archived" },
     });
     renderAt("/teach", true);
     fireEvent.click(await screen.findByRole("button", { name: "알렉세이 관리" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "링크 새로 만들기" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "소리 앱 새 링크" }));
     expect(await screen.findByText("다시 연 뒤에 링크를 만들 수 있어요.")).toBeInTheDocument();
   });
 });
