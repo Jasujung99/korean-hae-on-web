@@ -112,6 +112,8 @@ export const accountApi = {
 export type NewLearnerInput = {
   nickname: string;
   classLabel: string;
+  /** 소리 앱을 쓰는 사람인지. false면 해온 듣기만 쓰는 사람 */
+  usesSori: boolean;
   homeLanguage: string | null;
   dictLanguages: DictLanguage[];
   isTest: boolean;
@@ -137,14 +139,18 @@ export const teacherApi = {
     patch: Partial<{ nickname: string; classLabel: string; homeLanguage: string | null; dictLanguages: DictLanguage[]; itemKind: ItemKind }>,
   ) => postJson<{ ok: boolean }>(`/api/teacher/learners/${encodeURIComponent(id)}/settings`, patch),
   invite: (id: string) => postJson<InviteIssued>(`/api/teacher/learners/${encodeURIComponent(id)}/invitations`, {}),
+  /** 해온 듣기만 쓰던 사람에게 소리 앱을 열고 첫 초대 링크를 받는다. */
+  openSori: (id: string, input: { dictLanguages: DictLanguage[]; homeLanguage: string | null }) =>
+    postJson<InviteIssued>(`/api/teacher/learners/${encodeURIComponent(id)}/sori`, input),
   revokeInvites: (id: string) =>
     postJson<{ revoked: number }>(`/api/teacher/learners/${encodeURIComponent(id)}/invitations/revoke`, {}),
   revokeDevices: (id: string) =>
     postJson<{ revoked: number }>(`/api/teacher/learners/${encodeURIComponent(id)}/devices/revoke`, {}),
-  archiveLearner: (id: string) =>
-    postJson<{ status: "archived"; revokedInvitations: number; revokedDevices: number }>(
+  /** 종료. listen이 true면 해온 듣기 링크도 끊는다. */
+  archiveLearner: (id: string, options: { listen: boolean } = { listen: false }) =>
+    postJson<{ status: "archived"; revokedInvitations: number; revokedDevices: number; revokedListen: boolean }>(
       `/api/teacher/learners/${encodeURIComponent(id)}/archive`,
-      {},
+      { listen: options.listen },
     ),
   reopenLearner: (id: string) => postJson<{ status: "active" }>(`/api/teacher/learners/${encodeURIComponent(id)}/reopen`, {}),
   deleteLearner: (id: string) => sendJson<{ deleted: boolean }>("DELETE", `/api/teacher/learners/${encodeURIComponent(id)}`, {}),
@@ -154,8 +160,9 @@ export const teacherApi = {
   content: (group: string) => getJson<TeacherContentView>(`/api/teacher/content?group=${encodeURIComponent(group)}`),
   ttsUsage: () => getJson<TtsUsageView>("/api/teacher/content/usage"),
   listenInvites: () => getJson<ListenInvitesView>("/api/teacher/listen-invites"),
-  addListenInvite: (label: string) => postJson<ListenInviteIssued>("/api/teacher/listen-invites", { label }),
-  rotateListenInvite: (id: string) => postJson<{ url: string }>(`/api/teacher/listen-invites/${encodeURIComponent(id)}/rotate`, {}),
+  /** 사람의 해온 듣기를 연다(처음이면 새 링크, 끊은 링크가 있으면 새 토큰으로 다시 연다). */
+  addListenInvite: (learnerId: string) => postJson<ListenInviteIssued>("/api/teacher/listen-invites", { learnerId }),
+  rotateListenInvite: (id: string) => postJson<ListenInviteIssued>(`/api/teacher/listen-invites/${encodeURIComponent(id)}/rotate`, {}),
   revokeListenInvite: (id: string) => postJson<{ ok: true }>(`/api/teacher/listen-invites/${encodeURIComponent(id)}/revoke`, {}),
   replaceMarks: () => getJson<{ marks: ReplaceMarkView[] }>("/api/teacher/content/replace-marks"),
   addReplaceMark: (body: { itemId: string | null; partnerWord?: string; kind: ReplaceMarkView["kind"]; exampleIndex: number; voiceKey: string }) =>

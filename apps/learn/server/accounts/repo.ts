@@ -24,11 +24,16 @@ export type LearnerRow = {
   exampleReading: ExampleReading;
   status: "active" | "archived";
   isTest: boolean;
+  /** 소리 앱을 쓰는 사람인지. false면 해온 듣기만 쓰는 사람(소리 앱 초대·학습 관찰에서 뺀다). */
+  usesSori: boolean;
   createdAt: string;
 };
 
 export type LearnerPatch = Partial<
-  Pick<LearnerRow, "nickname" | "classLabel" | "homeLanguage" | "dictLanguages" | "uiStyle" | "practiceVoice" | "itemKind" | "exampleReading">
+  Pick<
+    LearnerRow,
+    "nickname" | "classLabel" | "homeLanguage" | "dictLanguages" | "uiStyle" | "practiceVoice" | "itemKind" | "exampleReading" | "usesSori"
+  >
 >;
 
 export type NewLearner = {
@@ -38,6 +43,7 @@ export type NewLearner = {
   homeLanguage: string | null;
   dictLanguages: DictLanguage[];
   isTest: boolean;
+  usesSori: boolean;
 };
 
 /** 선생님 메모. 학습자에게는 보내지 않는다. */

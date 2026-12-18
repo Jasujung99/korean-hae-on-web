@@ -19,7 +19,6 @@
 
 .acct-field input,
 .acct-field select,
-.acct-table select,
 .acct-link {
   min-height: 44px;
   width: 100%;
@@ -342,32 +341,6 @@
   margin-top: var(--space-1);
 }
 
-.acct-roster {
-  display: grid;
-  gap: var(--space-5);
-  margin-bottom: var(--space-8);
-  padding-bottom: var(--space-6);
-  border-bottom: 1px solid var(--line);
-}
-
-.acct-roster h3 {
-  margin: 0;
-}
-
-.acct-add {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: var(--space-4);
-  align-items: end;
-  padding: var(--space-5);
-  border-radius: var(--radius-md);
-  background: var(--wash-sage);
-}
-
-.acct-add .acct-error {
-  grid-column: 1 / -1;
-}
-
 .acct-issued {
   display: grid;
   gap: var(--space-3);
@@ -386,36 +359,6 @@
 .acct-link {
   font-family: var(--font-sans);
   font-size: 13px;
-}
-
-.acct-sub {
-  display: block;
-  color: var(--ink-muted);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-/* 칸 자체는 표 칸으로 두고(구분선이 다른 칸과 맞도록) 안쪽 상자만 가로로 늘어놓는다. */
-.acct-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin: 0 calc(var(--space-3) * -1);
-}
-
-/* 행 안의 동작은 해온의 밑줄 링크 모양으로. 버튼 테두리·바탕을 걷어 낸다. */
-.acct-actions button.tc-ul {
-  justify-content: flex-start;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  font-family: var(--font-sans);
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.acct-actions button.tc-ul:disabled {
-  cursor: default;
 }
 
 /* '⋯' 관리 메뉴: 안전한 일 위, 되돌리기 어려운 일(종료·삭제)은 칸막이 아래 */
@@ -554,131 +497,5 @@
   .acct-menu {
     transition: none;
     animation: none;
-  }
-}
-
-.acct-actions-cell .acct-error {
-  margin: 0;
-  font-size: 13px;
-}
-
-.acct-archived .tc-table-wrap {
-  margin-top: var(--space-3);
-}
-
-.acct-table td,
-.acct-table th {
-  vertical-align: middle;
-}
-
-.acct-table select {
-  min-height: 40px;
-  font-size: 14px;
-}
-
-/* 모어 칸: 입력 + 저장 한 줄, 아래에 저장 상태 한 줄 */
-.acct-inline-row {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-.acct-table .acct-inline-row input {
-  flex: 1 1 auto;
-  width: 100%;
-  min-width: 6em;
-  min-height: 40px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-}
-
-.acct-inline-btn {
-  flex: 0 0 auto;
-  min-height: 40px;
-  padding: 0 var(--space-3);
-  font-size: 14px;
-}
-
-.acct-inline-save .acct-sub {
-  margin-top: 4px;
-}
-
-/* 좁은 화면: 학습자 한 사람을 카드 한 장으로 쌓는다(칸 이름 · 값). 종료한 학습자 표도 같다. */
-@media (max-width: 640px) {
-  .acct-table,
-  .acct-table tbody,
-  .acct-table tr,
-  .acct-table th,
-  .acct-table td {
-    display: block;
-    width: 100%;
-  }
-
-  .acct-table thead {
-    display: none;
-  }
-
-  .acct-table tbody tr {
-    padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .acct-table tbody th,
-  .acct-table tbody td {
-    padding: var(--space-1) 0;
-    border-bottom: 0;
-    overflow-wrap: normal;
-    word-break: keep-all;
-  }
-
-  .acct-table tbody th {
-    padding-bottom: var(--space-2);
-    font-weight: 600;
-  }
-
-  .acct-table td[data-label] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 var(--space-2);
-    text-align: left;
-  }
-
-  .acct-table td[data-label]::before {
-    content: attr(data-label);
-    flex: 0 0 6.5em;
-    color: var(--ink-muted);
-    font: var(--text-doc-label);
-  }
-
-  .acct-table td.num {
-    text-align: left;
-  }
-
-  .acct-table td[data-label] select {
-    flex: 1 1 0;
-  }
-
-  .acct-table td[data-label] .acct-inline-save {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .acct-table td .acct-sub {
-    display: inline;
-  }
-
-  .acct-table td.acct-actions-cell {
-    padding-top: var(--space-2);
-  }
-
-  .acct-table .acct-actions {
-    justify-content: space-between;
-    margin-right: 0;
   }
 }

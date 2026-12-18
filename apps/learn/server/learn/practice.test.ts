@@ -530,6 +530,7 @@ describe("word contrast items", () => {
       classLabel: null,
       homeLanguage: null,
       dictLanguages: ["ru"],
+      usesSori: true,
       isTest: false,
     });
     const cache = createEventCache(repo);

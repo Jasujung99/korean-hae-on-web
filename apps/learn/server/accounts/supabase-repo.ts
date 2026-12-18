@@ -50,6 +50,8 @@ function learnerFrom(row: Row): LearnerRow {
     exampleReading: row.example_reading === "turns" ? "turns" : "spoken",
     status: row.status === "archived" ? "archived" : "active",
     isTest: row.is_test === true,
+    // 열이 아직 없는 DB(마이그레이션 20261219000000 전)에서는 모두 소리 앱을 쓰는 사람으로 읽는다.
+    usesSori: row.uses_sori !== false,
     createdAt: String(row.created_at),
   };
 }
@@ -114,6 +116,7 @@ const LEARNER_FIELDS: Record<string, string> = {
   practiceVoice: "practice_voice",
   itemKind: "item_kind",
   exampleReading: "example_reading",
+  usesSori: "uses_sori",
 };
 
 /** 표준 UUID 모양만 받는다. 모양이 틀린 id는 DB까지 보내지 않고 '없음'으로 처리한다(400·500 대신 404). */
@@ -185,6 +188,7 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
           home_language: input.homeLanguage,
           ...dictColumns(input.dictLanguages),
           is_test: input.isTest,
+          uses_sori: input.usesSori,
         },
         "return=representation",
       );

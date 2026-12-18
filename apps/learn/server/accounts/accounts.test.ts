@@ -195,7 +195,7 @@ describe("dictionary languages (1~2)", () => {
       return new Response(JSON.stringify([row(body)]), { status: 200 });
     }) as unknown as typeof fetch;
     const repo = createSupabaseRepo({ url: "https://db.example.test", secretKey: "test" }, fetcher);
-    const base = { teacherId: "t", nickname: "가", classLabel: null, homeLanguage: null, isTest: false };
+    const base = { teacherId: "t", nickname: "가", classLabel: null, homeLanguage: null, isTest: false, usesSori: true };
 
     expect((await repo.createLearner({ ...base, dictLanguages: ["es", "en"] })).dictLanguages).toEqual(["es", "en"]);
     expect(sent.at(-1)?.body).toMatchObject({ dict_languages: ["es", "en"] });
@@ -600,5 +600,122 @@ describe("home language and teacher notes", () => {
     });
     expect(removed.status).toBe(200);
     expect(await k.repo.notes(id)).toEqual([]);
+  });
+});
+
+describe("people cards (sori app and haeon listen per person)", () => {
+  type Row = { id: string; nickname: string; usesSori: boolean; status: string; dictLanguages: string[]; homeLanguage: string | null; invite: { status: string } };
+  type Invite = { id: string; learnerId: string | null; label: string; status: string };
+  const rows = async (k: Awaited<ReturnType<typeof kit>>) =>
+    (await json<{ learners: Row[] }>(k.teacher.request("/api/teacher/learners"))).learners;
+  const invites = async (k: Awaited<ReturnType<typeof kit>>) =>
+    (await json<{ enabled: true; invites: Invite[] }>(k.teacher.request("/api/teacher/listen-invites"))).invites;
+  const openListen = (k: Awaited<ReturnType<typeof kit>>, learnerId: string, from: TestApp = k.teacher) =>
+    k.postJson(from, "/api/teacher/listen-invites", { learnerId });
+
+  it("adds a listen-only person who gets no sori invitation but one listen link", async () => {
+    const k = await kit();
+    const id = await k.addLearner("먼지", { usesSori: false });
+    expect((await rows(k)).find((row) => row.id === id)).toMatchObject({ nickname: "먼지", usesSori: false, status: "active" });
+
+    const sori = await k.postJson(k.teacher, `/api/teacher/learners/${id}/invitations`, {});
+    expect(sori.status).toBe(409);
+    expect(await sori.json()).toEqual({ error: "sori_not_used" });
+
+    const opened = await openListen(k, id);
+    expect(opened.status).toBe(201);
+    expect(await invites(k)).toEqual([expect.objectContaining({ learnerId: id, label: "먼지", status: "active" })]);
+    expect((await openListen(k, id)).status).toBe(409);
+
+    // 예전 화면처럼 usesSori를 보내지 않으면 소리 앱을 쓰는 사람, 틀린 값은 거절
+    const plain = await k.addLearner("알렉세이");
+    expect((await rows(k)).find((row) => row.id === plain)?.usesSori).toBe(true);
+    const wrong = await k.postJson(k.teacher, "/api/teacher/learners", { nickname: "틀림", usesSori: "no" });
+    expect(wrong.status).toBe(400);
+  });
+
+  it("opens the sori app later with dictionary languages and a first invitation", async () => {
+    const k = await kit();
+    const id = await k.addLearner("다니야르", { usesSori: false });
+    const bad = await k.postJson(k.teacher, `/api/teacher/learners/${id}/sori`, { dictLanguages: ["xx"] });
+    expect(bad.status).toBe(400);
+    expect((await rows(k)).find((row) => row.id === id)?.usesSori).toBe(false);
+    expect((await k.postJson(await k.otherTeacher(), `/api/teacher/learners/${id}/sori`, {})).status).toBe(404);
+
+    const opened = await k.postJson(k.teacher, `/api/teacher/learners/${id}/sori`, { dictLanguages: ["en", "ru"], homeLanguage: "카자흐어" });
+    expect(opened.status).toBe(201);
+    const { url } = (await opened.json()) as { url: string };
+    expect(url).toMatch(/\/join#token=/);
+    expect((await rows(k)).find((row) => row.id === id)).toMatchObject({
+      usesSori: true,
+      dictLanguages: ["en", "ru"],
+      homeLanguage: "카자흐어",
+      invite: { status: "open" },
+    });
+    expect((await k.postJson(k.teacher, `/api/teacher/learners/${id}/sori`, {})).status).toBe(409);
+    const claimed = await k.claim(new URL(url).hash.replace("#token=", ""));
+    expect(claimed.cookie).toBeTruthy();
+  });
+
+  it("cuts the listen link on archive only when asked, and reopens the same link row later", async () => {
+    const k = await kit();
+    const kept = await k.addLearner("나탈리아");
+    const cut = await k.addLearner("보리스");
+    await openListen(k, kept);
+    const { id: linkId } = (await (await openListen(k, cut)).json()) as { id: string };
+
+    const archivedKept = await json<{ revokedListen: boolean }>(k.postJson(k.teacher, `/api/teacher/learners/${kept}/archive`, {}));
+    expect(archivedKept.revokedListen).toBe(false);
+    const archivedCut = await json<{ revokedListen: boolean }>(k.postJson(k.teacher, `/api/teacher/learners/${cut}/archive`, { listen: true }));
+    expect(archivedCut.revokedListen).toBe(true);
+    expect((await invites(k)).map((row) => [row.learnerId, row.status])).toEqual([
+      [kept, "active"],
+      [cut, "revoked"],
+    ]);
+
+    // 종료한 사람에게는 듣기를 열지 않는다. 다시 열어도 듣기 링크는 저절로 살아나지 않는다.
+    expect((await openListen(k, cut)).status).toBe(409);
+    await k.postJson(k.teacher, `/api/teacher/learners/${cut}/reopen`, {});
+    expect((await invites(k)).find((row) => row.learnerId === cut)?.status).toBe("revoked");
+    const reopened = await openListen(k, cut);
+    expect(reopened.status).toBe(200);
+    expect(((await reopened.json()) as { id: string }).id).toBe(linkId);
+    expect(k.listen.epochOf(linkId)).toBe(2);
+  });
+
+  it("deletes the person's listen link with the person, and never opens listen for another teacher's person", async () => {
+    const k = await kit();
+    const id = await k.addLearner("시험 먼지", { usesSori: false, isTest: true });
+    await openListen(k, id);
+    expect((await openListen(k, id, await k.otherTeacher())).status).toBe(404);
+    const removed = await k.teacher.request(`/api/teacher/learners/${id}`, {
+      method: "DELETE",
+      headers: { origin: TEST_ORIGIN, "content-type": "application/json" },
+      body: "{}",
+    });
+    expect(removed.status).toBe(200);
+    expect(await invites(k)).toEqual([]);
+  });
+
+  it("maps uses_sori in the Supabase repo and reads a missing column as a sori user", async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    const fetcher = (async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>;
+      sent.push(body);
+      return new Response(
+        JSON.stringify([{ id: "00000000-0000-4000-8000-000000000001", teacher_id: "t", nickname: "가", created_at: "2026-12-19T00:00:00.000Z", ...body }]),
+        { status: 200 },
+      );
+    }) as unknown as typeof fetch;
+    const repo = createSupabaseRepo({ url: "https://db.example.test", secretKey: "test" }, fetcher);
+    const base = { teacherId: "t", nickname: "가", classLabel: null, homeLanguage: null, isTest: false, dictLanguages: ["ru" as const] };
+    expect((await repo.createLearner({ ...base, usesSori: false })).usesSori).toBe(false);
+    expect(sent.at(-1)).toMatchObject({ uses_sori: false });
+    expect((await repo.createLearner({ ...base, usesSori: true })).usesSori).toBe(true);
+    await repo.updateLearner("00000000-0000-4000-8000-000000000001", { usesSori: true });
+    expect(sent.at(-1)).toMatchObject({ uses_sori: true });
+    // 열이 없는 DB의 행은 소리 앱을 쓰는 사람으로 읽는다.
+    const old = (async () => new Response(JSON.stringify([{ id: "00000000-0000-4000-8000-000000000001", teacher_id: "t", nickname: "가", created_at: "x" }]), { status: 200 })) as unknown as typeof fetch;
+    expect((await createSupabaseRepo({ url: "https://db.example.test", secretKey: "test" }, old).learner("00000000-0000-4000-8000-000000000001"))?.usesSori).toBe(true);
   });
 });

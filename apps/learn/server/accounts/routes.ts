@@ -69,7 +69,7 @@ export type AccountsDeps = {
   now?: () => Date;
   /** 학습 기록을 읽을 때마다 캐시를 비운다. 운영 워커가 앱을 재사용할 때 쓴다. */
   reloadEventCache?: boolean;
-  /** 해온 듣기 초대 링크 저장소와 듣기 앱 주소. 둘 다 있어야 콘텐츠 화면에서 링크를 만든다. */
+  /** 해온 듣기 초대 링크 저장소와 듣기 앱 주소. 둘 다 있어야 사람 카드에서 듣기 링크를 연다. */
   listenInvites?: ListenInviteRepo | null;
   listenOrigin?: string | null;
 };
@@ -250,6 +250,22 @@ export function createAccountRoutes(deps: AccountsDeps) {
   async function ownLearner(teacherId: string, id: string): Promise<LearnerRow | null> {
     const learner = await repo.learner(id);
     return learner && learner.teacherId === teacherId ? learner : null;
+  }
+
+  /** 소리 앱 초대 링크를 만든다. 같은 사람의 쓰지 않은 이전 초대는 저장소가 폐기한다. 원문은 이 응답에서 한 번만 돌려준다. */
+  async function issueInvitation(c: Context<TeacherVars>, learner: LearnerRow): Promise<InviteIssued> {
+    const token = randomToken();
+    const expiresAt = new Date(now().getTime() + INVITE_TTL_MS).toISOString();
+    await repo.createInvitation(learner.id, c.get("teacherId"), hash("invite", token), expiresAt);
+    return { url: `${inviteOrigin(c)}/join#token=${token}`, expiresAt };
+  }
+
+  /** 이 사람의 해온 듣기 링크를 끊는다. 듣기 저장소가 없거나 열린 링크가 없으면 false */
+  async function revokeListenOf(teacherId: string, learnerId: string): Promise<boolean> {
+    const listen = deps.listenInvites;
+    if (!listen || !deps.listenOrigin) return false;
+    const row = await listen.forLearner(teacherId, learnerId);
+    return row?.status === "active" ? listen.revoke(teacherId, row.id) : false;
   }
 
   const practiceVoicesView = (resolvedAudio: PreviewAudio): PracticeVoiceView[] =>
@@ -435,7 +451,8 @@ export function createAccountRoutes(deps: AccountsDeps) {
     const rows: TeacherLearnerRow[] = [];
     for (const learner of learners) {
       const latest = invites.filter((row) => row.learnerId === learner.id).at(-1);
-      const store = await learnerStore(learner.id);
+      // 해온 듣기만 쓰는 사람은 소리 앱 기록이 없으므로 읽지 않는다.
+      const events = learner.usesSori ? (await learnerStore(learner.id)).all() : [];
       rows.push({
         id: learner.id,
         nickname: learner.nickname,
@@ -444,13 +461,14 @@ export function createAccountRoutes(deps: AccountsDeps) {
         dictLanguages: [...learner.dictLanguages],
         isTest: learner.isTest,
         status: learner.status,
+        usesSori: learner.usesSori,
         invite: {
           status: inviteStatus(latest, now()),
           expiresAt: latest?.expiresAt ?? null,
           createdAt: latest?.createdAt ?? null,
         },
         devices: devices[learner.id] ?? 0,
-        summary: summarize(summaryBase(learner), store.all()),
+        summary: summarize(summaryBase(learner), events),
       });
     }
     const view: TeacherView = {
@@ -471,6 +489,9 @@ export function createAccountRoutes(deps: AccountsDeps) {
     if (!dictLanguages) return c.json({ error: "invalid_dict_languages" }, 400);
     const homeLanguage = body?.homeLanguage === undefined ? null : homeLanguageInput(body.homeLanguage);
     if (homeLanguage === undefined) return c.json({ error: "invalid_home_language" }, 400);
+    // 쓸 앱: 보내지 않으면 소리 앱을 쓰는 사람(예전 화면과 같음). false면 해온 듣기만 쓰는 사람.
+    if (body?.usesSori !== undefined && typeof body.usesSori !== "boolean") return c.json({ error: "invalid_uses_sori" }, 400);
+    const usesSori = body?.usesSori !== false;
     const learner = await repo.createLearner({
       teacherId: c.get("teacherId"),
       nickname,
@@ -478,6 +499,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
       homeLanguage,
       dictLanguages,
       isTest: body?.isTest === true,
+      usesSori,
     });
     return c.json({ id: learner.id }, 201);
   });
@@ -554,11 +576,30 @@ export function createAccountRoutes(deps: AccountsDeps) {
     const learner = await ownLearner(c.get("teacherId"), c.req.param("id"));
     if (!learner) return c.json({ error: "not_found" }, 404);
     if (learner.status !== "active") return c.json({ error: "learner_archived" }, 409);
-    const token = randomToken();
-    const expiresAt = new Date(now().getTime() + INVITE_TTL_MS).toISOString();
-    await repo.createInvitation(learner.id, c.get("teacherId"), hash("invite", token), expiresAt);
-    const issued: InviteIssued = { url: `${inviteOrigin(c)}/join#token=${token}`, expiresAt };
-    return c.json(issued, 201);
+    if (!learner.usesSori) return c.json({ error: "sori_not_used" }, 409);
+    return c.json(await issueInvitation(c, learner), 201);
+  });
+
+  // 해온 듣기만 쓰던 사람에게 소리 앱을 연다: 사전 언어·모어를 함께 받아 저장하고 첫 초대 링크를 만든다.
+  teacher.post("/learners/:id/sori", async (c) => {
+    const learner = await ownLearner(c.get("teacherId"), c.req.param("id"));
+    if (!learner) return c.json({ error: "not_found" }, 404);
+    if (learner.status !== "active") return c.json({ error: "learner_archived" }, 409);
+    if (learner.usesSori) return c.json({ error: "already_open" }, 409);
+    const body = await readJson(c);
+    const patch: Parameters<AccountsRepo["updateLearner"]>[1] = { usesSori: true };
+    if (body?.dictLanguages !== undefined) {
+      const dictLanguages = parseDictLanguages(body.dictLanguages);
+      if (!dictLanguages) return c.json({ error: "invalid_dict_languages" }, 400);
+      patch.dictLanguages = dictLanguages;
+    }
+    if (body && "homeLanguage" in body) {
+      const homeLanguage = homeLanguageInput(body.homeLanguage);
+      if (homeLanguage === undefined) return c.json({ error: "invalid_home_language" }, 400);
+      patch.homeLanguage = homeLanguage;
+    }
+    await repo.updateLearner(learner.id, patch);
+    return c.json(await issueInvitation(c, learner), 201);
   });
 
   teacher.post("/learners/:id/invitations/revoke", async (c) => {
@@ -574,15 +615,19 @@ export function createAccountRoutes(deps: AccountsDeps) {
   });
 
   // 종료: 상태를 바꾸고, 쓰지 않은 초대를 폐기하고, 기기 세션을 모두 끊는다. 학습 기록은 남긴다.
+  // { listen: true }면 해온 듣기 링크도 끊는다(쓴 양·저장한 목소리는 남는다). 보내지 않으면 듣기 링크는 그대로 둔다.
   teacher.post("/learners/:id/archive", async (c) => {
-    const learner = await ownLearner(c.get("teacherId"), c.req.param("id"));
+    const teacherId = c.get("teacherId");
+    const learner = await ownLearner(teacherId, c.req.param("id"));
     if (!learner) return c.json({ error: "not_found" }, 404);
+    const cutListen = (await readJson(c))?.listen === true;
     await repo.setLearnerStatus(learner.id, "archived");
-    const [invitations, devices] = await Promise.all([
+    const [invitations, devices, revokedListen] = await Promise.all([
       repo.revokeOpenInvitations(learner.id),
       repo.revokeLearnerDevices(learner.id),
+      cutListen ? revokeListenOf(teacherId, learner.id) : Promise.resolve(false),
     ]);
-    return c.json({ status: "archived", revokedInvitations: invitations, revokedDevices: devices });
+    return c.json({ status: "archived", revokedInvitations: invitations, revokedDevices: devices, revokedListen });
   });
 
   // 다시 열기: 상태만 되돌린다. 링크는 교사가 '링크 새로 만들기'로 따로 만든다.
@@ -600,6 +645,8 @@ export function createAccountRoutes(deps: AccountsDeps) {
     if (learner.status !== "archived" && !learner.isTest) return c.json({ error: "archive_first" }, 409);
     await repo.deleteLearner(learner.id);
     cache.forget(learner.id);
+    // 해온 듣기 링크·쓴 양·저장한 목소리는 DB 외래 키(on delete cascade)로 함께 지워진다. 메모리 저장소만 따로 지운다.
+    await deps.listenInvites?.forgetLearner?.(learner.id);
     return c.json({ deleted: true });
   });
 
@@ -671,7 +718,18 @@ export function createAccountRoutes(deps: AccountsDeps) {
     return c.json(await voicesView());
   });
 
-  teacher.route("/listen-invites", createListenInviteRoutes({ repo: deps.listenInvites ?? null, listenOrigin: deps.listenOrigin ?? null, now }));
+  teacher.route(
+    "/listen-invites",
+    createListenInviteRoutes({
+      repo: deps.listenInvites ?? null,
+      listenOrigin: deps.listenOrigin ?? null,
+      now,
+      learnerOf: async (teacherId, learnerId) => {
+        const learner = await ownLearner(teacherId, learnerId);
+        return learner ? { nickname: learner.nickname, status: learner.status } : null;
+      },
+    }),
+  );
 
   app.route("/teacher", teacher);
   return app;

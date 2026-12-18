@@ -363,6 +363,8 @@ export type TeacherLearnerRow = {
   isTest: boolean;
   /** active = 진행 중, archived = 종료함(링크·기기 연결이 끊기고 기록은 남음) */
   status: "active" | "archived";
+  /** 소리 앱을 쓰는 사람인지. false면 해온 듣기만 쓰는 사람(소리 앱 초대·기기·학습 기록이 없다). */
+  usesSori: boolean;
   invite: { status: InviteStatus; expiresAt: string | null; createdAt: string | null };
   devices: number;
   summary: LearnerSummary;
