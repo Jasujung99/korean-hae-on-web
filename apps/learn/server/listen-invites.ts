@@ -1,9 +1,12 @@
-// 해온 듣기(listen.haeonkorean.com) 초대 링크. 교사가 콘텐츠 화면에서 만들고 끊는다.
-// - 링크 하나 = 한 사람. 한도(한 달 12,000자)와 저장한 목소리는 링크에 묶인다.
+// 해온 듣기(listen.haeonkorean.com) 초대 링크. 교사가 '사람' 화면의 사람 카드에서 열고, 새로 만들고, 끊는다.
+// - 링크 하나 = 사람 한 명(listen_invites.learner_id, 한 사람에 하나). 한도(한 달 12,000자)와 저장한 목소리는 링크에 묶인다.
 // - 토큰 원문은 만들 때 한 번만 보여 주고 저장하지 않는다. DB에는 sha256('listen-invite:' + 토큰)만 둔다.
 //   듣기 앱(apps/listen/server/session.ts)이 같은 식으로 확인한다. 두 앱이 비밀값을 나누지 않으려고 HMAC을 쓰지 않는다.
 // - '새 링크'는 같은 행의 토큰을 바꾸고 세대(epoch)를 올린다. 쓴 양과 저장한 목소리는 그대로, 옛 링크와 그 링크로 연 기기는 끊긴다.
-// 표는 listen_* (마이그레이션 20261217120000_listen_invites.sql). 표가 아직 없으면 화면에 '준비 중'으로 보인다.
+// - 끊은 링크를 다시 열 때도 같은 행을 새 토큰·새 세대로 되살린다. 끊었다 다시 열어도 그달 쓴 양과 저장한 목소리는 이어진다.
+// - label은 링크를 처음 만들 때의 사람 이름이다. 화면은 사람 이름(phoneme_learners.nickname)을 쓴다.
+// 표는 listen_* (마이그레이션 20261217120000_listen_invites.sql, 사람 잇기 20261219000000_people_cards.sql).
+// 표나 열이 아직 없으면 화면에 '준비 중'으로 보인다.
 import { createHash } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { randomToken } from "./accounts/auth.ts";
@@ -26,6 +29,8 @@ export function listenMonth(now: Date): string {
 
 export type ListenInviteView = {
   id: string;
+  /** 이 링크를 쓰는 사람(phoneme_learners.id). 사람과 이어지지 않은 옛 링크는 null */
+  learnerId: string | null;
   label: string;
   status: "active" | "revoked";
   createdAt: string;
@@ -38,14 +43,20 @@ export type ListenInvitesView =
   | { enabled: true; month: string; invites: ListenInviteView[] }
   | { enabled: false; reason: "no_origin" | "not_ready" };
 
-export type ListenInviteIssued = { invite: ListenInviteView; url: string };
+export type ListenInviteIssued = { id: string; url: string };
 
 export interface ListenInviteRepo {
   list(teacherId: string, month: string): Promise<ListenInviteView[]>;
-  create(teacherId: string, label: string, tokenHash: string, monthlyChars: number): Promise<ListenInviteView>;
+  /** 사람 한 명의 링크(끊은 것도). 없으면 null */
+  forLearner(teacherId: string, learnerId: string): Promise<{ id: string; status: "active" | "revoked" } | null>;
+  create(teacherId: string, learnerId: string, label: string, tokenHash: string, monthlyChars: number): Promise<ListenInviteView>;
   /** 끊지 않은 링크만 바꾼다. 바꿨으면 true */
   rotate(teacherId: string, id: string, tokenHash: string): Promise<boolean>;
+  /** 끊은 링크만 새 토큰·새 세대로 다시 연다. 다시 열었으면 true */
+  reopen(teacherId: string, id: string, tokenHash: string): Promise<boolean>;
   revoke(teacherId: string, id: string): Promise<boolean>;
+  /** 메모리 저장소만: 사람을 지울 때 DB의 on delete cascade(링크·쓴 양·목소리 함께 지움)를 흉내 낸다. */
+  forgetLearner?(learnerId: string): Promise<void>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -55,6 +66,7 @@ type Row = Record<string, unknown>;
 function viewFrom(row: Row, used: number): ListenInviteView {
   return {
     id: String(row.id),
+    learnerId: typeof row.learner_id === "string" ? row.learner_id : null,
     label: String(row.label ?? ""),
     status: row.status === "active" ? "active" : "revoked",
     createdAt: String(row.created_at ?? ""),
@@ -88,7 +100,7 @@ export function createSupabaseListenInviteRepo(config: { url: string; secretKey:
     return Array.isArray(parsed) ? (parsed as Row[]) : [parsed as Row];
   }
 
-  const columns = "id,label,status,created_at,last_used_at,monthly_chars,epoch";
+  const columns = "id,learner_id,label,status,created_at,last_used_at,monthly_chars,epoch";
 
   return {
     async list(teacherId, month) {
@@ -100,11 +112,16 @@ export function createSupabaseListenInviteRepo(config: { url: string; secretKey:
       const used = new Map(usage.map((row) => [String(row.invite_id), Number(row.chars ?? 0)]));
       return rows.map((row) => viewFrom(row, used.get(String(row.id)) ?? 0));
     },
-    async create(teacherId, label, tokenHash, monthlyChars) {
+    async forLearner(teacherId, learnerId) {
+      if (!UUID.test(teacherId) || !UUID.test(learnerId)) return null;
+      const row = (await call("GET", `listen_invites?select=id,status&learner_id=eq.${learnerId}&created_by=eq.${teacherId}&limit=1`))[0];
+      return row ? { id: String(row.id), status: row.status === "active" ? "active" : "revoked" } : null;
+    },
+    async create(teacherId, learnerId, label, tokenHash, monthlyChars) {
       const rows = await call(
         "POST",
         `listen_invites?select=${columns}`,
-        { label, token_hash: tokenHash, monthly_chars: monthlyChars, created_by: teacherId },
+        { label, token_hash: tokenHash, monthly_chars: monthlyChars, created_by: teacherId, learner_id: learnerId },
         "return=representation",
       );
       return viewFrom(rows[0] ?? {}, 0);
@@ -123,6 +140,20 @@ export function createSupabaseListenInviteRepo(config: { url: string; secretKey:
       );
       return rows.length > 0;
     },
+    async reopen(teacherId, id, tokenHash) {
+      if (!UUID.test(id) || !UUID.test(teacherId)) return false;
+      const current = (await call("GET", `listen_invites?select=epoch&id=eq.${id}&created_by=eq.${teacherId}&status=eq.revoked&limit=1`))[0];
+      if (!current) return false;
+      const epoch = Number(current.epoch ?? 1);
+      // 세대가 그사이 바뀌었으면(다른 탭에서 먼저 다시 엶) 아무것도 바꾸지 않는다.
+      const rows = await call(
+        "PATCH",
+        `listen_invites?id=eq.${id}&created_by=eq.${teacherId}&status=eq.revoked&epoch=eq.${epoch}`,
+        { token_hash: tokenHash, epoch: epoch + 1, status: "active", revoked_at: null },
+        "return=representation",
+      );
+      return rows.length > 0;
+    },
     async revoke(teacherId, id) {
       if (!UUID.test(id) || !UUID.test(teacherId)) return false;
       const rows = await call(
@@ -136,20 +167,39 @@ export function createSupabaseListenInviteRepo(config: { url: string; secretKey:
   };
 }
 
-export function createMemoryListenInviteRepo(): ListenInviteRepo & { tokenHashOf(id: string): string | undefined } {
+export function createMemoryListenInviteRepo(): ListenInviteRepo & {
+  tokenHashOf(id: string): string | undefined;
+  epochOf(id: string): number | undefined;
+  /** 시험·미리보기용: 이번 달 쓴 양을 바꾼다. */
+  setUsed(id: string, chars: number): void;
+} {
   type Stored = ListenInviteView & { teacherId: string; tokenHash: string; epoch: number };
   const rows: Stored[] = [];
-  const strip = ({ teacherId: _t, tokenHash: _h, epoch: _e, ...view }: Stored): ListenInviteView => view;
+  const strip = ({ teacherId: _t, tokenHash: _h, epoch: _e, ...view }: Stored): ListenInviteView => ({ ...view });
+  const find = (teacherId: string, id: string, status: Stored["status"]) =>
+    rows.find((item) => item.id === id && item.teacherId === teacherId && item.status === status);
   return {
     tokenHashOf: (id) => rows.find((row) => row.id === id)?.tokenHash,
+    epochOf: (id) => rows.find((row) => row.id === id)?.epoch,
+    setUsed(id, chars) {
+      const row = rows.find((item) => item.id === id);
+      if (row) row.usedChars = chars;
+    },
     async list(teacherId) {
       // 쓰는 링크를 먼저, 그다음 끊은 링크(각각 최근 것부터)
       const mine = rows.filter((row) => row.teacherId === teacherId).reverse();
       return [...mine.filter((row) => row.status === "active"), ...mine.filter((row) => row.status !== "active")].map(strip);
     },
-    async create(teacherId, label, tokenHash, monthlyChars) {
+    async forLearner(teacherId, learnerId) {
+      const row = rows.find((item) => item.learnerId === learnerId && item.teacherId === teacherId);
+      return row ? { id: row.id, status: row.status } : null;
+    },
+    async create(teacherId, learnerId, label, tokenHash, monthlyChars) {
+      // DB의 unique(learner_id)와 같은 규칙
+      if (rows.some((row) => row.learnerId === learnerId)) throw new DbError(409, "23505");
       const row: Stored = {
         id: crypto.randomUUID(),
+        learnerId,
         label,
         status: "active",
         createdAt: new Date().toISOString(),
@@ -164,41 +214,52 @@ export function createMemoryListenInviteRepo(): ListenInviteRepo & { tokenHashOf
       return strip(row);
     },
     async rotate(teacherId, id, tokenHash) {
-      const row = rows.find((item) => item.id === id && item.teacherId === teacherId && item.status === "active");
+      const row = find(teacherId, id, "active");
       if (!row) return false;
       row.tokenHash = tokenHash;
       row.epoch += 1;
       return true;
     },
+    async reopen(teacherId, id, tokenHash) {
+      const row = find(teacherId, id, "revoked");
+      if (!row) return false;
+      row.tokenHash = tokenHash;
+      row.epoch += 1;
+      row.status = "active";
+      return true;
+    },
     async revoke(teacherId, id) {
-      const row = rows.find((item) => item.id === id && item.teacherId === teacherId && item.status === "active");
+      const row = find(teacherId, id, "active");
       if (!row) return false;
       row.status = "revoked";
       return true;
     },
+    async forgetLearner(learnerId) {
+      for (let index = rows.length - 1; index >= 0; index -= 1) {
+        if (rows[index]?.learnerId === learnerId) rows.splice(index, 1);
+      }
+    },
   };
 }
 
-/** 표가 아직 없을 때(마이그레이션 전) PostgREST가 내는 오류 */
+/** 표나 열이 아직 없을 때(마이그레이션 전) PostgREST가 내는 오류 */
 function isMissingTable(error: unknown): boolean {
-  return error instanceof DbError && (error.code === "42P01" || error.code === "PGRST205" || error.code === "PGRST202");
-}
-
-function cleanLabel(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const text = value
-    .normalize("NFC")
-    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "")
-    .replace(/[\u0000-\u001f\u007f]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  return text.length >= 1 && text.length <= 40 ? text : null;
+  return error instanceof DbError && ["42P01", "42703", "PGRST205", "PGRST202", "PGRST204"].includes(error.code);
 }
 
 type TeacherVars = { Variables: { teacherId: string } };
 
+/** 링크를 열 사람. 담당 교사의 사람이 아니면 찾지 못한 것으로 본다. */
+export type ListenLearner = { nickname: string; status: "active" | "archived" };
+
 /** 교사 라우트 아래(/api/teacher/listen-invites)에 붙인다. 교사 로그인 확인은 붙이는 쪽이 한다. */
-export function createListenInviteRoutes(deps: { repo: ListenInviteRepo | null; listenOrigin: string | null; now: () => Date }) {
+export function createListenInviteRoutes(deps: {
+  repo: ListenInviteRepo | null;
+  listenOrigin: string | null;
+  now: () => Date;
+  /** 이 교사가 맡은 사람만 돌려준다. 없거나 남의 사람이면 null */
+  learnerOf: (teacherId: string, learnerId: string) => Promise<ListenLearner | null>;
+}) {
   const app = new Hono<TeacherVars>();
   const linkFor = (token: string) => `${deps.listenOrigin}/#k=${token}`;
 
@@ -220,15 +281,33 @@ export function createListenInviteRoutes(deps: { repo: ListenInviteRepo | null; 
     }
   });
 
+  // 사람 카드의 '해온 듣기 열기'. 처음이면 링크를 만들고, 끊은 링크가 있으면 같은 링크 행을 새 토큰으로 다시 연다.
   app.post("/", async (c) => {
     if (ready(c)) return c.json({ error: "listen_not_ready" }, 409);
-    const label = cleanLabel((await readJson(c))?.label);
-    if (!label) return c.json({ error: "label_required" }, 400);
-    const current = await deps.repo!.list(c.get("teacherId"), listenMonth(deps.now()));
+    const learnerId = (await readJson(c))?.learnerId;
+    if (typeof learnerId !== "string" || !learnerId) return c.json({ error: "learner_required" }, 400);
+    const teacherId = c.get("teacherId");
+    const learner = await deps.learnerOf(teacherId, learnerId);
+    if (!learner) return c.json({ error: "not_found" }, 404);
+    if (learner.status !== "active") return c.json({ error: "learner_archived" }, 409);
+    const existing = await deps.repo!.forLearner(teacherId, learnerId);
+    if (existing?.status === "active") return c.json({ error: "already_open" }, 409);
+    const current = await deps.repo!.list(teacherId, listenMonth(deps.now()));
     if (current.filter((row) => row.status === "active").length >= LISTEN_ACTIVE_MAX) return c.json({ error: "too_many_invites" }, 409);
     const token = randomToken();
-    const invite = await deps.repo!.create(c.get("teacherId"), label, listenTokenHash(token), LISTEN_MONTHLY_CHARS);
-    return c.json<ListenInviteIssued>({ invite, url: linkFor(token) }, 201);
+    if (existing) {
+      // 다른 탭에서 먼저 다시 열었으면 아무것도 바꾸지 않는다.
+      if (!(await deps.repo!.reopen(teacherId, existing.id, listenTokenHash(token)))) return c.json({ error: "already_open" }, 409);
+      return c.json<ListenInviteIssued>({ id: existing.id, url: linkFor(token) });
+    }
+    try {
+      const invite = await deps.repo!.create(teacherId, learnerId, learner.nickname, listenTokenHash(token), LISTEN_MONTHLY_CHARS);
+      return c.json<ListenInviteIssued>({ id: invite.id, url: linkFor(token) }, 201);
+    } catch (error) {
+      // 같은 사람의 링크를 다른 탭에서 먼저 만들었다(learner_id unique).
+      if (error instanceof DbError && error.code === "23505") return c.json({ error: "already_open" }, 409);
+      throw error;
+    }
   });
 
   app.post("/:id/rotate", async (c) => {
@@ -236,7 +315,7 @@ export function createListenInviteRoutes(deps: { repo: ListenInviteRepo | null; 
     const token = randomToken();
     const changed = await deps.repo!.rotate(c.get("teacherId"), c.req.param("id"), listenTokenHash(token));
     if (!changed) return c.json({ error: "not_found" }, 404);
-    return c.json({ url: linkFor(token) });
+    return c.json<ListenInviteIssued>({ id: c.req.param("id"), url: linkFor(token) });
   });
 
   app.post("/:id/revoke", async (c) => {

@@ -36,7 +36,7 @@ export type CloudEnv = {
   LEARN_DB_PUBLISHABLE_KEY?: string;
   LEARN_SESSION_SECRET?: string;
   GEMINI_API_KEY?: string;
-  /** 해온 듣기 앱 주소. 콘텐츠 화면의 듣기 초대 링크에 쓴다. */
+  /** 해온 듣기 앱 주소. 사람 카드의 해온 듣기 링크에 쓴다. */
   LISTEN_ORIGIN?: string;
 };
 

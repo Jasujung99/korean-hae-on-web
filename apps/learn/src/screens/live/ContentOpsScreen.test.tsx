@@ -222,7 +222,7 @@ describe("teacher navigation and read-only content ops screen", () => {
     stubTeacherFetch();
     renderTeacher("/teach/detail");
     expect(await screen.findByText("살펴볼 학습자를 먼저 골라 주세요.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "학습자 표로 가기" })).toHaveAttribute("href", "/teach");
+    expect(screen.getByRole("link", { name: "학습자 화면으로 가기" })).toHaveAttribute("href", "/teach");
   });
 
   it("renders group chips, Stage 0, first stage expanded, and switches groups", async () => {

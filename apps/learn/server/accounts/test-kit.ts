@@ -1,5 +1,6 @@
 // 시험 도구: 메모리 저장소로 학습 앱을 띄우고, 교사 로그인·학습자 연결을 실제 API로 거친다.
 import { createLearnApp } from "../app.ts";
+import { createMemoryListenInviteRepo } from "../listen-invites.ts";
 import type { LearnConfig } from "../config.ts";
 import type { PreviewAudio } from "../preview/audio.ts";
 import { memoryTeacherAuth } from "./auth.ts";
@@ -7,6 +8,7 @@ import { createMemoryRepo } from "./memory-repo.ts";
 import { DEVICE_COOKIE, TEACHER_COOKIE } from "./routes.ts";
 
 export const TEST_ORIGIN = "http://127.0.0.1:4174";
+export const TEST_LISTEN_ORIGIN = "https://listen.example.test";
 const SECRET = "test-session-secret-0123456789abcdef-0123456789";
 
 export type TestApp = { request: (path: string, init?: RequestInit) => Promise<Response> };
@@ -32,6 +34,8 @@ export async function createTestAccounts(options: { audio: PreviewAudio; now?: (
     { email: "student@example.test", password: "not teacher", userId: "user-3" },
   ]);
   const config: LearnConfig = { origin: TEST_ORIGIN, screenPreview: false, host: "127.0.0.1", port: 4174 };
+  // 해온 듣기 링크(사람 카드)도 메모리 저장소로 연다.
+  const listen = createMemoryListenInviteRepo();
   const app = createLearnApp(config, {}, {
     repo,
     auth,
@@ -40,6 +44,8 @@ export async function createTestAccounts(options: { audio: PreviewAudio; now?: (
     inviteOrigin: TEST_ORIGIN,
     secureCookies: false,
     now,
+    listenInvites: listen,
+    listenOrigin: TEST_LISTEN_ORIGIN,
   });
 
   const client = (cookie: string | null): TestApp => ({
@@ -84,6 +90,7 @@ export async function createTestAccounts(options: { audio: PreviewAudio; now?: (
 
   return {
     repo,
+    listen,
     app,
     teacher,
     client,

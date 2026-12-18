@@ -1,0 +1,390 @@
+/* 교사 화면 '사람'(People.tsx): 추가 칸·사람 카드·보낼 링크·카드 안 확인 칸. 접두사 ppl-. 색은 해온 토큰만 쓴다.
+   소리 앱 칸은 --wash-sage, 해온 듣기 칸은 --wash-lavender, 쓰지 않는 앱은 점선 칸. */
+
+.ppl {
+  display: grid;
+  gap: var(--space-5);
+  margin-bottom: var(--space-8);
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-sans);
+}
+
+/* ---- 추가 칸: 한 줄로 늘어놓고 좁으면 접는다 ---- */
+.ppl-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4) var(--space-5);
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--wash-sage);
+}
+
+.ppl-add .acct-field {
+  flex: 1 1 180px;
+  max-width: 240px;
+}
+
+.ppl-add .acct-field.ppl-narrow {
+  flex-basis: 130px;
+  max-width: 170px;
+}
+
+.ppl-apps {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ppl-apps legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+.ppl-apps-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+}
+
+.ppl-apps small {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.ppl-add .acct-check input:disabled + span {
+  color: var(--ink-muted);
+}
+
+.ppl-add-submit {
+  margin-left: auto;
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+}
+
+.ppl-add .acct-error {
+  flex-basis: 100%;
+}
+
+.ppl-inline-btn {
+  min-height: 0;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+
+/* ---- 카드 ---- */
+.ppl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ppl-grid > li {
+  display: flex;
+  min-width: 0;
+}
+
+.ppl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  font-family: var(--font-sans);
+}
+
+.ppl-card.is-archived {
+  background: transparent;
+}
+
+.ppl-card.is-archived .ppl-name {
+  color: var(--ink-muted);
+}
+
+.ppl-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.ppl-card-who {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tc-page .ppl-name {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.ppl-name .tc-pill {
+  margin-right: 0;
+}
+
+.ppl-meta {
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ppl-card-head .acct-more {
+  border-color: var(--line);
+}
+
+.ppl-app {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) 14px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.ppl-app.is-sori {
+  background: var(--wash-sage);
+}
+
+.ppl-app.is-listen {
+  gap: 6px;
+  background: var(--wash-lavender);
+}
+
+.ppl-app-name,
+.ppl-app-sub {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.ppl-app.is-listen .ppl-app-name {
+  color: var(--lavender-ink);
+}
+
+.ppl-app.is-off {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border: 1px dashed var(--line-strong);
+}
+
+.ppl-off-text {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--ink-muted);
+}
+
+.ppl-off-text small {
+  font-size: 12px;
+}
+
+.ppl-open-btn {
+  flex: none;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border-color: var(--ink);
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ppl-open-btn:hover {
+  background: var(--wash-sage);
+}
+
+.ppl-meter {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+}
+
+.ppl-meter i {
+  display: block;
+  height: 100%;
+  background: var(--olive);
+}
+
+.ppl-record {
+  align-self: flex-start;
+  margin-left: calc(var(--space-3) * -1);
+}
+
+/* ---- 카드 안 확인 칸·고치기 칸 ---- */
+.ppl-ask {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--olive);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.ppl-ask p {
+  margin: 0;
+}
+
+.ppl-ask-note {
+  color: var(--ink-muted);
+}
+
+.ppl-ask-check {
+  align-items: flex-start;
+  min-height: 0;
+}
+
+.ppl-ask-check input {
+  flex: none;
+  margin-top: 2px;
+}
+
+.ppl-ask-check small {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.ppl-ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.ppl-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-3);
+}
+
+.ppl-danger {
+  border-color: var(--coral);
+  background: var(--coral);
+  color: var(--ink);
+}
+
+/* ---- 보낼 링크 ---- */
+.ppl-card .ppl-issued {
+  padding: var(--space-4);
+}
+
+.ppl-issued-link {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.ppl-issued-app {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.ppl-issued-app span {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.ppl-issued-copy {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.ppl-issued-copy .acct-link {
+  flex: 1 1 auto;
+}
+
+.ppl-issued-copy button {
+  flex: none;
+}
+
+.ppl-issued-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.ppl-notice summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ppl-notice pre {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--wash-sage);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---- 종료한 사람 ---- */
+.ppl-archived summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--olive);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.ppl-archived .ppl-grid {
+  margin-top: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  .ppl-add {
+    padding: var(--space-4);
+  }
+
+  .ppl-add .acct-field,
+  .ppl-add .acct-field.ppl-narrow {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .ppl-add-submit {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .ppl-card {
+    padding: var(--space-4);
+  }
+
+  .ppl-issued-copy {
+    flex-direction: column;
+  }
+}
