@@ -1,0 +1,727 @@
+---
+import { playerUrl, tiktokProfile, videoSeries } from "../lib/teaser";
+
+/**
+ * 휴대폰 영상 탭: 시리즈 목록(최신순). 줄을 누르면 그 시리즈의 편 카드가 펼쳐지고(한 번에 한 줄),
+ * 편을 누르면 그 줄 안에서 틱톡 플레이어가 열린다. 처음에는 가장 새 시리즈가 펼쳐져 있다.
+ */
+const data = JSON.stringify(
+  videoSeries.map((series) => ({
+    name: series.name,
+    episodes: series.episodes.map((episode) => ({ ...episode, src: playerUrl(episode.id) })),
+  })),
+);
+---
+
+<div class="vlist" data-vlist={data}>
+  <div class="head">
+    <div class="head-top">
+      <p class="kicker">
+        <span class="numeral" lang="en">02</span>짧은 영상
+      </p>
+      <p class="latin" lang="en">Short videos on TikTok.</p>
+    </div>
+    <h2 class="head-title">헷갈리는 말, 1분 남짓한 영상으로.</h2>
+  </div>
+
+  <ul class="rows" aria-label="영상 시리즈, 최신순">
+    {
+      videoSeries.map((series, seriesIndex) => (
+        <li class="row" data-row>
+          <button
+            class="row-head"
+            type="button"
+            data-toggle
+            aria-expanded={seriesIndex === 0 ? "true" : "false"}
+            aria-controls={`vlist-${seriesIndex}`}
+          >
+            <span class="thumb">
+              <img src={series.cover ?? series.episodes[0].poster} alt="" width="540" height="960" loading="lazy" decoding="async" />
+            </span>
+            <span class="row-text">
+              <span class="row-name">
+                {series.name}
+                {series.isNew && <span class="badge">새</span>}
+              </span>
+              <span class="row-meta">
+                {series.episodes.length}편 · {series.total}
+              </span>
+            </span>
+            <span class="knob" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><path d="M6 9l6 6 6-6"></path></svg>
+            </span>
+          </button>
+
+          <div class="row-body" id={`vlist-${seriesIndex}`} data-body hidden={seriesIndex !== 0}>
+            <div class="watch" data-watch hidden>
+              <div class="stage">
+                <img class="poster" data-poster alt="" width="540" height="960" decoding="async" />
+                <iframe
+                  data-frame
+                  title="틱톡 영상"
+                  allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                  allowfullscreen
+                  referrerpolicy="strict-origin-when-cross-origin"
+                  hidden></iframe>
+                <button class="play" type="button" data-play aria-label="재생" hidden>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10.5-6.5z"></path></svg>
+                </button>
+                <div class="done" data-done hidden>
+                  <p class="done-title" data-done-title></p>
+                  <p class="done-body" data-done-body></p>
+                  <button class="primary" type="button" data-continue>이어 보기</button>
+                  <button class="text-button" type="button" data-replay>처음부터 다시</button>
+                </div>
+              </div>
+              <div class="caption">
+                <div class="caption-text" aria-live="polite">
+                  <p class="caption-meta" data-caption-meta></p>
+                  <p class="caption-title" data-caption-title></p>
+                </div>
+                <button class="text-button" type="button" data-close>닫기</button>
+              </div>
+            </div>
+
+            <ol class="strip" aria-label={`${series.name} 편 목록`}>
+              {series.episodes.map((episode, index) => (
+                <li>
+                  <button class="card" type="button" data-card aria-label={`${series.name} ${index + 1}편 ${episode.title} 보기`}>
+                    <span class="cover">
+                      <img src={episode.poster} alt="" width="540" height="960" loading="lazy" decoding="async" />
+                    </span>
+                    <span class="card-meta" data-card-meta>
+                      {index + 1}편 · {episode.duration}
+                    </span>
+                    <span class="card-title">{episode.title}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </li>
+      ))
+    }
+  </ul>
+
+  <p class="more">
+    <a class="more-link" href={tiktokProfile}>틱톡에서 더 보기 ↗</a>
+  </p>
+</div>
+
+<script>
+  interface Episode {
+    id: string;
+    title: string;
+    duration: string;
+    poster: string;
+    src: string;
+  }
+  interface Series {
+    name: string;
+    episodes: Episode[];
+  }
+  type Phase = "none" | "poster" | "playing" | "ended";
+
+  // 받침이 있으면 ‘을’, 없으면 ‘를’.
+  const objectParticle = (word: string) => {
+    const code = word.charCodeAt(word.length - 1) - 0xac00;
+    return code >= 0 && code % 28 !== 0 ? "을" : "를";
+  };
+
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  for (const root of document.querySelectorAll<HTMLElement>("[data-vlist]")) {
+    const series = JSON.parse(root.dataset.vlist ?? "[]") as Series[];
+    const rows = [...root.querySelectorAll<HTMLElement>("[data-row]")].map((row) => ({
+      toggle: row.querySelector<HTMLButtonElement>("[data-toggle]")!,
+      body: row.querySelector<HTMLElement>("[data-body]")!,
+      watch: row.querySelector<HTMLElement>("[data-watch]")!,
+      poster: row.querySelector<HTMLImageElement>("[data-poster]")!,
+      frame: row.querySelector<HTMLIFrameElement>("[data-frame]")!,
+      play: row.querySelector<HTMLButtonElement>("[data-play]")!,
+      done: row.querySelector<HTMLElement>("[data-done]")!,
+      doneTitle: row.querySelector<HTMLElement>("[data-done-title]")!,
+      doneBody: row.querySelector<HTMLElement>("[data-done-body]")!,
+      captionMeta: row.querySelector<HTMLElement>("[data-caption-meta]")!,
+      captionTitle: row.querySelector<HTMLElement>("[data-caption-title]")!,
+      cards: [...row.querySelectorAll<HTMLButtonElement>("[data-card]")],
+      strip: row.querySelector<HTMLOListElement>(".strip")!,
+      row,
+    }));
+
+    let open = 0;
+    let s = -1;
+    let e = 0;
+    let phase: Phase = "none";
+    let wantsSound = false;
+
+    const nextIndex = () => (s + 1) % series.length;
+
+    function render() {
+      rows.forEach((row, index) => {
+        const isOpen = index === open;
+        row.body.hidden = !isOpen;
+        row.toggle.setAttribute("aria-expanded", String(isOpen));
+        row.row.classList.toggle("is-open", isOpen);
+
+        const active = index === s && phase !== "none";
+        row.watch.hidden = !active;
+        if (!active) {
+          row.frame.removeAttribute("src");
+          delete row.frame.dataset.id;
+          row.frame.hidden = true;
+        }
+
+        row.cards.forEach((card, cardIndex) => {
+          const isCurrent = active && cardIndex === e;
+          if (isCurrent) card.setAttribute("aria-current", "true");
+          else card.removeAttribute("aria-current");
+          card.querySelector("[data-card-meta]")!.textContent =
+            isCurrent && phase === "playing"
+              ? "재생 중"
+              : isCurrent && phase === "ended"
+                ? "다 봤어요"
+                : `${cardIndex + 1}편 · ${series[index].episodes[cardIndex].duration}`;
+        });
+
+        if (!active) return;
+        const current = series[index];
+        const episode = current.episodes[e];
+        const upcoming = series[nextIndex()];
+        if (row.poster.getAttribute("src") !== episode.poster) row.poster.src = episode.poster;
+        row.poster.alt = `${current.name} ${e + 1}편 표지`;
+        row.play.hidden = phase !== "poster";
+        row.play.setAttribute("aria-label", `${episode.title} 재생`);
+        row.done.hidden = phase !== "ended";
+        row.doneTitle.textContent = `${current.name}${objectParticle(current.name)} 다 봤어요.`;
+        row.doneBody.textContent = `다음 시리즈 · ${upcoming.name} ${upcoming.episodes.length}편`;
+        row.captionMeta.textContent = `${current.name} ${e + 1}편 · ${episode.duration}`;
+        row.captionTitle.textContent = episode.title;
+
+        // 누르기 전에는 틱톡을 부르지 않는다. 다른 편으로 바뀔 때만 주소를 바꾼다.
+        if (phase === "playing") {
+          if (row.frame.dataset.id !== episode.id) {
+            row.frame.src = episode.src;
+            row.frame.dataset.id = episode.id;
+            row.frame.title = `틱톡 영상: ${current.name} ${e + 1}편 ${episode.title}`;
+          }
+          row.frame.hidden = false;
+        } else {
+          row.frame.removeAttribute("src");
+          delete row.frame.dataset.id;
+          row.frame.hidden = true;
+        }
+      });
+    }
+
+    const behavior = (): ScrollBehavior => (reduceMotion.matches ? "auto" : "smooth");
+
+    function playEpisode(seriesIndex: number, episodeIndex: number) {
+      const opening = open !== seriesIndex;
+      open = seriesIndex;
+      s = seriesIndex;
+      e = episodeIndex;
+      phase = "playing";
+      if (opening) rows[seriesIndex].strip.scrollLeft = 0;
+      render();
+      rows[seriesIndex].watch.scrollIntoView({ block: "nearest", behavior: behavior() });
+      rows[seriesIndex].cards[episodeIndex]?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: behavior() });
+    }
+
+    rows.forEach((row, seriesIndex) => {
+      row.toggle.addEventListener("click", () => {
+        const closing = open === seriesIndex;
+        open = closing ? -1 : seriesIndex;
+        // 다른 줄을 펼치거나 접으면 재생을 멈춘다.
+        if (s !== open) {
+          s = -1;
+          phase = "none";
+        }
+        if (!closing) row.strip.scrollLeft = 0;
+        render();
+      });
+      row.cards.forEach((card, index) => {
+        card.addEventListener("click", () => playEpisode(seriesIndex, index));
+      });
+      row.play.addEventListener("click", () => {
+        phase = "playing";
+        render();
+      });
+      row.row.querySelector("[data-close]")!.addEventListener("click", () => {
+        phase = "none";
+        s = -1;
+        render();
+        row.cards[e]?.focus({ preventScroll: true });
+      });
+      row.row.querySelector("[data-continue]")!.addEventListener("click", () => {
+        const upcoming = nextIndex();
+        playEpisode(upcoming, 0);
+        rows[upcoming].toggle.scrollIntoView({ block: "start", behavior: behavior() });
+      });
+      row.row.querySelector("[data-replay]")!.addEventListener("click", () => {
+        e = 0;
+        phase = "playing";
+        render();
+      });
+    });
+
+    // 플레이어가 보내는 소식(JSON 문자열). 지금 열린 플레이어가 보낸 것만 본다.
+    window.addEventListener("message", (event) => {
+      if (s < 0 || phase !== "playing" || event.source !== rows[s].frame.contentWindow) return;
+      let message: { type?: string; value?: unknown; "x-tiktok-player"?: boolean };
+      try {
+        message = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+      } catch {
+        return;
+      }
+      if (!message || message["x-tiktok-player"] !== true) return;
+      const frame = rows[s].frame;
+
+      if (message.type === "onPlayerReady") {
+        // autoplay=1만으로는 다음 편이 멈춘 채 뜨는 경우가 있어, 준비되면 재생을 한 번 더 청한다.
+        if (wantsSound) frame.contentWindow?.postMessage({ type: "unMute", "x-tiktok-player": true }, "*");
+        frame.contentWindow?.postMessage({ type: "play", "x-tiktok-player": true }, "*");
+      } else if (message.type === "onMute") {
+        wantsSound = message.value === false;
+      } else if (message.type === "onStateChange" && message.value === 0) {
+        // 한 편이 끝나면 다음 편, 시리즈 마지막 편이면 끝 화면.
+        if (e < series[s].episodes.length - 1) {
+          e += 1;
+          render();
+          rows[s].cards[e]?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: behavior() });
+        } else {
+          phase = "ended";
+          render();
+        }
+      } else if (message.type === "onPlayerError") {
+        const code = (message.value as { errorCode?: number } | undefined)?.errorCode;
+        if (code === 3002) {
+          // 브라우저가 자동 재생을 막았으면 재생 단추로 돌아가 한 번 누르게 한다.
+          phase = "poster";
+          render();
+        }
+      }
+    });
+
+    // 영상 탭이 숨겨지면(탭 전환, 화면 너비 변화) 재생을 멈춘다.
+    new ResizeObserver(() => {
+      if (root.offsetParent === null && phase === "playing") {
+        phase = "poster";
+        render();
+      }
+    }).observe(root);
+
+    render();
+  }
+</script>
+
+<style>
+  .vlist [hidden] {
+    display: none !important;
+  }
+
+  .vlist {
+    width: 100%;
+    color: var(--ink);
+    text-align: left;
+  }
+
+  .head {
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .head-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+  }
+
+  .kicker {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0;
+    font: 600 16px/24px var(--font-serif);
+  }
+
+  .numeral {
+    color: var(--olive);
+    font: 500 20px/1 var(--font-latin);
+  }
+
+  .latin {
+    margin: 0;
+    color: var(--ink-muted);
+    font: 400 14px/20px var(--font-latin);
+  }
+
+  .head-title {
+    margin: 8px 0 0;
+    font: 600 20px/28px var(--font-serif);
+  }
+
+  .rows {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .row {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .row-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 12px 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .row-head:focus-visible {
+    outline: 2px solid var(--olive);
+    outline-offset: 2px;
+  }
+
+  .thumb {
+    flex: none;
+    display: block;
+    width: 40px;
+    height: 71px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+  }
+
+  .thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .row-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .row-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    font: 600 17px/24px var(--font-serif);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: var(--radius-pill);
+    background: var(--coral);
+    color: var(--ink);
+    font: 600 12px/1 var(--font-serif);
+  }
+
+  .row-meta {
+    color: var(--ink-muted);
+    font: 400 13px/20px var(--font-serif);
+  }
+
+  .knob {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1.5px solid var(--olive);
+    border-radius: var(--radius-pill);
+    background: var(--paper);
+    color: var(--olive);
+  }
+
+  .knob svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.25s ease;
+  }
+
+  .is-open .knob {
+    background: var(--olive);
+    color: var(--paper);
+  }
+
+  .is-open .knob svg {
+    transform: rotate(180deg);
+  }
+
+  .row-body {
+    padding: 0 0 20px;
+  }
+
+  .watch {
+    margin: 4px 0 20px;
+  }
+
+  .stage {
+    position: relative;
+    width: min(100%, 248px);
+    aspect-ratio: 9 / 16;
+    margin: 0 auto;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--ink);
+  }
+
+  .poster,
+  .stage iframe {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  .poster {
+    object-fit: cover;
+  }
+
+  .play {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    margin: -32px 0 0 -32px;
+    padding: 0;
+    border: 1.5px solid var(--olive);
+    border-radius: var(--radius-pill);
+    background: var(--paper);
+    color: var(--olive);
+    cursor: pointer;
+  }
+
+  .play svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+  }
+
+  .done {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 24px;
+    background: var(--paper);
+    text-align: center;
+  }
+
+  .done-title {
+    margin: 0;
+    font: 600 16px/24px var(--font-serif);
+  }
+
+  .done-body {
+    margin: 0;
+    color: var(--ink-muted);
+    font: 400 14px/20px var(--font-serif);
+  }
+
+  .primary {
+    min-height: 44px;
+    margin-top: 4px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--olive);
+    color: var(--paper);
+    font: 500 14px/1 var(--font-serif);
+    cursor: pointer;
+  }
+
+  .text-button {
+    flex: none;
+    min-height: 44px;
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: 400 14px/1 var(--font-serif);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+
+  .caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: min(100%, 248px);
+    margin: 10px auto 0;
+  }
+
+  .caption-text {
+    min-width: 0;
+  }
+
+  .caption-meta {
+    margin: 0;
+    color: var(--olive);
+    font: 600 12px/18px var(--font-serif);
+  }
+
+  .caption-title {
+    margin: 2px 0 0;
+    font: 500 15px/22px var(--font-serif);
+  }
+
+  .play:focus-visible,
+  .primary:focus-visible,
+  .text-button:focus-visible,
+  .card:focus-visible {
+    outline: 2px solid var(--olive);
+    outline-offset: 3px;
+  }
+
+  .strip {
+    display: flex;
+    gap: 12px;
+    margin: 0 -4px;
+    padding: 4px 4px 8px;
+    overflow-x: auto;
+    list-style: none;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 4px;
+    scrollbar-width: thin;
+  }
+
+  .strip li {
+    flex: 0 0 112px;
+    scroll-snap-align: start;
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 112px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .cover {
+    display: block;
+    width: 112px;
+    height: 199px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    background: var(--paper);
+  }
+
+  .cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .card[aria-current="true"] .cover {
+    outline-color: var(--olive);
+  }
+
+  .card-meta {
+    color: var(--ink-muted);
+    font: 400 12px/18px var(--font-serif);
+  }
+
+  .card[aria-current="true"] .card-meta {
+    color: var(--olive);
+    font-weight: 600;
+  }
+
+  .card-title {
+    display: -webkit-box;
+    margin-top: -6px;
+    overflow: hidden;
+    font: 500 14px/20px var(--font-serif);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+    margin: 12px 0 0;
+  }
+
+  .more-link {
+    display: inline-flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 44px;
+    color: var(--ink);
+    font: 400 14px/20px var(--font-serif);
+    text-decoration: none;
+  }
+
+  .more-link::after {
+    content: "";
+    width: 18px;
+    height: 1.5px;
+    background: var(--olive);
+    transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .more-link:hover::after,
+  .more-link:focus-visible::after {
+    width: 100%;
+  }
+
+  .more-link:focus-visible {
+    outline: 2px solid var(--olive);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .knob svg,
+    .more-link::after {
+      transition: none;
+    }
+  }
+</style>

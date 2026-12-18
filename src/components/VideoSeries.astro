@@ -4,7 +4,7 @@ import { playerUrl, tiktokProfile, videoSeries } from "../lib/teaser";
 interface Props {
   /** `02 짧은 영상` 머리를 보일지. 이미 제목이 있는 자리(/sori/)에서는 끈다. */
   heading?: boolean;
-  /** 처음 화면(시리즈마다 1편 표지 한 장씩)을 먼저 보일지. 끄면 바로 플레이어 화면이 뜬다. */
+  /** 처음 화면(시리즈마다 대표 카드 한 장씩, 최신순)을 먼저 보일지. 끄면 바로 플레이어 화면이 뜬다. */
   start?: boolean;
 }
 
@@ -37,13 +37,14 @@ const metaOf = (index: number) =>
     )
   }
 
-  <ul class="starts" data-view-start hidden={!start}>
+  <div class="starts-wrap" data-view-start hidden={!start}>
+  <ul class="starts" data-starts aria-label="영상 시리즈, 최신순">
     {
       videoSeries.map((series, index) => (
         <li>
           <button class="start-card" type="button" data-start-pick={index} aria-label={`${series.name} 시리즈 보기`}>
             <span class="start-cover">
-              <img src={series.episodes[0].poster} alt="" width="540" height="960" loading="lazy" decoding="async" />
+              <img src={series.cover ?? series.episodes[0].poster} alt="" width="540" height="960" loading="lazy" decoding="async" />
               <span class="start-play" aria-hidden="true">
                 <svg viewBox="0 0 24 24" focusable="false"><path d="M8 5.5v13l10.5-6.5z"></path></svg>
               </span>
@@ -55,6 +56,13 @@ const metaOf = (index: number) =>
       ))
     }
   </ul>
+    <button class="round start-edge start-edge--prev" type="button" data-start-scroll="-1" aria-label="앞 시리즈 보기" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6l-6 6 6 6"></path></svg>
+    </button>
+    <button class="round start-edge start-edge--next" type="button" data-start-scroll="1" aria-label="지난 시리즈 더 보기" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"></path></svg>
+    </button>
+  </div>
 
   <div data-view-watch hidden={start}>
   <div class="switcher">
@@ -176,6 +184,16 @@ const metaOf = (index: number) =>
     const hasStart = !startView.hidden;
     let phase: Phase = hasStart ? "start" : "poster";
     let wantsSound = false;
+    const startRail = $<HTMLUListElement>("[data-starts]");
+    const startPrev = $<HTMLButtonElement>('[data-start-scroll="-1"]');
+    const startNext = $<HTMLButtonElement>('[data-start-scroll="1"]');
+
+    // 처음 화면 카드 줄: 앞에 넘길 카드가 있으면 왼쪽, 뒤에 남았으면 오른쪽 화살표를 보인다.
+    function updateStartEdges() {
+      if (startView.hidden) return;
+      startPrev.hidden = startRail.scrollLeft <= 2;
+      startNext.hidden = startRail.scrollLeft + startRail.clientWidth >= startRail.scrollWidth - 2;
+    }
 
     const nextIndex = () => (s + 1) % series.length;
     const prevIndex = () => (s + series.length - 1) % series.length;
@@ -246,6 +264,7 @@ const metaOf = (index: number) =>
         card?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reduceMotion.matches ? "auto" : "smooth" });
       }
       updateEdges();
+      updateStartEdges();
     }
 
     const showSeries = (index: number, nextPhase: Phase) => {
@@ -267,6 +286,14 @@ const metaOf = (index: number) =>
       render(false);
       root.querySelectorAll<HTMLButtonElement>("[data-start-pick]")[s]?.focus();
     });
+
+    startRail.addEventListener("scroll", updateStartEdges, { passive: true });
+    for (const edge of [startPrev, startNext]) {
+      edge.addEventListener("click", () => {
+        const step = Number(edge.dataset.startScroll) * 304;
+        startRail.scrollBy({ left: step, behavior: reduceMotion.matches ? "auto" : "smooth" });
+      });
+    }
 
     play.addEventListener("click", () => {
       phase = "playing";
@@ -345,6 +372,7 @@ const metaOf = (index: number) =>
         }
       } else {
         updateEdges();
+        updateStartEdges();
       }
     }).observe(root);
 
@@ -400,13 +428,42 @@ const metaOf = (index: number) =>
     font: 600 20px/28px var(--font-serif);
   }
 
+  /* 처음 화면: 시리즈마다 대표 카드 한 장, 최신순. 시리즈가 늘어도 카드는 140px 그대로, 넘치면 가로로 넘긴다.
+     --rail-bleed만큼 카드 줄을 상자 오른쪽 여백까지 늘려, 다음 카드가 상자 끝에 살짝 걸쳐 보이게 한다. */
+  .starts-wrap {
+    position: relative;
+    margin: 20px calc(-1 * var(--rail-bleed, 0px)) 0 0;
+    contain: inline-size;
+  }
+
   .starts {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
     gap: 12px;
-    margin: 20px 0 0;
-    padding: 0;
+    margin: 0 0 0 -4px;
+    padding: 4px var(--rail-bleed, 0px) 8px 4px;
+    overflow-x: auto;
     list-style: none;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 4px;
+    scrollbar-width: thin;
+  }
+
+  .starts li {
+    flex: 0 0 140px;
+    scroll-snap-align: start;
+  }
+
+  .start-edge {
+    position: absolute;
+    top: 107px;
+  }
+
+  .start-edge--prev {
+    left: -10px;
+  }
+
+  .start-edge--next {
+    right: calc(var(--rail-bleed, 0px) - 10px);
   }
 
   .start-card {

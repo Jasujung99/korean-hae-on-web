@@ -2,6 +2,7 @@
 import JamoHeadline from "../components/JamoHeadline.astro";
 import RoomEntry from "../components/RoomEntry.astro";
 import SoundTeaser from "../components/SoundTeaser.astro";
+import VideoList from "../components/VideoList.astro";
 import VideoSeries from "../components/VideoSeries.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { site } from "../lib/site";
@@ -42,7 +43,7 @@ const { threads, letters } = site.links;
         <SoundTeaser />
       </div>
       <div class="panel" role="tabpanel" id="panel-video" aria-labelledby="tab-video" hidden>
-        <VideoSeries />
+        <VideoList />
       </div>
       <div class="panel" role="tabpanel" id="panel-letters" aria-labelledby="tab-letters" hidden>
         <h2 class="panel-title">해온의 소식은<br />편지와 스레드에서 이어져요.</h2>
@@ -203,6 +204,8 @@ const { threads, letters } = site.links;
     padding: 32px;
     border-radius: var(--radius-md);
     color: var(--ink);
+    /* 영상 카드 줄이 오른쪽 여백까지 이어지도록 VideoSeries에 여백 폭을 알려 준다. */
+    --rail-bleed: 32px;
   }
 
   /* 들어 보기 카드는 영상 카드와 높이를 맞추고, 플레이어가 열려 길어지면 화면 안에 머문다. */
@@ -431,6 +434,7 @@ const { threads, letters } = site.links;
   @media (max-width: 1100px) {
     .door {
       padding: 28px;
+      --rail-bleed: 28px;
     }
   }
 

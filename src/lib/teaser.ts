@@ -85,16 +85,22 @@ export interface TeaserSeries {
   name: string;
   /** 모든 편 길이의 합 (분:초) */
   total: string;
+  /** 시리즈 대표 표지. 없으면 1편 표지를 쓴다. */
+  cover?: string;
+  /** 새로 올린 시리즈면 휴대폰 목록에 ‘새’ 표시 */
+  isNew?: boolean;
   episodes: readonly TeaserEpisode[];
 }
 
 export const tiktokProfile = "https://www.tiktok.com/@haeonkorean";
 
 /**
- * 틱톡 @haeonkorean에 올린 9편을 시리즈로 묶었다. 편 제목과 길이는 영상/05_틱톡업로드/manifest.md,
- * 표지는 같은 폴더의 covers를 540×960으로 줄인 것이다.
+ * 틱톡 @haeonkorean에 올린 영상을 시리즈로 묶었다. 새 시리즈가 앞에 온다(최신순), 편은 1편부터.
+ * 터미널·잡다·그러니까 짜임새: 편 제목과 길이는 영상/05_틱톡업로드/manifest.md, 표지는 같은 폴더의 covers.
+ * 만: 길이는 사용자가 준 값, 표지는 영상/04_만의 각 편 표지(3.5초 장면)와 시리즈 대표 표지, 편 제목은 표지 글자.
+ * 표지는 모두 540×960으로 줄였다.
  */
-export const videoSeries: readonly TeaserSeries[] = [
+const oldestFirst: readonly TeaserSeries[] = [
   {
     name: "터미널",
     total: "2:35",
@@ -122,7 +128,24 @@ export const videoSeries: readonly TeaserSeries[] = [
       { id: "7707208231352945928", title: "셋 중 뭘 고를까", duration: "1:51", poster: "/videos/geureonikka-4.jpg" },
     ],
   },
+  {
+    name: "만",
+    total: "16:10",
+    cover: "/videos/man-series.jpg",
+    isNew: true,
+    episodes: [
+      { id: "7720662035385699602", title: "너만 vs 삼 년 만에", duration: "2:30", poster: "/videos/man-1.jpg" },
+      { id: "7720662221772066055", title: "한 장만", duration: "2:30", poster: "/videos/man-2.jpg" },
+      { id: "7720662379209477394", title: "세 번만 vs 세 번 만에", duration: "2:41", poster: "/videos/man-3.jpg" },
+      { id: "7720662704649719048", title: "집채만 한 파도", duration: "2:30", poster: "/videos/man-4.jpg" },
+      { id: "7720662872962977031", title: "-(으)ㄹ 만하다", duration: "2:35", poster: "/videos/man-5.jpg" },
+      { id: "7720663007184948488", title: "만 18세 · 만 원", duration: "3:24", poster: "/videos/man-6.jpg" },
+    ],
+  },
 ];
+
+/** 화면에는 최신순(나중에 올린 시리즈가 먼저)으로 보인다. */
+export const videoSeries: readonly TeaserSeries[] = [...oldestFirst].reverse();
 
 /** 누른 뒤에만 불러오는 틱톡 Embed Player 주소. 키가 필요 없다. */
 export const playerUrl = (id: string) =>
