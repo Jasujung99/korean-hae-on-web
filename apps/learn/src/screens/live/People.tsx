@@ -361,7 +361,7 @@ function AddPerson({ listen, onAdded }: { listen: ListenState; onAdded: (issued:
               onChange={(event) => setUseListen(event.target.checked)}
             />
             <span>
-              해온 듣기 <small>한 달 {LISTEN_MONTHLY_TEXT}</small>
+              해온 듣기
             </span>
           </label>
         </div>
