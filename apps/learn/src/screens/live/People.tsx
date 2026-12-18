@@ -1,5 +1,5 @@
 // 교사 화면 '사람'(사람 카드). 한 사람을 한 번 만들고, 소리 앱·해온 듣기 가운데 쓸 앱을 골라 링크를 보낸다.
-// - 소리 앱: 72시간·한 번 쓰는 초대 링크, 기기 연결, 학습 기록. 해온 듣기: 한 사람에 링크 하나, 한 달 12,000자, 끊기 전까지 여러 기기.
+// - 소리 앱: 72시간·한 번 쓰는 초대 링크, 기기 연결, 학습 기록. 해온 듣기: 한 사람에 링크 하나, 한 달 60,000자, 끊기 전까지 여러 기기.
 // - 링크 원문은 만들 때 한 번만 보여 준다. 교사 인증과 담당 사람 확인은 서버가 한다.
 // - 되돌리기 어려운 일(종료·삭제·기기 끊기·듣기 끊기·듣기 새 링크)은 카드 안 작은 확인 칸에서 한 번 더 묻는다.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
@@ -10,7 +10,7 @@ import { PreviewApiError, teacherApi } from "../../preview/api";
 import { LANGUAGES } from "./DictInline";
 
 /** 해온 듣기 한 사람의 한 달 한도(서버 LISTEN_MONTHLY_CHARS)와 열어 둘 수 있는 링크 수(LISTEN_ACTIVE_MAX). 안내 글에만 쓴다. */
-const LISTEN_MONTHLY_TEXT = "12,000자";
+const LISTEN_MONTHLY_TEXT = "60,000자";
 const LISTEN_ACTIVE_MAX = 30;
 
 const INVITE_LABEL: Record<TeacherLearnerRow["invite"]["status"], string> = {

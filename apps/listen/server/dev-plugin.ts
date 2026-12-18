@@ -17,8 +17,8 @@ import { createFakeTtsCaller, createMemorySampleStore, createTtsCaller } from ".
 function mount(middlewares: Connect.Server, devOrigin: string) {
   const repo = createMemoryListenRepo();
   const token = TOKEN_PATTERN.test(process.env.LISTEN_DEV_TOKEN ?? "") ? process.env.LISTEN_DEV_TOKEN! : randomBytes(32).toString("base64url");
-  const monthly = Number(process.env.LISTEN_DEV_MONTHLY ?? 12_000);
-  repo.addInvite({ label: "시험 링크", tokenHash: tokenHash(token), monthlyChars: Number.isFinite(monthly) ? monthly : 12_000 });
+  const monthly = Number(process.env.LISTEN_DEV_MONTHLY ?? 60_000);
+  repo.addInvite({ label: "시험 링크", tokenHash: tokenHash(token), monthlyChars: Number.isFinite(monthly) ? monthly : 60_000 });
   const realTts = process.env.LISTEN_REAL_TTS === "1" && Boolean(process.env.GEMINI_API_KEY?.trim());
   const app = createListenApp({
     origins: [devOrigin, devOrigin.replace("//127.0.0.1:", "//localhost:")],
