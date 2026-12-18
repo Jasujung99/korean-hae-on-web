@@ -610,7 +610,10 @@ const data = JSON.stringify(
     outline-offset: 3px;
   }
 
+  /* 카드 줄의 자연 너비(만 6편이면 740px)가 페이지를 넓히지 않도록, 너비는 바깥에서만 정해지게 한다.
+     없으면 영상 탭을 연 순간 페이지 전체가 806px로 커져 휴대폰에서 오른쪽이 잘린다. */
   .strip {
+    contain: inline-size;
     display: flex;
     gap: 12px;
     margin: 0 -4px;
