@@ -87,7 +87,7 @@ describe("listen invite routes (one link per person)", () => {
     expect(repo.tokenHashOf(id)).toBe(listenTokenHash(token!));
     const list = await json<ListenInvitesView>(app.request("/"));
     expect(list.enabled && list.invites).toEqual([
-      expect.objectContaining({ id, learnerId: MINJI, label: "민지", status: "active", monthlyChars: 12_000, usedChars: 0 }),
+      expect.objectContaining({ id, learnerId: MINJI, label: "민지", status: "active", monthlyChars: 60_000, usedChars: 0 }),
     ]);
     expect(JSON.stringify(list)).not.toContain(token!);
   });

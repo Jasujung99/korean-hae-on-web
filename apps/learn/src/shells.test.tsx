@@ -593,7 +593,7 @@ describe("stage 1 shells", () => {
         status: "active",
         createdAt: "2026-12-17T08:00:00.000Z",
         lastUsedAt: "2026-12-18T08:00:00.000Z",
-        monthlyChars: 12_000,
+        monthlyChars: 60_000,
         usedChars: 3_240,
       },
       {
@@ -603,7 +603,7 @@ describe("stage 1 shells", () => {
         status: "active",
         createdAt: "2026-12-17T08:48:00.000Z",
         lastUsedAt: null,
-        monthlyChars: 12_000,
+        monthlyChars: 60_000,
         usedChars: 0,
       },
     ],
@@ -637,12 +637,12 @@ describe("stage 1 shells", () => {
 
     const alexei = within(active).getByRole("article", { name: "알렉세이" });
     expect(alexei).toHaveTextContent(/연결됨 · 기기 1대/);
-    expect(await within(alexei).findByText("3,240 / 12,000자")).toBeInTheDocument();
+    expect(await within(alexei).findByText("3,240 / 60,000자")).toBeInTheDocument();
     expect(within(alexei).getByRole("link", { name: "기록 보기" })).toHaveAttribute("href", "/teach/detail?learner=learner-1");
 
     const mungi = within(active).getByRole("article", { name: "먼지" });
     expect(mungi).toHaveTextContent("소리 앱 안 씀");
-    expect(mungi).toHaveTextContent("0 / 12,000자 · 아직 안 씀");
+    expect(mungi).toHaveTextContent("0 / 60,000자 · 아직 안 씀");
     expect(within(mungi).queryByRole("link", { name: "기록 보기" })).not.toBeInTheDocument();
     expect(within(mungi).getByRole("button", { name: "먼지 소리 앱 열기" })).toBeEnabled();
 
@@ -697,7 +697,7 @@ describe("stage 1 shells", () => {
       fireEvent.click(within(panel).getByRole("button", { name: "안내 글과 함께 복사" }));
       await vi.waitFor(() =>
         expect(writeText).toHaveBeenCalledWith(
-          "먼지 님, 해온 한국어에서 보내는 링크예요.\n\n해온 듣기\nhttps://listen.example.test/#k=TOKEN\n글을 넣으면 이어서 읽어 줘요. 한 달에 12,000자까지 들을 수 있어요.",
+          "먼지 님, 해온 한국어에서 보내는 링크예요.\n\n해온 듣기\nhttps://listen.example.test/#k=TOKEN\n글을 넣으면 이어서 읽어 줘요. 한 달에 60,000자까지 들을 수 있어요.",
         ),
       );
     } finally {
@@ -752,7 +752,7 @@ describe("stage 1 shells", () => {
     stubPreviewApi({ "GET /api/me": unauthorized, "GET /api/teacher/learners": lifecycleView, "GET /api/teacher/listen-invites": listenView });
     renderAt("/teach", true);
     const active = await screen.findByRole("list", { name: "진행 중인 사람" });
-    await within(active).findByText("3,240 / 12,000자");
+    await within(active).findByText("3,240 / 60,000자");
     const names = (menu: HTMLElement) => within(menu).getAllByRole("menuitem").map((item) => item.textContent);
 
     const toggle = screen.getByRole("button", { name: "알렉세이 관리" });
@@ -827,7 +827,7 @@ describe("stage 1 shells", () => {
     const confirm = vi.fn(() => true);
     vi.stubGlobal("confirm", confirm);
     renderAt("/teach", true);
-    await screen.findByText("3,240 / 12,000자");
+    await screen.findByText("3,240 / 60,000자");
 
     fireEvent.click(screen.getByRole("button", { name: "알렉세이 관리" }));
     fireEvent.click(within(screen.getByRole("menu", { name: "알렉세이 관리" })).getByRole("menuitem", { name: "종료" }));
@@ -877,7 +877,7 @@ describe("stage 1 shells", () => {
       "POST /api/teacher/listen-invites/listen-1/rotate": { id: "listen-1", url: "https://listen.example.test/#k=NEW" },
     });
     renderAt("/teach", true);
-    await screen.findByText("3,240 / 12,000자");
+    await screen.findByText("3,240 / 60,000자");
     fireEvent.click(screen.getByRole("button", { name: "알렉세이 관리" }));
     fireEvent.click(within(screen.getByRole("menu", { name: "알렉세이 관리" })).getByRole("menuitem", { name: "듣기 새 링크" }));
     const ask = screen.getByRole("group", { name: "알렉세이 듣기 새 링크 확인" });
