@@ -2,7 +2,7 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Part } from "../../shared/text.ts";
 import type { Recipe } from "../../shared/voices.ts";
-import { api, type Left } from "../api.ts";
+import { api, type ApiErrorCode, type Left } from "../api.ts";
 import { limitText } from "../limits.ts";
 import { estimateSeconds, ListenPlayer, type ClipCache, type PartState } from "../player/engine.ts";
 import type { SamplePlayer } from "../sample.ts";
@@ -71,7 +71,7 @@ export function ListenScreen(props: {
   pickerOpen: boolean;
   /** '듣기'를 누를 때 깨워 둔 소리 요소(iOS) */
   audio: HTMLAudioElement;
-  onLeft: (left: Left) => void;
+  onLeft: (left: Left, code?: ApiErrorCode) => void;
   onLost: () => void;
   onEdit: () => void;
   onNew: () => void;

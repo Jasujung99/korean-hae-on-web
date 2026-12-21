@@ -23,6 +23,10 @@ grant select, update on table public.listen_limits to service_role;
 alter table public.listen_invites
   add column daily_requests integer not null default 10 check (daily_requests between 0 and 1000);
 alter table public.listen_invites alter column monthly_chars set default 10000;
+-- 한 링크 한 달 몫의 옛 상한(100,000자)을 전체 한도와 같은 범위로 넓힌다. 안 그러면 listen_limits를 올려도 그 이상 줄 수 없다.
+alter table public.listen_invites
+  drop constraint listen_invites_monthly_chars_check,
+  add constraint listen_invites_monthly_chars_check check (monthly_chars between 0 and 1000000);
 
 -- 이미 열려 있는 링크에는 하루 몫을 똑같이 나눠 준다(갑자기 줄어 못 쓰는 일이 없게). 한 달 몫은 그대로 둔다.
 update public.listen_invites
@@ -91,6 +95,7 @@ for each row execute function public.listen_check_quota();
 -- 돌려주는 값: {"ok":true|false,"reason":…,"used":이번 달 쓴 글자,"today":오늘 쓴 횟수}
 -- reason: gone(끊긴 링크) · paused(몫이 0) · monthly_limit · daily_limit(내 몫) · monthly_total · daily_total(전체)
 -- listen_limits 행을 잠가 여러 요청이 함께 들어와도 전체를 넘지 않는다.
+-- 초대 행도 먼저 잠근다. 그 사이 끊기·멈춤이 끼어들지 않고, 학습자 삭제(초대 → 쓴 양 순서로 지움)와 잠금 순서가 같아 서로 막히지 않는다.
 create function public.listen_hold(p_invite uuid, p_epoch integer, p_month text, p_day date, p_chars integer)
 returns jsonb
 language plpgsql
@@ -114,7 +119,8 @@ begin
   select * into strict total from public.listen_limits for update;
   select * into mine
   from public.listen_invites as i
-  where i.id = p_invite and i.epoch = p_epoch and i.status = 'active';
+  where i.id = p_invite and i.epoch = p_epoch and i.status = 'active'
+  for no key update;
   if not found then
     return jsonb_build_object('ok', false, 'reason', 'gone', 'used', 0, 'today', 0);
   end if;

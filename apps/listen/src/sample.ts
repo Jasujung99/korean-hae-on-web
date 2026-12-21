@@ -29,7 +29,7 @@ export class SamplePlayer {
   private listeners = new Set<() => void>();
   private snapshot: SampleSnapshot = { key: null, busy: false, playing: false, error: null, position: 0, duration: 0 };
 
-  constructor(private onLeft?: (left: Left) => void) {}
+  constructor(private onLeft?: (left: Left, code?: ApiErrorCode) => void) {}
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -94,7 +94,7 @@ export class SamplePlayer {
       audio.play().catch(() => this.set({ playing: false }));
     } catch (error) {
       if (controller.signal.aborted) return;
-      if (error instanceof ApiError && error.left) this.onLeft?.(error.left);
+      if (error instanceof ApiError && error.left) this.onLeft?.(error.left, error.code);
       this.set({ busy: false, playing: false, error: error instanceof ApiError ? error.code : "failed" });
     }
   }

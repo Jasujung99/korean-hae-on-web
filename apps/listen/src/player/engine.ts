@@ -67,7 +67,7 @@ export class ListenPlayer {
     private deps: {
       cache: ClipCache;
       speak: Speak;
-      onLeft?: (left: Left) => void;
+      onLeft?: (left: Left, code?: ApiErrorCode) => void;
       /** 링크가 끊겼을 때(새 링크·끊기) */
       onLost?: () => void;
       title?: () => string;
@@ -330,7 +330,7 @@ export class ListenPlayer {
           this.deps.onLost?.();
           return;
         }
-        if (error instanceof ApiError && error.left) this.deps.onLeft?.(error.left);
+        if (error instanceof ApiError && error.left) this.deps.onLeft?.(error.left, code);
         this.setState(index, { status: "failed", error: code });
       });
   }

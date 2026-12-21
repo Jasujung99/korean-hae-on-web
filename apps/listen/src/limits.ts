@@ -1,5 +1,6 @@
 // 몫을 다 썼을 때의 안내 글. 글 넣기·이어 듣기·목소리 고르기가 같은 말을 쓴다.
-import type { ApiErrorCode, MeView } from "./api.ts";
+import { monthKey, pacificDay } from "../shared/text.ts";
+import type { ApiErrorCode, Left, MeView } from "./api.ts";
 
 export type LimitCode = Extract<ApiErrorCode, "paused" | "monthly_limit" | "daily_limit" | "monthly_total" | "daily_total">;
 
@@ -16,6 +17,22 @@ const TEXT: Record<LimitCode, { title: string; detail: string }> = {
 
 export function limitText(code: ApiErrorCode | null | undefined): { title: string; detail: string } | null {
   return code && code in TEXT ? TEXT[code as LimitCode] : null;
+}
+
+/** 서버가 알려 준 남은 양을 반영한다. 멈춤이 아닌 답이 왔으면 선생님이 멈춤을 푼 것이다. */
+export function applyLeft(me: MeView, left: Left, code?: ApiErrorCode): MeView {
+  return {
+    ...me,
+    remaining: left.month,
+    used: Math.max(0, me.limit - left.month),
+    remainingToday: left.today,
+    paused: code === "paused",
+  };
+}
+
+/** 몫이 새로 채워지는 때(하루·달)가 바뀌었는지 견주는 값 */
+export function periodKey(now: Date): string {
+  return `${pacificDay(now)} ${monthKey(now)}`;
 }
 
 /** 지금 새 소리를 만들 수 없는 까닭. 만들 수 있으면 null */

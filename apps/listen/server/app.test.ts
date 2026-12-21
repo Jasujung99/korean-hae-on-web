@@ -136,7 +136,11 @@ describe("speak", () => {
     const failing: TtsCaller = async () => ({ ok: false, error: "busy", status: 429 });
     const { send } = setup({ tts: failing });
     await send("/api/claim", { token: TOKEN });
-    expect((await send("/api/speak", { recipe: DEFAULT_RECIPE, text: "만들지 못하는 글." })).status).toBe(429);
+    const failed = await send("/api/speak", { recipe: DEFAULT_RECIPE, text: "만들지 못하는 글." });
+    expect(failed.status).toBe(429);
+    // 글자는 되돌리고 횟수는 쓴 것으로 남는다. 화면이 바로 맞도록 실패 답에도 싣는다.
+    expect(await failed.json()).toEqual({ error: "busy", remaining: 12_000, remainingToday: 49 });
+    expect(await (await send("/api/sample", { recipe: DEFAULT_RECIPE })).json()).toEqual({ error: "busy", remaining: 12_000, remainingToday: 48 });
     const me = (await (await send("/api/me")).json()) as { used: number };
     expect(me.used).toBe(0);
   });

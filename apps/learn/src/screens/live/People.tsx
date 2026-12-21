@@ -3,7 +3,7 @@
 // - 몫은 전체 한도 안에서 나눠 준다. 합이 전체보다 적어도 되고, 넘게는 저장되지 않는다(계산식은 server/listen-quota.ts).
 // - 링크 원문은 만들 때 한 번만 보여 준다. 교사 인증과 담당 사람 확인은 서버가 한다.
 // - 되돌리기 어려운 일(종료·삭제·기기 끊기·듣기 끊기·듣기 새 링크)은 카드 안 작은 확인 칸에서 한 번 더 묻는다.
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import type { ListenInviteView } from "../../../server/listen-invites.ts";
 import { listenRoom, listenStartQuota, type ListenQuota, type ListenTotals } from "../../../server/listen-quota.ts";
@@ -270,6 +270,46 @@ function readCount(text: string): number | null {
   return digits ? Number(digits) : null;
 }
 
+/** 쉼표를 붙여 보여 주는 숫자 칸. 가운데를 고쳐도 커서가 끝으로 튀지 않게, 커서 오른쪽 숫자 수를 지켜 준다. */
+function CountInput({
+  value,
+  onChange,
+  inputRef,
+  ...rest
+}: {
+  value: number | null;
+  onChange: (value: number | null) => void;
+  inputRef?: RefObject<HTMLInputElement | null>;
+} & Pick<ComponentProps<"input">, "id" | "aria-invalid" | "aria-describedby">) {
+  const own = useRef<HTMLInputElement>(null);
+  const ref = inputRef ?? own;
+  // 값이 그대로여도(쉼표만 지웠을 때) 커서를 다시 놓도록 매번 새 객체를 둔다.
+  const [caret, setCaret] = useState<{ digitsAfter: number } | null>(null);
+  useLayoutEffect(() => {
+    const input = ref.current;
+    if (!caret || !input || document.activeElement !== input) return;
+    let at = input.value.length;
+    for (let left = caret.digitsAfter; at > 0 && left > 0; at -= 1) if (/[0-9]/.test(input.value[at - 1]!)) left -= 1;
+    // 쉼표 바로 뒤라면 앞으로 옮겨, 이어 지우면 숫자가 지워지게 한다.
+    if (input.value[at - 1] === ",") at -= 1;
+    input.setSelectionRange(at, at);
+  }, [caret, ref]);
+  return (
+    <input
+      {...rest}
+      ref={ref}
+      inputMode="numeric"
+      autoComplete="off"
+      value={value === null ? "" : number(value)}
+      onChange={(event) => {
+        const { value: text, selectionStart } = event.target;
+        setCaret({ digitsAfter: text.slice(selectionStart ?? text.length).replace(/[^0-9]/g, "").length });
+        onChange(readCount(text));
+      }}
+    />
+  );
+}
+
 function StepField({
   label,
   unit,
@@ -289,7 +329,7 @@ function StepField({
   onChange: (value: number | null) => void;
   hint: string;
   strong: boolean;
-  inputRef?: Ref<HTMLInputElement>;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }) {
   const id = useId();
   const over = value === null || value > max;
@@ -301,16 +341,7 @@ function StepField({
           −
         </button>
         <span className="ppl-step-box">
-          <input
-            ref={inputRef}
-            id={id}
-            inputMode="numeric"
-            autoComplete="off"
-            value={value === null ? "" : number(value)}
-            aria-invalid={over}
-            aria-describedby={`${id}-hint`}
-            onChange={(event) => onChange(readCount(event.target.value))}
-          />
+          <CountInput inputRef={inputRef} id={id} value={value} aria-invalid={over} aria-describedby={`${id}-hint`} onChange={onChange} />
           <span aria-hidden="true">{unit}</span>
         </span>
         <button
@@ -655,21 +686,11 @@ function AddPerson({ listen, onAdded }: { listen: ListenState; onAdded: (issued:
         <div className="ppl-add-quota">
           <label className="acct-field">
             <span>하루 횟수 ({number(room.dailyRequests)}회까지)</span>
-            <input
-              inputMode="numeric"
-              autoComplete="off"
-              value={day === null ? "" : number(day)}
-              onChange={(event) => setDayDraft(readCount(event.target.value))}
-            />
+            <CountInput value={day} onChange={setDayDraft} />
           </label>
           <label className="acct-field">
             <span>한 달 글자 ({number(room.monthlyChars)}자까지)</span>
-            <input
-              inputMode="numeric"
-              autoComplete="off"
-              value={month === null ? "" : number(month)}
-              onChange={(event) => setMonthDraft(readCount(event.target.value))}
-            />
+            <CountInput value={month} onChange={setMonthDraft} />
           </label>
         </div>
       ) : null}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import type { LearnerDetail, MeView, SessionView, TeacherView, WordView } from "../server/preview/contract.ts";
@@ -910,6 +910,16 @@ describe("stage 1 shells", () => {
     const month = within(form).getByRole("textbox", { name: "한 달에 만들 수 있는 글자" });
     const save = within(form).getByRole("button", { name: "저장" });
     expect(day).toHaveFocus();
+    // 쉼표 붙는 칸의 가운데를 고쳐도 커서가 끝으로 튀지 않는다.
+    const chars = within(form).getByLabelText<HTMLInputElement>("한 달에 만들 수 있는 글자");
+    const before = chars.value;
+    act(() => chars.focus());
+    fireEvent.change(chars, { target: { value: "10,000" } });
+    fireEvent.change(chars, { target: { value: "120,000", selectionStart: 2, selectionEnd: 2 } });
+    expect([chars.value, chars.selectionStart]).toEqual(["120,000", 2]);
+    fireEvent.change(chars, { target: { value: "120000", selectionStart: 3, selectionEnd: 3 } });
+    expect([chars.value, chars.selectionStart]).toEqual(["120,000", 3]);
+    fireEvent.change(chars, { target: { value: before } });
     expect(form).toHaveTextContent("85회까지 줄 수 있어요.");
     expect(form).toHaveTextContent("저장하면 하루 35회, 한 달 35,000자가 안 나눠 준 몫으로 남아요.");
 

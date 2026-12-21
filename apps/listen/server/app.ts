@@ -8,7 +8,7 @@
 //    화면이 요청을 거둔 경우(연결 끊김)는 상류가 이미 소리를 만들고 있을 수 있어 되돌리지 않는다.
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { countChars, monthKey, nextMonthStart, OWN_SAMPLE_MAX, PART_MAX, SAMPLE_TEXT } from "../shared/text.ts";
+import { countChars, monthKey, nextMonthStart, OWN_SAMPLE_MAX, pacificDay, PART_MAX, SAMPLE_TEXT } from "../shared/text.ts";
 import { parseRecipe, VOICE_NAME_MAX, type SavedVoice } from "../shared/voices.ts";
 import { createWindowLimiter } from "./limiter.ts";
 import type { HoldRefusal, InviteRow, ListenRepo, Usage } from "./repo.ts";
@@ -27,13 +27,6 @@ export type ListenDeps = {
   /** 링크 하나가 10분에 만들 수 있는 소리 수(부분·맛보기 합). */
   generationLimit?: number;
 };
-
-/** 미국 태평양 날짜 'YYYY-MM-DD'. Gemini의 하루 요청 한도가 이 날짜로 끊긴다(한국 시간 오후 4~5시). */
-export function pacificDay(now: Date): string {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
-  return `${get("year")}-${get("month")}-${get("day")}`;
-}
 
 /** 오디오가 없는 응답(거절·오류 JSON)으로 보는 본문 크기 */
 const MIN_AUDIO_BODY = 2048;
@@ -283,6 +276,9 @@ export function createListenApp(deps: ListenDeps) {
     await task;
   }
 
+  /** 만들기에 실패했을 때 화면에 알려 줄 남은 양: 글자는 되돌렸고, 횟수는 쓴 것으로 남는다. */
+  const leftAfterFailure = (held: Held): Left => ({ ...held.left, remaining: held.left.remaining + held.chars });
+
   app.post("/api/sample", async (c) => {
     const invite = await currentInvite(c);
     if (!invite) return c.json({ error: "not_connected" }, 401);
@@ -327,7 +323,7 @@ export function createListenApp(deps: ListenDeps) {
     })();
     if (key) background(c, work);
     const outcome = await work;
-    if (!outcome.ok) return c.json({ error: outcome.error }, outcome.status);
+    if (!outcome.ok) return c.json({ error: outcome.error, ...leftAfterFailure(held) }, outcome.status);
     return new Response(outcome.wav as Uint8Array<ArrayBuffer>, {
       headers: { "content-type": "audio/wav", "cache-control": "no-store", ...leftHeaders(held.left) },
     });
@@ -352,11 +348,11 @@ export function createListenApp(deps: ListenDeps) {
     const result = await deps.tts(text, recipe, signal);
     if (!result.ok) {
       if (!signal.aborted) await giveBack(c, invite, held);
-      return c.json({ error: result.error }, result.status);
+      return c.json({ error: result.error, ...leftAfterFailure(held) }, result.status);
     }
     if (!result.response.body) {
       await giveBack(c, invite, held);
-      return c.json({ error: "failed" }, 502);
+      return c.json({ error: "failed", ...leftAfterFailure(held) }, 502);
     }
     // 본문은 풀지 않고 그대로 보낸다. 화면이 소리를 꺼낸다(shared/audio.ts).
     // 도중에 끊기거나 오디오가 없는 작은 응답이면 다 보낸 뒤에 되돌린다.
