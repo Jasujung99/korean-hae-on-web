@@ -155,7 +155,7 @@ export type ReplaceMarkRow = {
   id: string;
   /** 단어표 단어. 비교 낱말이면 null */
   itemId: string | null;
-  /** 단어 카드 비교 낱말(word-pair- 음원). 단어표 단어면 "" */
+  /** 단어 카드 비교 낱말(word-pair- 음원) 또는 Stage 0 소리의 음원 이름(예: pw-아자). 단어표 단어면 "" */
   partnerWord: string;
   kind: ReplaceMarkKind;
   exampleIndex: number;

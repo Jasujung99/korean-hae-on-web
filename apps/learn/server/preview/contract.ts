@@ -543,6 +543,10 @@ export type ContentStageZeroRow = {
   stimulus: string;
   word: string | null;
   context: string;
+  /** 목소리를 뺀 음원 이름(예: pw-아자). 단어표에 없는 소리를 만들거나 교체 표시할 때 쓴다 */
+  audioBase?: string;
+  /** 단어표 낱말의 음원을 그대로 쓰는 칸이면 그 단어. 표시와 만들기도 그 단어 칸과 함께 쓴다 */
+  itemId?: string | null;
   audio: Record<string, ContentAudioCell>;
 };
 
@@ -571,6 +575,8 @@ export type DraftAudioReviewRow = {
   previousPlayUrl?: string | null;
   /** 단어 카드 비교 낱말 음원이면 그 낱말(itemId는 null) */
   partnerWord?: string;
+  /** Stage 0 소리(단어표에 없는 것)면 그 음원 이름(예: pw-아자) */
+  stage0Base?: string;
 };
 
 /** 단어 카드 "비교해 보세요." 줄의 상대 낱말 중 단어표에 없는 것(word-pair- 음원) */
@@ -703,8 +709,10 @@ export type DictApproveInput = {
 export type ReplaceMarkView = {
   /** 단어표 단어. 비교 낱말이면 null */
   itemId: string | null;
-  /** 비교 낱말이면 그 낱말, 아니면 "" */
+  /** 비교 낱말이면 그 낱말, Stage 0 소리면 음원 이름(예: pw-아자), 아니면 "" */
   partnerWord: string;
+  /** partnerWord가 Stage 0 소리를 가리키면 참 */
+  stage0?: boolean;
   word: string;
   kind: "word" | "sentence" | "sentence_turns";
   exampleIndex: number;

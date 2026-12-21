@@ -235,6 +235,11 @@ export const teacherApi = {
       asset: { id: string; audioId: string; status: string; durationMs: number | null; playUrl: string };
       usage: TtsUsageView;
     }>("/api/teacher/content/partners/audio", { word, voice }),
+  generateStageZeroAudio: (audioBase: string, voice: string) =>
+    postJson<{
+      asset: { id: string; audioId: string; status: string; durationMs: number | null; playUrl: string };
+      usage: TtsUsageView;
+    }>("/api/teacher/content/stage0/audio", { audioBase, voice }),
   generateContentAudio: (
     itemId: string,
     body: { kind: "word" | "sentence" | "sentence_turns"; voice: string; exampleIndex?: number },
