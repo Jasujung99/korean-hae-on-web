@@ -75,6 +75,70 @@
   cursor: pointer;
 }
 
+.ppl-add-quota {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-5);
+}
+
+/* ---- 해온 듣기 전체 분량 ---- */
+.ppl-totals {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  word-break: keep-all;
+}
+
+.ppl-totals-head,
+.ppl-total p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+
+.tc-page .ppl-totals h3 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.ppl-totals-head span,
+.ppl-total small {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.ppl-totals-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) 40px;
+}
+
+.ppl-total {
+  display: grid;
+  flex: 1 1 260px;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: 14px;
+}
+
+.ppl-total b {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.ppl-total .ppl-meter {
+  background: var(--wash-lavender);
+}
+
 /* ---- 카드 ---- */
 .ppl-grid {
   display: grid;
@@ -162,6 +226,47 @@
 .ppl-app.is-listen {
   gap: 6px;
   background: var(--wash-lavender);
+}
+
+.ppl-listen-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ppl-quota-btn {
+  min-height: 44px;
+  margin: -6px calc(var(--space-2) * -1) -6px 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--olive);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.ppl-app .ppl-use {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.ppl-meter + .ppl-use {
+  padding-top: var(--space-1);
+}
+
+.ppl-use > span:first-child {
+  color: var(--lavender-ink);
+}
+
+.ppl-app .ppl-listen-note {
+  margin: 0;
+  padding-top: var(--space-1);
+  font-size: 13px;
+  word-break: keep-all;
 }
 
 .ppl-app-name,
@@ -260,6 +365,92 @@
   display: block;
   color: var(--ink-muted);
   font-size: 12px;
+}
+
+/* 분량 정하기: 숫자 칸 양옆에 줄이기·늘리기 */
+.ppl-step {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ppl-step label {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.ppl-step-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ppl-step-row button {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-color: var(--ink);
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.ppl-step-box {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-sm);
+}
+
+.ppl-step-box input {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  text-align: right;
+}
+
+.ppl-step-box input:focus {
+  outline: none;
+}
+
+.ppl-step-box:focus-within {
+  outline: 2px solid var(--olive);
+  outline-offset: 2px;
+}
+
+.ppl-step-box > span {
+  color: var(--ink-muted);
+}
+
+.ppl-ask .ppl-step-hint {
+  color: var(--ink-muted);
+  font-size: 13px;
+  word-break: keep-all;
+}
+
+.ppl-ask .ppl-step-hint.is-strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.ppl-ask .ppl-quota-after {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  word-break: keep-all;
 }
 
 .ppl-ask-actions {

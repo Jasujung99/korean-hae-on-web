@@ -1,7 +1,7 @@
 // 맛보기 재생. 글 넣기의 목소리 카드와 목소리 고르기가 하나를 함께 쓴다.
 // 받은 맛보기는 이 페이지 메모리에만 둔다(조합+문장마다 한 번 받기). 서버도 맛보기 문장 소리는 저장해 두고 다시 만들지 않는다.
 import { recipeKey, type Recipe } from "../shared/voices.ts";
-import { api, ApiError, type ApiErrorCode } from "./api.ts";
+import { api, ApiError, type ApiErrorCode, type Left } from "./api.ts";
 import { silence } from "./player/engine.ts";
 
 export type SampleSnapshot = {
@@ -29,7 +29,7 @@ export class SamplePlayer {
   private listeners = new Set<() => void>();
   private snapshot: SampleSnapshot = { key: null, busy: false, playing: false, error: null, position: 0, duration: 0 };
 
-  constructor(private onRemaining?: (remaining: number) => void) {}
+  constructor(private onLeft?: (left: Left) => void) {}
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -84,8 +84,8 @@ export class SamplePlayer {
     this.controller = controller;
     this.set({ key, busy: true, playing: false, error: null, position: 0, duration: 0 });
     try {
-      const { blob, remaining } = await api.sample(recipe, text, controller.signal);
-      if (remaining !== null) this.onRemaining?.(remaining);
+      const { blob, left } = await api.sample(recipe, text, controller.signal);
+      if (left) this.onLeft?.(left);
       const url = URL.createObjectURL(blob);
       this.remember(key, url);
       if (controller.signal.aborted) return;
@@ -94,7 +94,7 @@ export class SamplePlayer {
       audio.play().catch(() => this.set({ playing: false }));
     } catch (error) {
       if (controller.signal.aborted) return;
-      if (error instanceof ApiError && error.code === "monthly_limit" && error.remaining !== null) this.onRemaining?.(error.remaining);
+      if (error instanceof ApiError && error.left) this.onLeft?.(error.left);
       this.set({ busy: false, playing: false, error: error instanceof ApiError ? error.code : "failed" });
     }
   }

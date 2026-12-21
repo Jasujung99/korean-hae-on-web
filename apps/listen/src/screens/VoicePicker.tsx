@@ -17,6 +17,7 @@ import {
   type SavedVoice,
 } from "../../shared/voices.ts";
 import type { Voice } from "../App.tsx";
+import { limitText, type LimitCode } from "../limits.ts";
 import { sampleKeyOf, type SamplePlayer } from "../sample.ts";
 import { SampleError } from "./HomeScreen.tsx";
 import { BackIcon, CloseIcon, PauseIcon, PlayIcon, Spinner } from "./icons.tsx";
@@ -39,7 +40,8 @@ export function VoicePicker(props: {
   from: "home" | "listen";
   initial: Voice;
   saved: SavedVoice[];
-  remaining: number;
+  /** 새 맛보기를 만들 수 없는 까닭. 만들 수 있으면 null */
+  block: LimitCode | null;
   ownText: string;
   sample: SamplePlayer;
   onClose: () => void;
@@ -322,7 +324,7 @@ export function VoicePicker(props: {
         );
       })}
       <p className="ls-hint ls-mo">누를 때마다 새로 만들어 들려줘요. 몇 초 걸려요.</p>
-      {props.remaining <= 0 ? <p className="ls-hint">이번 달 한도를 다 써서, 바꾼 맛보기는 새로 만들 수 없어요.</p> : null}
+      {props.block ? <p className="ls-hint">{limitText(props.block)?.title} 바꾼 맛보기는 새로 만들 수 없어요.</p> : null}
     </div>
   );
 

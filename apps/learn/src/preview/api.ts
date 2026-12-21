@@ -1,6 +1,7 @@
 // 학습 API 호출. 같은 origin의 /api/* 만 부른다. 키나 외부 주소를 쓰지 않는다.
 // 학습자·교사 구분은 서버가 HttpOnly 쿠키로 한다. 화면은 쿠키를 읽거나 저장하지 않는다.
 import type { ListenInviteIssued, ListenInvitesView } from "../../server/listen-invites.ts";
+import type { ListenQuota } from "../../server/listen-quota.ts";
 import type {
   AudioInventoryView,
   AbxAnswerRequest,
@@ -161,7 +162,11 @@ export const teacherApi = {
   ttsUsage: () => getJson<TtsUsageView>("/api/teacher/content/usage"),
   listenInvites: () => getJson<ListenInvitesView>("/api/teacher/listen-invites"),
   /** 사람의 해온 듣기를 연다(처음이면 새 링크, 끊은 링크가 있으면 새 토큰으로 다시 연다). */
-  addListenInvite: (learnerId: string) => postJson<ListenInviteIssued>("/api/teacher/listen-invites", { learnerId }),
+  addListenInvite: (learnerId: string, quota: ListenQuota) =>
+    postJson<ListenInviteIssued>("/api/teacher/listen-invites", { learnerId, ...quota }),
+  /** 하루 횟수·한 달 글자 몫을 바꾼다. */
+  setListenQuota: (id: string, quota: ListenQuota) =>
+    postJson<{ ok: true }>(`/api/teacher/listen-invites/${encodeURIComponent(id)}/quota`, quota),
   rotateListenInvite: (id: string) => postJson<ListenInviteIssued>(`/api/teacher/listen-invites/${encodeURIComponent(id)}/rotate`, {}),
   revokeListenInvite: (id: string) => postJson<{ ok: true }>(`/api/teacher/listen-invites/${encodeURIComponent(id)}/revoke`, {}),
   replaceMarks: () => getJson<{ marks: ReplaceMarkView[] }>("/api/teacher/content/replace-marks"),

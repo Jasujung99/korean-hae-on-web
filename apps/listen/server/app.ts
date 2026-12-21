@@ -3,15 +3,15 @@
 // 흐름
 // 1. 교사가 소리 앱 콘텐츠 화면에서 링크(https://listen…/#k=토큰)를 만든다. 토큰은 # 뒤라 서버 기록에 남지 않는다.
 // 2. 화면이 토큰을 POST /api/claim으로 보내면, 이 기기에 서명한 쿠키를 준다. 같은 링크는 여러 기기에서 열 수 있다.
-// 3. 소리를 만들 때마다 먼저 그 링크의 이번 달 글자 수를 DB에서 원자적으로 늘리고(한도를 넘으면 거절),
-//    모든 링크 합 하루 요청 수도 하나 센다. 상류가 확실히 실패했을 때만 글자 수를 되돌린다.
+// 3. 소리를 만들 때마다 먼저 DB에서 그 링크의 몫(하루 횟수·한 달 글자)과 전체 한도를 한 번에 확인하고 센다(listen_hold).
+//    모자라면 만들지 않는다. 상류가 확실히 실패했을 때만 글자 수를 되돌린다.
 //    화면이 요청을 거둔 경우(연결 끊김)는 상류가 이미 소리를 만들고 있을 수 있어 되돌리지 않는다.
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { countChars, monthKey, nextMonthStart, OWN_SAMPLE_MAX, PART_MAX, SAMPLE_TEXT } from "../shared/text.ts";
 import { parseRecipe, VOICE_NAME_MAX, type SavedVoice } from "../shared/voices.ts";
 import { createWindowLimiter } from "./limiter.ts";
-import type { InviteRow, ListenRepo } from "./repo.ts";
+import type { HoldRefusal, InviteRow, ListenRepo, Usage } from "./repo.ts";
 import { makeSessionValue, readSessionValue, sessionCookieName, SESSION_TTL_MS, TOKEN_PATTERN, tokenHash } from "./session.ts";
 import { sampleKey, wavFromResponse, type SampleStore, type TtsCaller } from "./tts.ts";
 
@@ -26,8 +26,6 @@ export type ListenDeps = {
   now?: () => Date;
   /** 링크 하나가 10분에 만들 수 있는 소리 수(부분·맛보기 합). */
   generationLimit?: number;
-  /** 모든 링크 합 하루(미국 태평양 날짜) TTS 요청 상한. 소리 앱과 같은 키의 하루 한도를 남겨 두려고 둔다. */
-  dailyRequests?: number;
 };
 
 /** 미국 태평양 날짜 'YYYY-MM-DD'. Gemini의 하루 요청 한도가 이 날짜로 끊긴다(한국 시간 오후 4~5시). */
@@ -45,9 +43,32 @@ export type MeView = {
   limit: number;
   used: number;
   remaining: number;
+  /** 하루 몫(만들 수 있는 횟수)과 오늘 남은 횟수 */
+  dailyLimit: number;
+  remainingToday: number;
+  /** 몫이 0이라 새로 만들 수 없다 */
+  paused: boolean;
   resetsOn: string;
   voices: SavedVoice[];
 };
+
+/** 몫이 모자랄 때의 HTTP 상태. gone은 기기 연결이 끊긴 것과 같다. */
+const REFUSAL_STATUS = { paused: 409, monthly_limit: 402, daily_limit: 503, monthly_total: 503, daily_total: 503 } as const satisfies Record<
+  Exclude<HoldRefusal, "gone">,
+  number
+>;
+
+type Left = { remaining: number; remainingToday: number };
+
+const leftOf = (invite: InviteRow, usage: Usage): Left => ({
+  remaining: Math.max(0, invite.monthlyChars - usage.chars),
+  remainingToday: Math.max(0, invite.dailyRequests - usage.today),
+});
+
+const leftHeaders = (left: Left) => ({
+  "x-listen-remaining": String(left.remaining),
+  "x-listen-remaining-today": String(left.remainingToday),
+});
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -134,7 +155,6 @@ export function createListenApp(deps: ListenDeps) {
   const app = new Hono();
   const limitClaim = createWindowLimiter(30, 10 * 60_000);
   const limitGenerate = createWindowLimiter(deps.generationLimit ?? 40, 10 * 60_000);
-  const dailyRequests = deps.dailyRequests ?? 60;
   const cookieName = sessionCookieName(deps.secureCookies);
 
   app.use("*", async (c, next) => {
@@ -184,12 +204,14 @@ export function createListenApp(deps: ListenDeps) {
 
   async function meView(invite: InviteRow): Promise<MeView> {
     const date = now();
-    const [used, voices] = await Promise.all([repo!.usage(invite.id, monthKey(date)), repo!.voices(invite.id)]);
+    const [usage, voices] = await Promise.all([repo!.usage(invite.id, monthKey(date), pacificDay(date)), repo!.voices(invite.id)]);
     return {
       label: invite.label,
       limit: invite.monthlyChars,
-      used,
-      remaining: Math.max(0, invite.monthlyChars - used),
+      used: usage.chars,
+      ...leftOf(invite, usage),
+      dailyLimit: invite.dailyRequests,
+      paused: invite.dailyRequests === 0 || invite.monthlyChars === 0,
       resetsOn: nextMonthStart(date),
       voices,
     };
@@ -231,24 +253,25 @@ export function createListenApp(deps: ListenDeps) {
     return removed ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
   });
 
-  type Held = { month: string; chars: number; remaining: number };
+  type Held = { month: string; chars: number; left: Left };
 
   /**
-   * 글자 수를 먼저 잡고, 하루 요청 수를 하나 센다.
-   * 달 한도를 넘으면 402와 남은 양을, 하루 상한에 닿으면 503(daily_limit)을 돌려준다.
+   * 글자 수와 요청 하나를 함께 잡는다. 모자라면 까닭(paused·monthly_limit·daily_limit·monthly_total·daily_total)과
+   * 남은 양을 돌려준다.
    */
   async function hold(c: Context, invite: InviteRow, chars: number) {
-    const month = monthKey(now());
-    const used = await repo!.reserve(invite.id, invite.epoch, month, chars);
-    if (used === null) {
-      const current = await repo!.usage(invite.id, month);
-      return { ok: false as const, response: c.json({ error: "monthly_limit", remaining: Math.max(0, invite.monthlyChars - current) }, 402) };
+    const date = now();
+    const month = monthKey(date);
+    const result = await repo!.hold(invite.id, invite.epoch, month, pacificDay(date), chars);
+    const left = leftOf(invite, result.usage);
+    if (!result.ok) {
+      const response =
+        result.reason === "gone"
+          ? c.json({ error: "not_connected" }, 401)
+          : c.json({ error: result.reason, ...left }, REFUSAL_STATUS[result.reason]);
+      return { ok: false as const, response };
     }
-    if (!(await repo!.takeRequest(pacificDay(now()), dailyRequests))) {
-      await repo!.refund(invite.id, month, chars);
-      return { ok: false as const, response: c.json({ error: "daily_limit" }, 503) };
-    }
-    return { ok: true as const, held: { month, chars, remaining: Math.max(0, invite.monthlyChars - used) } satisfies Held };
+    return { ok: true as const, held: { month, chars, left } satisfies Held };
   }
 
   /** 상류가 확실히 실패했을 때만 되돌린다. 연결이 끊겨도 끝까지 반영되게 한다. */
@@ -306,7 +329,7 @@ export function createListenApp(deps: ListenDeps) {
     const outcome = await work;
     if (!outcome.ok) return c.json({ error: outcome.error }, outcome.status);
     return new Response(outcome.wav as Uint8Array<ArrayBuffer>, {
-      headers: { "content-type": "audio/wav", "cache-control": "no-store", "x-listen-remaining": String(held.remaining) },
+      headers: { "content-type": "audio/wav", "cache-control": "no-store", ...leftHeaders(held.left) },
     });
   });
 
@@ -343,7 +366,7 @@ export function createListenApp(deps: ListenDeps) {
       (refund ? giveBack(c, invite, held) : Promise.resolve()).finally(() => release());
     });
     return new Response(stream, {
-      headers: { "content-type": "application/json", "cache-control": "no-store", "x-listen-remaining": String(held.remaining) },
+      headers: { "content-type": "application/json", "cache-control": "no-store", ...leftHeaders(held.left) },
     });
   });
 

@@ -25,7 +25,6 @@ export type CloudEnv = {
   LISTEN_DB_SECRET_KEY?: string;
   LISTEN_SESSION_SECRET?: string;
   GEMINI_API_KEY?: string;
-  LISTEN_DAILY_REQUESTS?: string;
 };
 
 export function createR2SampleStore(bucket: SampleBucket): SampleStore {
@@ -54,7 +53,6 @@ function buildApp(env: CloudEnv) {
     samples: env.SAMPLES ? createR2SampleStore(env.SAMPLES) : createMemorySampleStore(),
     // 운영 주소가 http(로컬 시험)일 때만 Secure·__Host- 를 뺀다.
     secureCookies: !origins.some((origin) => origin.startsWith("http://")),
-    dailyRequests: config.dailyRequests,
   });
 }
 

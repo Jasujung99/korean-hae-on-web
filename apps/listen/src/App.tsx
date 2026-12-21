@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { countChars, REQUEST_MAX_CHARS, splitParts, type Part } from "../shared/text.ts";
 import { DEFAULT_RECIPE, describeRecipe, recipeKey, type Recipe, type SavedVoice } from "../shared/voices.ts";
-import { api, ApiError, type MeView } from "./api.ts";
+import { api, ApiError, type Left, type MeView } from "./api.ts";
 import { clearClips, silence, type ClipCache } from "./player/engine.ts";
 import { SamplePlayer } from "./sample.ts";
 import { HomeScreen } from "./screens/HomeScreen.tsx";
 import { ListenScreen } from "./screens/ListenScreen.tsx";
 import { LockedScreen } from "./screens/LockedScreen.tsx";
+import { blockOf } from "./limits.ts";
 import { VoicePicker } from "./screens/VoicePicker.tsx";
 
 export type Voice = { recipe: Recipe; savedId: string | null };
@@ -44,10 +45,12 @@ export function App() {
   /** 주소에서 지운 링크 토큰. 연결이 잠깐 실패해도 '다시 시도'에 쓴다(메모리에만). */
   const pendingToken = useRef<string | null>(null);
 
-  const onRemaining = useCallback((remaining: number) => {
-    setMe((current) => (current ? { ...current, remaining, used: Math.max(0, current.limit - remaining) } : current));
+  const onLeft = useCallback((left: Left) => {
+    setMe((current) =>
+      current ? { ...current, remaining: left.month, used: Math.max(0, current.limit - left.month), remainingToday: left.today } : current,
+    );
   }, []);
-  const sample = useMemo(() => new SamplePlayer(onRemaining), [onRemaining]);
+  const sample = useMemo(() => new SamplePlayer(onLeft), [onLeft]);
 
   const connect = useCallback(async () => {
     pendingToken.current = takeToken() ?? pendingToken.current;
@@ -181,7 +184,7 @@ export function App() {
           sample={sample}
           pickerOpen={picker !== null}
           audio={listenAudio}
-          onRemaining={onRemaining}
+          onLeft={onLeft}
           onLost={lose}
           onEdit={() => backHome(false)}
           onNew={() => backHome(true)}
@@ -196,7 +199,7 @@ export function App() {
           from={picker}
           initial={voice}
           saved={saved}
-          remaining={me.remaining}
+          block={blockOf(me)}
           ownText={text}
           sample={sample}
           onClose={() => {
@@ -208,7 +211,7 @@ export function App() {
             chooseVoice(next);
             // 글 넣기에서 '이 목소리로 듣기'를 누르면, 들을 수 있는 글이 있을 때 바로 듣기로 넘어간다.
             const count = countChars(text);
-            if (listen && picker === "home" && count > 0 && count <= REQUEST_MAX_CHARS && me.remaining > 0) startListening(text);
+            if (listen && picker === "home" && count > 0 && count <= REQUEST_MAX_CHARS && !blockOf(me)) startListening(text);
           }}
           onSave={saveVoice}
           onDelete={deleteVoice}

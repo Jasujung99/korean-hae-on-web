@@ -1,8 +1,9 @@
 // 글 넣기(시안 '다듬은 안' Home·MHome, 알림 C·달 한도).
-import { useRef, useState, useSyncExternalStore } from "react";
-import { countChars, cutToChars, minutesFor, REQUEST_MAX_CHARS } from "../../shared/text.ts";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { countChars, cutToChars, minutesFor, REQUEST_MAX_CHARS, splitParts } from "../../shared/text.ts";
 import { DEFAULT_RECIPE, describeRecipe, recipeKey, type SavedVoice } from "../../shared/voices.ts";
-import type { MeView } from "../api.ts";
+import type { ApiErrorCode, MeView } from "../api.ts";
+import { blockOf, limitText } from "../limits.ts";
 import type { Voice } from "../App.tsx";
 import { sampleKeyOf, type SamplePlayer } from "../sample.ts";
 import { Header } from "./Header.tsx";
@@ -35,6 +36,9 @@ export function HomeScreen(props: {
   const count = countChars(text);
   const over = count > REQUEST_MAX_CHARS;
   const minutes = minutesFor(Math.min(count, REQUEST_MAX_CHARS));
+  const block = limitText(blockOf(me));
+  // 한 부분을 만들 때마다 하루 횟수를 하나 쓴다.
+  const partCount = useMemo(() => (over ? 0 : splitParts(text).length), [over, text]);
   const mine = snap.key === sampleKeyOf(voice.recipe, null);
   const busy = mine && snap.busy;
   const playing = mine && !snap.busy && snap.playing;
@@ -168,10 +172,10 @@ export function HomeScreen(props: {
               </div>
             ) : (
               <>
-                {me.remaining <= 0 ? (
+                {block ? (
                   <div className="ls-notice" role="status">
-                    <p className="ls-notice-title">이번 달 {number(me.limit)}자를 다 들었어요.</p>
-                    <p className="ls-hint">다음 달 1일에 다시 채워져요. 이미 만든 소리는 계속 들을 수 있어요.</p>
+                    <p className="ls-notice-title">{block.title}</p>
+                    <p className="ls-hint">{block.detail}</p>
                   </div>
                 ) : null}
                 <div className="ls-amount">
@@ -182,8 +186,10 @@ export function HomeScreen(props: {
                   <span className="ls-hint ls-mo">
                     {count > 0 ? `약 ${Math.max(1, Math.round(minutes))}분 분량 · 누르면 몇 초 안에 시작해요` : "글을 넣으면 분량을 알려 드려요."}
                   </span>
-                  {me.remaining > 0 && count > me.remaining ? (
+                  {!block && count > me.remaining ? (
                     <span className="ls-hint">이번 달 남은 글자보다 길어서, 앞부분만 들을 수 있어요.</span>
+                  ) : !block && partCount > me.remainingToday ? (
+                    <span className="ls-hint">오늘 남은 횟수보다 길어서, 앞부분만 들을 수 있어요.</span>
                   ) : null}
                 </div>
                 <button type="button" className="ls-listen" disabled={count === 0} onClick={() => props.onListen(text)}>
@@ -194,9 +200,9 @@ export function HomeScreen(props: {
             )}
             <p className="ls-foot">
               <span className="ls-pc">
-                이번 달 {number(me.limit)}자 중 {number(me.remaining)}자 남았어요 · 글은 소리를 만드는 데만 쓰고 남기지 않아요.
+                오늘 {number(me.remainingToday)}번, 이번 달 {number(me.remaining)}자 남았어요 · 글은 소리를 만드는 데만 쓰고 남기지 않아요.
               </span>
-              <span className="ls-mo">이번 달 {number(me.remaining)}자 남음 · 글은 남기지 않아요.</span>
+              <span className="ls-mo">오늘 {number(me.remainingToday)}번 · 이번 달 {number(me.remaining)}자 남음 · 글은 남기지 않아요.</span>
             </p>
           </div>
         </aside>
@@ -206,14 +212,12 @@ export function HomeScreen(props: {
 }
 
 export function SampleError({ code }: { code: string }) {
-  const text =
-    code === "monthly_limit"
-      ? "이번 달 한도를 다 써서 맛보기를 새로 만들 수 없어요."
-      : code === "busy"
-        ? "요청이 몰렸어요. 잠시 뒤 다시 눌러 주세요."
-        : code === "daily_limit"
-          ? "오늘 만들 수 있는 양이 다 찼어요. 한국 시간 오후 5시쯤 다시 채워져요."
-          : "맛보기를 만들지 못했어요. 다시 눌러 주세요.";
+  const limit = limitText(code as ApiErrorCode);
+  const text = limit
+    ? `${limit.title} ${limit.detail}`
+    : code === "busy"
+      ? "요청이 몰렸어요. 잠시 뒤 다시 눌러 주세요."
+      : "맛보기를 만들지 못했어요. 다시 눌러 주세요.";
   return (
     <p className="ls-hint ls-error" role="status">
       {text}

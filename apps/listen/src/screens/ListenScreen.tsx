@@ -2,7 +2,8 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Part } from "../../shared/text.ts";
 import type { Recipe } from "../../shared/voices.ts";
-import { api } from "../api.ts";
+import { api, type Left } from "../api.ts";
+import { limitText } from "../limits.ts";
 import { estimateSeconds, ListenPlayer, type ClipCache, type PartState } from "../player/engine.ts";
 import type { SamplePlayer } from "../sample.ts";
 import { Header } from "./Header.tsx";
@@ -23,27 +24,30 @@ function lengthOf(part: Part, state: PartState | undefined): number {
 }
 
 function FailBox({ state, onRetry, onSkip }: { state: PartState; onRetry: () => void; onSkip: () => void }) {
-  if (state.error === "monthly_limit") {
+  const limit = limitText(state.error);
+  // 이번 달 몫처럼 한참 기다려야 하면 다시 시도를 권하지 않는다. 오늘 몫은 같은 화면에서 다시 눌러 볼 수 있다.
+  if (limit && state.error !== "daily_limit" && state.error !== "daily_total") {
     return (
       <div className="ls-fail" role="alert">
         <p className="ls-fail-title">
           <span className="ls-dot" aria-hidden="true" />
-          이번 달 들을 양을 다 썼어요.
+          {limit.title}
         </p>
-        <p className="ls-hint">다음 달 1일에 다시 채워져요. 이미 만든 소리는 계속 들을 수 있어요.</p>
+        <p className="ls-hint">{limit.detail}</p>
       </div>
     );
   }
   const reason =
     state.error === "busy"
       ? "요청이 몰렸어요. 잠시 뒤 다시 시도해 주세요."
-      : state.error === "daily_limit"
-        ? "오늘 만들 수 있는 양이 다 찼어요. 한국 시간 오후 5시쯤 다시 채워져요."
+      : limit
+        ? limit.detail
         : "잠깐 연결이 끊겼을 수 있어요. 앞부분은 그대로 다시 들을 수 있어요.";
   return (
     <div className="ls-fail" role="alert">
       <p className="ls-fail-title">
-        <span className="ls-dot" aria-hidden="true" />이 부분 소리를 만들지 못했어요.
+        <span className="ls-dot" aria-hidden="true" />
+        {limit ? limit.title : "이 부분 소리를 만들지 못했어요."}
       </p>
       <p className="ls-hint">{reason}</p>
       <div className="ls-row is-fill">
@@ -67,7 +71,7 @@ export function ListenScreen(props: {
   pickerOpen: boolean;
   /** '듣기'를 누를 때 깨워 둔 소리 요소(iOS) */
   audio: HTMLAudioElement;
-  onRemaining: (remaining: number) => void;
+  onLeft: (left: Left) => void;
   onLost: () => void;
   onEdit: () => void;
   onNew: () => void;
@@ -81,7 +85,7 @@ export function ListenScreen(props: {
       new ListenPlayer(parts, props.recipe, {
         cache: props.cache,
         speak: (recipe, text, signal) => api.speak(recipe, text, signal),
-        onRemaining: props.onRemaining,
+        onLeft: props.onLeft,
         onLost: props.onLost,
         audio: props.audio,
         title: () => `해온 듣기 · ${nameRef.current}`,

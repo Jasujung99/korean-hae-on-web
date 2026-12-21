@@ -11,9 +11,9 @@ const SESSION_COOKIE = sessionCookieName(true);
 const ORIGIN = "https://listen.example.test";
 const TOKEN = "A".repeat(43);
 
-function setup(options: { monthly?: number; tts?: TtsCaller; daily?: number } = {}) {
-  const repo = createMemoryListenRepo();
-  const invite = repo.addInvite({ label: "민지", tokenHash: tokenHash(TOKEN), monthlyChars: options.monthly ?? 12_000 });
+function setup(options: { monthly?: number; tts?: TtsCaller; daily?: number; total?: { dailyRequests: number; monthlyChars: number } } = {}) {
+  const repo = createMemoryListenRepo(options.total);
+  const invite = repo.addInvite({ label: "민지", tokenHash: tokenHash(TOKEN), monthlyChars: options.monthly ?? 12_000, dailyRequests: options.daily ?? 50 });
   let calls = 0;
   const fake = options.tts ?? createFakeTtsCaller({ delayMs: 0 });
   const tts: TtsCaller = async (...args) => {
@@ -28,7 +28,6 @@ function setup(options: { monthly?: number; tts?: TtsCaller; daily?: number } = 
     samples: createMemorySampleStore(),
     secureCookies: true,
     now: () => new Date("2026-12-17T03:00:00Z"),
-    dailyRequests: options.daily,
   });
   let cookie = "";
   const send = async (path: string, body?: unknown, extra: Record<string, string> = {}, signal?: AbortSignal) => {
@@ -63,7 +62,8 @@ describe("claim and session", () => {
     expect(claim.status).toBe(200);
     expect(claim.headers.get("set-cookie")).toMatch(/HttpOnly/i);
     expect(claim.headers.get("set-cookie")).toMatch(/Secure/i);
-    const me = (await (await send("/api/me")).json()) as { label: string; remaining: number; resetsOn: string };
+    const me = (await (await send("/api/me")).json()) as { label: string; remaining: number; remainingToday: number; dailyLimit: number; paused: boolean; resetsOn: string };
+    expect(me).toMatchObject({ dailyLimit: 50, remainingToday: 50, paused: false });
     expect(me.label).toBe("민지");
     expect(me.remaining).toBe(12_000);
     expect(me.resetsOn).toBe("2027-01-01");
@@ -117,6 +117,7 @@ describe("speak", () => {
     const response = await send("/api/speak", { recipe: DEFAULT_RECIPE, text });
     expect(response.status).toBe(200);
     expect(response.headers.get("x-listen-remaining")).toBe(String(12_000 - countChars(text)));
+    expect(response.headers.get("x-listen-remaining-today")).toBe("49");
     const body = (await response.json()) as { steps: unknown[] };
     expect(body.steps.length).toBe(1);
     expect(calls()).toBe(1);
@@ -166,17 +167,44 @@ describe("speak", () => {
     expect(me.used).toBe(0);
   });
 
-  it("stops at the daily request cap shared by all links", async () => {
+  it("stops at this link's own daily share", async () => {
     const { send, calls } = setup({ daily: 2 });
     await send("/api/claim", { token: TOKEN });
     expect((await send("/api/speak", { recipe: DEFAULT_RECIPE, text: "첫째." })).status).toBe(200);
     expect((await send("/api/speak", { recipe: DEFAULT_RECIPE, text: "둘째." })).status).toBe(200);
     const third = await send("/api/speak", { recipe: DEFAULT_RECIPE, text: "셋째." });
     expect(third.status).toBe(503);
-    expect(((await third.json()) as { error: string }).error).toBe("daily_limit");
+    expect(await third.json()).toEqual({ error: "daily_limit", remaining: 12_000 - countChars("첫째.둘째."), remainingToday: 0 });
     expect(calls()).toBe(2);
     const me = (await (await send("/api/me")).json()) as { used: number };
     expect(me.used).toBe(countChars("첫째.둘째."));
+  });
+
+  it("pauses new audio when either share is zero", async () => {
+    for (const share of [{ daily: 0 }, { monthly: 0 }]) {
+      const { send, calls } = setup(share);
+      expect(((await (await send("/api/claim", { token: TOKEN })).json()) as { paused: boolean }).paused).toBe(true);
+      const response = await send("/api/speak", { recipe: DEFAULT_RECIPE, text: "글." });
+      expect(response.status).toBe(409);
+      expect(((await response.json()) as { error: string }).error).toBe("paused");
+      expect(calls()).toBe(0);
+    }
+  });
+
+  it("stops at the totals shared by all links even when this link has share left", async () => {
+    const day = setup({ total: { dailyRequests: 1, monthlyChars: 100 } });
+    await day.send("/api/claim", { token: TOKEN });
+    const other = day.repo.addInvite({ label: "보리스", tokenHash: tokenHash("B".repeat(43)) });
+    expect((await day.repo.hold(other.id, 1, "2026-12", "2026-12-16", 5)).ok).toBe(true);
+    const full = await day.send("/api/speak", { recipe: DEFAULT_RECIPE, text: "글." });
+    expect(full.status).toBe(503);
+    expect(await full.json()).toMatchObject({ error: "daily_total", remainingToday: 50 });
+
+    const month = setup({ total: { dailyRequests: 9, monthlyChars: 5 } });
+    await month.send("/api/claim", { token: TOKEN });
+    const over = await month.send("/api/speak", { recipe: DEFAULT_RECIPE, text: "여섯 글자예요." });
+    expect(((await over.json()) as { error: string }).error).toBe("monthly_total");
+    expect(month.calls()).toBe(0);
   });
 
   it("counts decomposed Hangul as whole syllables", async () => {
