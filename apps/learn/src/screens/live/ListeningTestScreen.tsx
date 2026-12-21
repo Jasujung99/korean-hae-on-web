@@ -345,7 +345,13 @@ function AnswerSheet({ test, english, notes }: { test: ListeningTest; english: b
                   ) : null}
                 </div>
               ))}
-              {item.accept.some((row) => row.length > 0) ? <p>이것도 맞아요: {item.accept.flat().join(", ")}</p> : null}
+              {item.accept.map((row, blank) =>
+                row.length > 0 ? (
+                  <p key={blank}>
+                    {item.answers.length > 1 ? `${BLANK_MARKS[blank]} ${item.answers[blank]} — ` : ""}이것도 맞아요: {row.join(", ")}
+                  </p>
+                ) : null,
+              )}
               {item.ko ? <p>{item.ko}</p> : null}
               {english && item.en ? (
                 <p className="lt-key-en" lang="en">
