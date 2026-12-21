@@ -11,7 +11,7 @@ const test = parseListeningTest({
   id: "jcj-dictation-01",
   title: "듣기 시험 1",
   items: [
-    { no: 1, type: "multi", sentences: ["A: 질문?", "B: {} 말고 {}."], answer: ["하나", "둘"], accept: [[], []], note: "메모", explanation },
+    { no: 1, type: "multi", sentences: ["A: 질문?", "B: {} 말고 {}."], answer: ["하나", "둘"], accept: [["한나"], ["두울", "두을"]], note: "메모", explanation },
     { no: 2, type: "shared", sentences: ["{}도.", "또 {}."], answer: "셋", accept: [], note: "", explanation },
   ],
 });
@@ -56,6 +56,8 @@ it("prints answers with explanations, and teacher notes only when chosen", async
   const sheet = () => screen.getByRole("article", { name: "정답·해설지" }).textContent ?? "";
   for (const text of ["하나 / 둘", "하나 말고 둘.", "셋도.", "해설 글", "first line", "why"]) expect(sheet()).toContain(text);
   expect(sheet()).not.toContain("메모");
+  expect(screen.getByText("① 하나 — 이것도 맞아요: 한나")).toBeTruthy();
+  expect(screen.getByText("② 둘 — 이것도 맞아요: 두울, 두을")).toBeTruthy();
 
   fireEvent.click(screen.getByLabelText("선생님용 설명"));
   expect(sheet()).toContain("메모");
