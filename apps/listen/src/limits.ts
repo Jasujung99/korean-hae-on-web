@@ -19,6 +19,16 @@ export function limitText(code: ApiErrorCode | null | undefined): { title: strin
   return code && code in TEXT ? TEXT[code as LimitCode] : null;
 }
 
+/** 만들지 못한 까닭과 할 일 */
+export function failText(code: ApiErrorCode): string {
+  const limit = limitText(code);
+  if (limit) return `${limit.title} ${limit.detail}`;
+  if (code === "busy") return "요청이 몰렸어요. 잠시 뒤 다시 시도해 주세요.";
+  if (code === "work_gone") return "작업 내역에서 지운 글이에요. 글 넣기에서 다시 들어 주세요.";
+  if (code === "too_many_works") return "작업 내역이 가득 찼어요. 쓰지 않는 것을 지운 뒤 다시 시도해 주세요.";
+  return "나머지를 다 만들지 못했어요. 만든 데까지는 보관했으니 다시 시도해 주세요.";
+}
+
 /** 서버가 알려 준 남은 양을 반영한다. 멈춤이 아닌 답이 왔으면 선생님이 멈춤을 푼 것이다. */
 export function applyLeft(me: MeView, left: Left, code?: ApiErrorCode): MeView {
   return {

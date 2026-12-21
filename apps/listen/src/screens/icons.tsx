@@ -41,6 +41,14 @@ export function NextIcon() {
   );
 }
 
+export function DownloadIcon() {
+  return (
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" className="ls-icon">
+      <path d="M8 2 V10.5 M4.2 7 L8 10.8 L11.8 7 M2.5 14 H13.5" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function CloseIcon() {
   return (
     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14">

@@ -1,13 +1,16 @@
 // 이어 듣기(시안 '다듬은 안' Listen·MListen, 알림 A·B·달 한도).
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { mp3Seconds } from "../../shared/mp3.ts";
 import type { Part } from "../../shared/text.ts";
-import type { Recipe } from "../../shared/voices.ts";
-import { api, type ApiErrorCode, type Left } from "../api.ts";
-import { limitText } from "../limits.ts";
+import { sameRecipe, type Recipe } from "../../shared/voices.ts";
+import type { MeView } from "../api.ts";
+import { failText, limitText } from "../limits.ts";
 import { estimateSeconds, ListenPlayer, type ClipCache, type PartState } from "../player/engine.ts";
 import type { SamplePlayer } from "../sample.ts";
+import type { Work } from "../work.ts";
 import { Header } from "./Header.tsx";
 import { BackIcon, DownIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon, Spinner } from "./icons.tsx";
+import { ReceiveBox, useReceive } from "./Receive.tsx";
 
 const SPEEDS = [0.8, 1, 1.2, 1.5] as const;
 
@@ -38,8 +41,8 @@ function FailBox({ state, onRetry, onSkip }: { state: PartState; onRetry: () => 
     );
   }
   const reason =
-    state.error === "busy"
-      ? "요청이 몰렸어요. 잠시 뒤 다시 시도해 주세요."
+    state.error === "busy" || state.error === "work_gone" || state.error === "too_many_works"
+      ? failText(state.error)
       : limit
         ? limit.detail
         : "잠깐 연결이 끊겼을 수 있어요. 앞부분은 그대로 다시 들을 수 있어요.";
@@ -63,29 +66,35 @@ function FailBox({ state, onRetry, onSkip }: { state: PartState; onRetry: () => 
 }
 
 export function ListenScreen(props: {
-  parts: Part[];
+  work: Work;
+  me: MeView;
   recipe: Recipe;
+  /** 열자마자 읽기 시작할지(작업 내역에서 '마저 만들기'로 왔거나 뒤로 가기로 돌아오면 멈춘 채 연다) */
+  play: boolean;
+  /** 열자마자 나머지도 만들지 */
+  fill: boolean;
   voiceName: string;
   cache: ClipCache;
   sample: SamplePlayer;
   pickerOpen: boolean;
   /** '듣기'를 누를 때 깨워 둔 소리 요소(iOS) */
   audio: HTMLAudioElement;
-  onLeft: (left: Left, code?: ApiErrorCode) => void;
   onLost: () => void;
   onEdit: () => void;
   onNew: () => void;
+  onHistory: () => void;
   onOpenPicker: () => void;
 }) {
-  const { parts } = props;
+  const { work } = props;
+  const { parts } = work;
+  const { snap: kept, complete } = useReceive(work);
   const nameRef = useRef(props.voiceName);
   nameRef.current = props.voiceName;
   const [player] = useState(
     () =>
-      new ListenPlayer(parts, props.recipe, {
+      new ListenPlayer(parts, parts.map((part) => work.getSnapshot().made[part.index]?.recipe ?? props.recipe), {
         cache: props.cache,
-        speak: (recipe, text, signal) => api.speak(recipe, text, signal),
-        onLeft: props.onLeft,
+        speak: work.speak,
         onLost: props.onLost,
         audio: props.audio,
         title: () => `해온 듣기 · ${nameRef.current}`,
@@ -93,12 +102,19 @@ export function ListenScreen(props: {
   );
   const snap = useSyncExternalStore(player.subscribe, player.getSnapshot);
   const partRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const startPlaying = useRef(props.play);
+  const startFilling = useRef(props.fill);
 
   useEffect(() => {
     player.attach();
-    player.start();
+    if (startPlaying.current) player.start();
     return () => player.detach();
   }, [player]);
+  // 화면을 떠나면 지금 만드는 부분까지만 마치고 그만 만든다.
+  useEffect(() => {
+    if (startFilling.current) void work.fill();
+    return () => work.stopFill();
+  }, [work]);
   // 목소리 맛보기를 틀면 읽던 글은 멈추고(두 소리가 겹치지 않게), 목소리 고르기를 닫으면 이어 읽는다.
   const pausedBySample = useRef(false);
   useEffect(
@@ -125,18 +141,30 @@ export function ListenScreen(props: {
     if (lastRecipe.current === props.recipe) return;
     lastRecipe.current = props.recipe;
     player.setRecipe(props.recipe);
-  }, [player, props.recipe]);
+    // '나머지도 마저 만들기'도 바꾼 목소리로 만든다.
+    work.recipe = props.recipe;
+  }, [player, work, props.recipe]);
 
   useEffect(() => {
     partRefs.current[snap.current]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [snap.current]);
 
-  const lengths = parts.map((part, index) => lengthOf(part, snap.states[index]));
+  /** 이 목소리로 이미 보관해 둔 부분. 재생기에 없어도 곧바로 가져온다. */
+  const keptAt = (index: number) => {
+    const made = kept.made[index];
+    return made && sameRecipe(made.recipe, player.recipeAt(index)) ? made : null;
+  };
+  const isReady = (index: number) => snap.states[index]?.status === "ready" || keptAt(index) !== null;
+  const lengths = parts.map((part, index) => {
+    const made = keptAt(index);
+    return snap.states[index]?.seconds ?? (made ? mp3Seconds(made.bytes) : lengthOf(part, undefined));
+  });
+  const exact = parts.every((_part, index) => isReady(index));
   const total = lengths.reduce((sum, value) => sum + value, 0);
   const before = lengths.slice(0, snap.current).reduce((sum, value) => sum + value, 0);
   const elapsed = snap.finished ? total : before + Math.min(snap.position, lengths[snap.current] ?? 0);
   let prepared = before;
-  for (let index = snap.current; index < parts.length && snap.states[index]?.status === "ready"; index += 1) prepared += lengths[index]!;
+  for (let index = snap.current; index < parts.length && isReady(index); index += 1) prepared += lengths[index]!;
   const playedPct = total > 0 ? (elapsed / total) * 100 : 0;
   const preparedPct = total > 0 ? Math.max(playedPct, (prepared / total) * 100) : 0;
   const currentState = snap.states[snap.current];
@@ -157,7 +185,7 @@ export function ListenScreen(props: {
       <div className="ls-times">
         <span>{clock(elapsed)}</span>
         <span className="ls-mo">연한 곳은 준비 끝</span>
-        <span>약 {clock(total)}</span>
+        <span>{exact ? clock(total) : `약 ${clock(total)}`}</span>
       </div>
       <div className="ls-legend ls-pc">
         <span className="ls-legend-swatch" aria-hidden="true" />
@@ -210,6 +238,9 @@ export function ListenScreen(props: {
         </button>
         <button type="button" className="ls-pill is-quiet ls-pc" onClick={props.onNew}>
           새 글
+        </button>
+        <button type="button" className="ls-pill ls-pc" onClick={props.onHistory}>
+          작업 내역
         </button>
       </Header>
       <div className="ls-mo-bar ls-mo">
@@ -272,6 +303,11 @@ export function ListenScreen(props: {
               </button>
             </div>
           ) : null}
+          {waitingFirst ? null : (
+            <div className="ls-mo">
+              <ReceiveBox work={work} me={props.me} layout="mo" onHistory={props.onHistory} />
+            </div>
+          )}
           <div className={waitingFirst ? "ls-player-card is-hidden-mo" : "ls-player-card"}>
             <div className="ls-player-voice ls-pc">
               <span className="ls-voice-text">
@@ -292,7 +328,24 @@ export function ListenScreen(props: {
             ) : null}
           </div>
           <p className="ls-hint ls-pc">목소리를 바꾸면 다음 부분부터 새 목소리로 읽어요. 빠르기는 바로 바뀌어요.</p>
-          <p className="ls-hint ls-mo ls-center-text">화면을 꺼도 이어서 들려요. 잠금 화면에서 멈추고 넘길 수 있어요.</p>
+          <div className="ls-pc">
+            <ReceiveBox work={work} me={props.me} layout="pc" onHistory={props.onHistory} />
+          </div>
+          <p className="ls-hint ls-mo ls-center-text">
+            {kept.filling ? (
+              "화면을 닫으면 그때까지 만든 소리만 작업 내역에 남아요."
+            ) : complete ? (
+              <>
+                나중에 받아도 돼요.{" "}
+                <button type="button" className="ls-inline-link" onClick={props.onHistory}>
+                  작업 내역
+                </button>
+                에 계속 있어요.
+              </>
+            ) : (
+              "화면을 꺼도 이어서 들려요. 잠금 화면에서 멈추고 넘길 수 있어요."
+            )}
+          </p>
         </aside>
       </main>
     </div>

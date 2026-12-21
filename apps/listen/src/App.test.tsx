@@ -25,7 +25,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const comeBack = () => act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+const comeBack = async () => {
+  // 화면이 뜬 직후라면 이벤트를 듣기 시작하는 effect가 아직일 수 있다.
+  await act(async () => {});
+  await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+};
 
 it("rereads the share when the listener comes back to the page", async () => {
   render(<App />);

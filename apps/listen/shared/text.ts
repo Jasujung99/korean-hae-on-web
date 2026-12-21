@@ -25,11 +25,16 @@ export function countChars(text: string): number {
   return count;
 }
 
+/** 짝 없는 서로게이트(반쪽 이모지)는 DB가 받지 않는다. */
+export const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+
 /** 한글을 모아 쓰고(NFC), 줄바꿈을 \n으로 맞추고, 빈 줄은 하나로 줄이고, 줄 끝 공백과 같은 문장부호의 긴 반복을 줄인다. */
 export function normalizeText(text: string): string {
   return text
     .normalize("NFC")
     .replace(/\r\n?/g, "\n")
+    .replace(LONE_SURROGATE, "")
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "")
     .replace(/([.!?…。~-])\1{3,}/gu, "$1$1$1")
     .replace(/[  -​　]/g, " ")
     .replace(/[ \t]+\n/g, "\n")

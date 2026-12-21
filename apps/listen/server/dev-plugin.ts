@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { getRequestListener } from "@hono/node-server";
 import type { Connect, Plugin } from "vite";
 import { createListenApp } from "./app.ts";
+import { createMemoryAudioStore } from "./audio-store.ts";
 import { createMemoryListenRepo } from "./repo.ts";
 import { TOKEN_PATTERN, tokenHash } from "./session.ts";
 import { createFakeTtsCaller, createMemorySampleStore, createTtsCaller } from "./tts.ts";
@@ -27,6 +28,7 @@ function mount(middlewares: Connect.Server, devOrigin: string) {
     sessionSecret: process.env.LISTEN_SESSION_SECRET?.trim() || randomBytes(32).toString("hex"),
     tts: realTts ? createTtsCaller(process.env.GEMINI_API_KEY!.trim()) : createFakeTtsCaller({ failText: process.env.LISTEN_DEV_FAIL_TEXT || undefined }),
     samples: createMemorySampleStore(),
+    audio: createMemoryAudioStore(),
     secureCookies: false,
   });
   const link = `${devOrigin}/#k=${token}`;

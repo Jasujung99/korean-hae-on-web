@@ -1,13 +1,13 @@
 // 이어 듣기 엔진. 부분마다 소리를 만들고(지금 부분과 바로 다음 부분만), 하나의 <audio>로 차례로 튼다.
-// - 소리는 메모리(Blob URL)에만 둔다. 같은 글·같은 목소리는 다시 만들지 않는다(ClipCache, 페이지를 닫으면 사라짐).
-//   휴대폰 메모리를 지키려고 합이 CLIP_CACHE_BYTES를 넘으면 지금 부분에서 먼 것부터 버린다(다시 들으면 다시 만든다).
+// - 재생할 소리는 메모리(Blob URL)에 둔다(ClipCache). 만들기와 보관은 src/work.ts가 맡고, 보관한 소리는 다시 만들지 않고 가져온다.
+//   휴대폰 메모리를 지키려고 합이 CLIP_CACHE_BYTES를 넘으면 지금 부분에서 먼 것부터 버린다(다시 들으면 다시 가져온다).
 // - 목소리를 바꾸면 지금 듣는 부분 다음부터 새 목소리로 만든다. 지금 부분을 아직 못 들었으면 지금 부분부터.
 // - 잠금 화면 단추(Media Session)로 멈추고 넘길 수 있다.
 import { pcmToWav } from "../../shared/audio.ts";
 import type { Part } from "../../shared/text.ts";
 import { CHARS_PER_MINUTE } from "../../shared/text.ts";
 import { recipeKey, type Recipe } from "../../shared/voices.ts";
-import { ApiError, type ApiErrorCode, type Left } from "../api.ts";
+import { ApiError, type ApiErrorCode } from "../api.ts";
 
 export type PartStatus = "idle" | "making" | "ready" | "failed";
 export type PartState = { status: PartStatus; error?: ApiErrorCode; seconds?: number | null };
@@ -36,7 +36,8 @@ export type PlayerSnapshot = {
   states: PartState[];
 };
 
-export type Speak = (recipe: Recipe, text: string, signal: AbortSignal) => Promise<{ blob: Blob; seconds: number | null; left: Left | null }>;
+export type Sound = { blob: Blob; seconds: number | null };
+export type Speak = (recipe: Recipe, index: number, signal: AbortSignal) => Promise<Sound>;
 
 let silentUrl: string | null = null;
 export function silence(): string {
@@ -63,18 +64,18 @@ export class ListenPlayer {
 
   constructor(
     private parts: Part[],
-    recipe: Recipe,
+    /** 부분마다의 목소리(보관한 부분은 만들 때의 목소리) */
+    recipes: Recipe[],
     private deps: {
       cache: ClipCache;
       speak: Speak;
-      onLeft?: (left: Left, code?: ApiErrorCode) => void;
       /** 링크가 끊겼을 때(새 링크·끊기) */
       onLost?: () => void;
       title?: () => string;
       audio?: HTMLAudioElement;
     },
   ) {
-    this.recipes = parts.map(() => recipe);
+    this.recipes = recipes.slice();
     this.audio = deps.audio ?? new Audio();
     this.audio.preload = "auto";
     this.snapshot = {
@@ -84,7 +85,10 @@ export class ListenPlayer {
       finished: false,
       position: 0,
       speed: 1,
-      states: parts.map((part) => (deps.cache.has(this.keyFor(part, recipe)) ? { status: "ready", seconds: deps.cache.get(this.keyFor(part, recipe))!.seconds } : { status: "idle" })),
+      states: parts.map((_part, index) => {
+        const clip = deps.cache.get(this.key(index));
+        return clip ? { status: "ready", seconds: clip.seconds } : { status: "idle" };
+      }),
     };
   }
 
@@ -248,12 +252,13 @@ export class ListenPlayer {
 
   // ── 안쪽 ───────────────────────────────────────
 
-  private keyFor(part: Part, recipe: Recipe) {
-    return `${recipeKey(recipe)}\u0000${part.text}`;
+  /** 같은 글이 되풀이되어도 부분마다 따로 보관하므로 번호까지 넣는다. */
+  private key(index: number) {
+    return `${index}\u0000${recipeKey(this.recipes[index]!)}\u0000${this.parts[index]!.text}`;
   }
 
-  private key(index: number) {
-    return this.keyFor(this.parts[index]!, this.recipes[index]!);
+  recipeAt(index: number): Recipe {
+    return this.recipes[index]!;
   }
 
   /** iOS Safari: 사용자 동작 안에서 한 번 재생해 두어야, 나중에 만든 소리를 단추 없이 이어 틀 수 있다. */
@@ -271,7 +276,7 @@ export class ListenPlayer {
 
   private goto(index: number, offset = 0) {
     const target = Math.max(0, Math.min(this.parts.length - 1, index));
-    // 지금·다음 부분이 아닌 곳에서 만들던 요청은 거둔다(한도를 아끼려고).
+    // 지금·다음 부분이 아닌 곳에서 만들던 요청은 거둔다(이미 센 요청은 work.ts가 끝까지 받아 보관한다).
     for (const [other, controller] of this.controllers) {
       if (other !== target && other !== target + 1) {
         controller.abort();
@@ -307,12 +312,11 @@ export class ListenPlayer {
     this.controllers.set(index, controller);
     this.setState(index, { status: "making" });
     this.deps
-      .speak(this.recipes[index]!, this.parts[index]!.text, controller.signal)
+      .speak(this.recipes[index]!, index, controller.signal)
       .then((result) => {
         const url = URL.createObjectURL(result.blob);
         this.deps.cache.set(key, { url, seconds: result.seconds, bytes: result.blob.size });
         this.trimCache();
-        if (result.left) this.deps.onLeft?.(result.left);
         if (controller.signal.aborted) return;
         this.controllers.delete(index);
         if (this.key(index) !== key) {
@@ -330,7 +334,6 @@ export class ListenPlayer {
           this.deps.onLost?.();
           return;
         }
-        if (error instanceof ApiError && error.left) this.deps.onLeft?.(error.left, code);
         this.setState(index, { status: "failed", error: code });
       });
   }

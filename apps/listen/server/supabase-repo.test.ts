@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_RECIPE } from "../shared/voices.ts";
+import { draftWork } from "../shared/works.ts";
 import { createSupabaseListenRepo } from "./supabase-repo.ts";
 
 const INVITE = "88888888-8888-4888-8888-888888888888";
@@ -29,5 +31,32 @@ describe("supabase listen repo hold", () => {
   it("never lets a generation through on an answer it does not know", async () => {
     await expect(repoWith({ ok: false, reason: "???" }).repo.hold(INVITE, 1, "2026-12", "2026-12-20", 1)).rejects.toThrow();
     await expect(repoWith(null).repo.hold(INVITE, 1, "2026-12", "2026-12-20", 1)).rejects.toThrow();
+  });
+});
+
+describe("supabase listen repo works", () => {
+  const WORK = "99999999-9999-4999-8999-999999999999";
+  it("saves a work with its parts, and reads null as full", async () => {
+    const draft = { ...draftWork("하나.")!, recipe: DEFAULT_RECIPE };
+    const { repo, calls } = repoWith({ id: WORK, created_at: "2026-12-21T00:00:00Z" });
+    expect(await repo.addWork(INVITE, 3, draft)).toEqual({ id: WORK, createdAt: "2026-12-21T00:00:00Z" });
+    expect(calls[0]!.body).toEqual({ p_invite: INVITE, p_epoch: 3, p_title: "하나.", p_text: "하나.", p_parts: [{ t: "하나.", s: false, c: 3 }], p_chars: 3, p_recipe: DEFAULT_RECIPE });
+    expect(await repoWith(null).repo.addWork(INVITE, 3, draft)).toBeNull();
+  });
+
+  it("says a part was not kept unless the database says so", async () => {
+    const part = { index: 1, recipe: DEFAULT_RECIPE, bytes: 8000 };
+    expect(await repoWith(true).repo.savePart(INVITE, WORK, part)).toBe(true);
+    expect(await repoWith(false).repo.savePart(INVITE, WORK, part)).toBe(false);
+  });
+
+  it("always asks for the owner's work, and never sends a malformed number to the database", async () => {
+    const { repo, calls } = repoWith([{ part: "둘" }]);
+    expect(await repo.workPart(INVITE, WORK, 1)).toBe("둘");
+    expect(calls[0]!.url).toContain(`parts->1->>t&id=eq.${WORK}&invite_id=eq.${INVITE}`);
+    for (const [id, index] of [["x&or=(1)", 0], [WORK, -1], [WORK, 0.5], [WORK, NaN]] as const) expect(await repo.workPart(INVITE, id, index)).toBeNull();
+    expect(await repo.work(INVITE, "x&or=(1)")).toBeNull();
+    expect(await repo.deleteWork(INVITE, "x&or=(1)")).toBe(false);
+    expect(calls).toHaveLength(1);
   });
 });
