@@ -145,6 +145,20 @@ npm run tts:batch -- --voice Iapetus --ids "word-Stage1-1871-모자,sentence-Sta
 
 본사이트와 배포는 이 패키지를 설치하지 않습니다. 루트에서 `npm ci` 또는 `npm run build`를 실행해도 여기 의존성과 `apps/learn/dist`는 루트 `dist/`에 들어가지 않습니다. 이유는 [ADR 0001](docs/adr/0001-node-hono-vite.md)에 있습니다.
 
+## 듣기 시험 (교사 `/teach/test`)
+
+빈칸 받아쓰기 시험을 들려주고 채점하는 화면과 A4 시험지입니다. 학습자는 종이에 답을 쓰고, 맞음·틀림 표시는 화면에만 있으며 저장하지 않습니다.
+
+**문제와 정답 파일은 커밋하지 않습니다.** 이 저장소는 공개이므로, 문제·정답·음원은 R2(`haeon-sori-audio`)의 `tests/` 아래에만 두고 교사 로그인 뒤에만 내려 줍니다. 파일 모양은 `content/listening-test.ts`가 검사합니다.
+
+```sh
+npm run test:audio -- <시험.json>            # 만든 음원 수만 보기
+npm run test:audio -- <시험.json> --make     # 없는 음원 만들기(문장마다 요청 1건)
+npm run test:audio -- <시험.json> --upload   # m4a로 바꿔 문제 파일과 함께 올리기
+```
+
+문장을 고치면 옛 음원은 자동으로 빠지고 '음원이 없는 문장'으로 표시됩니다. 다시 `--make`와 `--upload`를 하면 됩니다.
+
 ## 실행
 
 Node.js 22 이상. 루트 GitHub Actions는 Node 24를 씁니다. 저장소 루트가 아니라 이 디렉터리에서 실행합니다. Windows에서는 PowerShell이나 cmd에서 같은 `npm` 명령을 쓰면 됩니다. 스크립트는 `sh`를 호출하지 않습니다.

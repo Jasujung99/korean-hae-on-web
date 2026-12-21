@@ -11,6 +11,7 @@ import { snapshotFromReferenceJson, type ContentSnapshot } from "../../content/s
 import { AUDITION_TEXT, AUDITION_VOICES, auditionAudioId, flatAuditionAudioId } from "../../content/voices.ts";
 import type { AudioObjectStore } from "../content/audio-store.ts";
 import type { ContentRepo } from "../content/repo.ts";
+import { createListeningTestRoutes } from "../content/listening-tests.ts";
 import { createContentRoutes } from "../content/routes.ts";
 import { createListenInviteRoutes, type ListenInviteRepo } from "../listen-invites.ts";
 import { createAssetsInventoryAudio, createSnapshotAudio, createSnapshotCache, type SnapshotCache } from "../content/runtime.ts";
@@ -707,6 +708,8 @@ export function createAccountRoutes(deps: AccountsDeps) {
       now,
     }),
   );
+
+  teacher.route("/tests", createListeningTestRoutes({ store: deps.audioStore ?? null }));
 
   teacher.post("/voice-choice", async (c) => {
     const body = await readJson(c);

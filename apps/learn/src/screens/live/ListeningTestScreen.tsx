@@ -1,0 +1,382 @@
+// 듣기 시험(빈칸 받아쓰기): 문제를 들려주고 정답을 확인하는 화면과 A4 시험지. 교사만 연다.
+// 학습자는 종이에 답을 쓴다. 맞음·틀림 표시는 이 화면에만 있고 저장하지 않는다.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
+import { LISTENING_TEST_IDS, type ListeningTest, type TestItem, type TestSentence } from "../../../content/listening-test.ts";
+import type { ListeningTestView } from "../../../server/content/listening-tests.ts";
+import { PreviewApiError, teacherApi } from "../../preview/api";
+import { ScreenTitle } from "../../ui";
+import { PlayIcon } from "../PlayIcon";
+
+const TEST_ID = LISTENING_TEST_IDS[0];
+/** 두 문장을 이어 들려줄 때 사이에 두는 시간 */
+const GAP_MS = 1200;
+const BLANK_MARKS = ["①", "②", "③", "④"];
+
+type Mark = "right" | "wrong";
+const markKey = (no: number, blank: number) => `${no}-${blank}`;
+
+/** 문장 음원을 차례로 들려준다. 새로 누르거나 화면을 떠나면 앞의 소리를 멈춘다. */
+function useClipPlayer() {
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const run = useRef(0);
+  const element = useRef<HTMLAudioElement | null>(null);
+
+  const stop = useCallback(() => {
+    run.current += 1;
+    element.current?.pause();
+    element.current = null;
+    setPlaying(null);
+  }, []);
+
+  const play = useCallback(
+    async (clips: { clip: string; url: string }[]) => {
+      stop();
+      setFailed(false);
+      const ticket = run.current;
+      for (const [index, { clip, url }] of clips.entries()) {
+        if (index > 0) await new Promise((done) => setTimeout(done, GAP_MS));
+        if (ticket !== run.current) return;
+        setPlaying(clip);
+        const audio = new Audio(url);
+        element.current = audio;
+        const ok = await new Promise<boolean>((done) => {
+          audio.addEventListener("ended", () => done(true));
+          audio.addEventListener("pause", () => done(true));
+          audio.addEventListener("error", () => done(false));
+          audio.play().catch(() => done(false));
+        });
+        if (ticket !== run.current) return;
+        if (!ok) {
+          setFailed(true);
+          break;
+        }
+      }
+      setPlaying(null);
+    },
+    [stop],
+  );
+
+  useEffect(() => stop, [stop]);
+  return { playing, failed, play, stop };
+}
+
+/** 빈칸 바로 뒤에 붙는 조사와 문장부호. 줄이 바뀔 때 빈칸과 떨어지지 않게 한 덩어리로 묶는다. */
+const attachedTo = (sentence: TestSentence, index: number): string => {
+  const next = sentence.parts[index + 1];
+  return next && "text" in next ? (/^\S+/.exec(next.text)?.[0] ?? "") : "";
+};
+
+function SentenceLine({ item, sentence, shown }: { item: TestItem; sentence: TestSentence; shown: boolean }) {
+  return (
+    <p className="lt-sentence" lang="ko">
+      {sentence.speaker ? <b className="lt-speaker">{sentence.speaker}</b> : null}
+      {sentence.parts.map((part, index) => {
+        if ("text" in part) {
+          const taken = index > 0 ? attachedTo(sentence, index - 1).length : 0;
+          return <span key={index}>{part.text.slice(taken)}</span>;
+        }
+        return (
+          <span key={index} className="lt-keep">
+            {shown ? (
+              <strong className="lt-answer">{item.answers[part.blank]}</strong>
+            ) : (
+              <span className="lt-blank">
+                <span className="visually-hidden">빈칸</span>
+                {item.answers.length > 1 ? <span aria-hidden="true">{BLANK_MARKS[part.blank]}</span> : null}
+              </span>
+            )}
+            {attachedTo(sentence, index)}
+          </span>
+        );
+      })}
+    </p>
+  );
+}
+
+function PlayView({ view }: { view: ListeningTestView }) {
+  const { test, audio } = view;
+  const [at, setAt] = useState(0);
+  const [shown, setShown] = useState<ReadonlySet<number>>(new Set());
+  const [marks, setMarks] = useState<Readonly<Record<string, Mark>>>({});
+  const player = useClipPlayer();
+  const item = test.items[at]!;
+  const open = shown.has(item.no);
+  const clips = item.sentences.flatMap((row) => (audio[row.clip] ? [{ clip: row.clip, url: audio[row.clip]! }] : []));
+  const missing = test.items.flatMap((row) => row.sentences).filter((row) => !audio[row.clip]).length;
+  const values = Object.values(marks);
+  const right = values.filter((mark) => mark === "right").length;
+
+  const go = (next: number) => {
+    player.stop();
+    setAt(next);
+  };
+  const toggleAnswer = () => {
+    const next = new Set(shown);
+    if (!next.delete(item.no)) next.add(item.no);
+    setShown(next);
+  };
+  const setMark = (key: string, mark: Mark) => {
+    const next = { ...marks };
+    if (next[key] === mark) delete next[key];
+    else next[key] = mark;
+    setMarks(next);
+  };
+  const stateOf = (row: TestItem) => {
+    const own = row.answers.map((_, blank) => marks[markKey(row.no, blank)]);
+    if (own.some((mark) => !mark)) return null;
+    return own.every((mark) => mark === "right") ? "맞음" : "틀림";
+  };
+
+  return (
+    <div className="lt-play">
+      {missing > 0 ? <p className="lt-notice">아직 음원이 없는 문장이 {missing}개 있어요.</p> : null}
+      <nav className="lt-numbers" aria-label="문항 고르기">
+        {test.items.map((row, index) => {
+          const state = stateOf(row);
+          return (
+            <button
+              key={row.no}
+              type="button"
+              className={state === "맞음" ? "is-right" : state === "틀림" ? "is-wrong" : undefined}
+              aria-current={index === at ? "true" : undefined}
+              aria-label={`${row.no}번${state ? ` ${state}` : ""}`}
+              onClick={() => go(index)}
+            >
+              {row.no}
+            </button>
+          );
+        })}
+      </nav>
+
+      <section className="lt-card" aria-labelledby="lt-item-title">
+        <header>
+          <h3 id="lt-item-title">{item.no}번</h3>
+          <p className="tc-label">
+            {item.type === "shared"
+              ? "두 문장에 공통으로 들어가는 말을 쓰세요."
+              : item.answers.length > 1
+                ? "빈칸 두 곳에 들어갈 말을 쓰세요."
+                : "빈칸에 들어갈 말을 쓰세요."}
+          </p>
+        </header>
+        <ol className="lt-lines">
+          {item.sentences.map((sentence, index) => {
+            const url = audio[sentence.clip];
+            const on = player.playing === sentence.clip;
+            return (
+              <li key={sentence.clip} className={on ? "is-playing" : undefined}>
+                <button
+                  type="button"
+                  className="lt-play-one"
+                  disabled={!url}
+                  aria-label={on ? `${index + 1}번째 문장 멈추기` : `${index + 1}번째 문장 듣기`}
+                  onClick={() => (on ? player.stop() : url ? void player.play([{ clip: sentence.clip, url }]) : undefined)}
+                >
+                  {on ? <span className="lt-stop" aria-hidden="true" /> : <PlayIcon />}
+                </button>
+                <div>
+                  <SentenceLine item={item} sentence={sentence} shown={open} />
+                  {open && sentence.translation ? (
+                    <p className="lt-translation" lang="en">
+                      {sentence.translation}
+                    </p>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        {player.failed ? (
+          <p className="acct-error" role="alert">
+            소리를 들려주지 못했어요. 다시 눌러 주세요.
+          </p>
+        ) : null}
+        <div className="lt-actions">
+          {item.sentences.length > 1 ? (
+            <button type="button" disabled={clips.length === 0} onClick={() => void player.play(clips)}>
+              이어서 듣기
+            </button>
+          ) : null}
+          <button type="button" className="primary" aria-expanded={open} onClick={toggleAnswer}>
+            {open ? "정답 가리기" : "정답 보기"}
+          </button>
+        </div>
+
+        {open ? (
+          <div className="lt-check">
+            {item.answers.map((answer, blank) => {
+              const key = markKey(item.no, blank);
+              return (
+                <div key={key} className="lt-mark" role="group" aria-label={`${answer} 채점`}>
+                  <strong>
+                    {item.answers.length > 1 ? `${BLANK_MARKS[blank]} ` : ""}
+                    {answer}
+                  </strong>
+                  {item.accept[blank]?.length ? <span className="tc-label">이것도 맞아요: {item.accept[blank]!.join(", ")}</span> : null}
+                  <button type="button" aria-pressed={marks[key] === "right"} onClick={() => setMark(key, "right")}>
+                    맞음
+                  </button>
+                  <button type="button" aria-pressed={marks[key] === "wrong"} onClick={() => setMark(key, "wrong")}>
+                    틀림
+                  </button>
+                </div>
+              );
+            })}
+            {item.ko ? <p className="lt-explain">{item.ko}</p> : null}
+            {item.en ? (
+              <p className="lt-explain" lang="en">
+                {item.en}
+              </p>
+            ) : null}
+            {item.note ? (
+              <details className="lt-note">
+                <summary>선생님용 설명</summary>
+                <p>{item.note}</p>
+              </details>
+            ) : null}
+          </div>
+        ) : null}
+      </section>
+
+      <div className="lt-foot">
+        <button type="button" disabled={at === 0} onClick={() => go(at - 1)}>
+          이전
+        </button>
+        <p aria-live="polite">
+          <strong>
+            {right} / {test.answerCount}
+          </strong>{" "}
+          맞음 · 채점한 답 {values.length}개
+        </p>
+        <button type="button" disabled={at === test.items.length - 1} onClick={() => go(at + 1)}>
+          다음
+        </button>
+      </div>
+      {values.length > 0 ? (
+        <button
+          type="button"
+          className="lt-reset"
+          onClick={() => {
+            setMarks({});
+            setShown(new Set());
+            go(0);
+          }}
+        >
+          채점 지우고 처음부터
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+const PAPER_PARTS: { type: TestItem["type"][]; title: string }[] = [
+  { type: ["single", "multi"], title: "잘 듣고 빈칸에 들어갈 말을 쓰세요." },
+  { type: ["shared"], title: "두 문장을 잘 듣고, 공통으로 들어가는 말을 쓰세요." },
+];
+
+function Paper({ test }: { test: ListeningTest }) {
+  return (
+    <article className="lt-paper" aria-label="시험지">
+      <header>
+        <h2>{test.title}</h2>
+        <p className="lt-paper-fields">
+          <span>이름</span>
+          <span>날짜</span>
+          <span className="lt-paper-score">점수 &emsp;&emsp; / {test.answerCount}</span>
+        </p>
+      </header>
+      {PAPER_PARTS.map((part) => {
+        const items = test.items.filter((item) => part.type.includes(item.type));
+        if (items.length === 0) return null;
+        return (
+          <section key={part.title} className={part.type.includes("shared") ? "lt-paper-shared" : undefined}>
+            <h3>
+              [{items[0]!.no}~{items.at(-1)!.no}] {part.title}
+            </h3>
+            <ol>
+              {items.map((item) => (
+                <li key={item.no}>
+                  <b className="lt-paper-no">{item.no}</b>
+                  <div>
+                    {item.sentences.map((sentence) => (
+                      <SentenceLine key={sentence.clip} item={item} sentence={sentence} shown={false} />
+                    ))}
+                  </div>
+                  {item.type === "shared" ? <p className="lt-paper-answer">답</p> : null}
+                </li>
+              ))}
+            </ol>
+          </section>
+        );
+      })}
+    </article>
+  );
+}
+
+export function ListeningTestScreen() {
+  const [view, setView] = useState<ListeningTestView | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("view") === "paper" ? "paper" : "play";
+  const setTab = (next: "play" | "paper") => setParams(next === "paper" ? { view: "paper" } : {}, { replace: true });
+
+  useEffect(() => {
+    let alive = true;
+    teacherApi
+      .listeningTest(TEST_ID)
+      .then((next) => alive && setView(next))
+      .catch((error: unknown) => {
+        if (!alive) return;
+        const known = error instanceof PreviewApiError ? error : null;
+        setProblem(
+          known?.status === 404
+            ? "아직 시험 문제를 올리지 않았어요."
+            : known?.status === 422
+              ? `시험 파일을 읽지 못했어요. ${known.serverMessage ?? ""}`
+              : "시험을 불러오지 못했어요. 새로 고쳐 주세요.",
+        );
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (!view) return <p className="tc-label">{problem ?? "시험을 여는 중이에요…"}</p>;
+
+  return (
+    <div className="lt">
+      <ScreenTitle title="듣기 시험" />
+      <header className="lt-head">
+        <div>
+          <h2 className="tc-title">{view.test.title}</h2>
+          <p className="tc-label">
+            {view.test.items.length}문항 · 적을 답 {view.test.answerCount}개
+          </p>
+        </div>
+        <div className="tc-toggle" role="group" aria-label="시험 화면">
+          <button type="button" aria-pressed={tab === "play"} onClick={() => setTab("play")}>
+            <span>듣고 채점하기</span>
+          </button>
+          <button type="button" aria-pressed={tab === "paper"} onClick={() => setTab("paper")}>
+            <span>시험지</span>
+          </button>
+        </div>
+      </header>
+      {tab === "play" ? (
+        <PlayView view={view} />
+      ) : (
+        <>
+          <div className="lt-print-bar">
+            <p className="tc-label">A4 세로로 출력하세요. 정답과 해설은 나오지 않아요.</p>
+            <button type="button" className="primary" onClick={() => window.print()}>
+              출력하기
+            </button>
+          </div>
+          <Paper test={view.test} />
+        </>
+      )}
+    </div>
+  );
+}
