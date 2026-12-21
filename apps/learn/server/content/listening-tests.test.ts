@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ListeningTestError, parseListeningTest } from "../../content/listening-test.ts";
+import { ListeningTestError, parseListeningTest, parseTest, testClips } from "../../content/listening-test.ts";
 import { createMemoryAudioStore } from "./audio-store.ts";
+import { buildScriptRequestBody } from "./tts-single.ts";
 import { createListeningTestRoutes, type ListeningTestView } from "./listening-tests.ts";
 
 const explanation = { translations_en: ["one", "two"], ko: "설명", en: "note" };
@@ -64,5 +65,60 @@ describe("listening test routes", () => {
   it("answers 404 for unknown tests and before upload", async () => {
     expect((await app.request("/manifest")).status).toBe(404);
     expect((await createListeningTestRoutes({ store: createMemoryAudioStore() }).request("/jcj-dictation-01")).status).toBe(404);
+  });
+});
+
+describe("set tests", () => {
+  const cast = { 남자: { voice: "Achird", style: "casual" }, 여자: { voice: "Leda", style: "calm" } };
+  const question = { no: 1, format: "short", prompt: "{} 좋네.", answer: ["날씨"], accept: [[]], excerpt: "날씨 좋네." };
+  const lines = [{ speaker: "남자", text: "어때?", en: "" }, { speaker: "여자", text: "응, 날씨 좋네.", en: "" }];
+  const file = (override: object = {}) => ({
+    id: "jcj-test-02",
+    title: "시험 2",
+    minutes: 60,
+    pointsEach: 4,
+    sets: [
+      { section: "listening", audio: { plays: 2, lines, cast }, questions: [{ ...question, ...override }] },
+      { section: "paper", questions: [{ no: 2, format: "order", prompt: "순서", choices: ["가", "나"], answer: [2, 1], accept: [] }] },
+    ],
+  });
+
+  it("lists the whole script and the excerpt as clips", () => {
+    expect(testClips(parseTest(file())).map((row) => [row.clip, row.text])).toEqual([
+      ["s1", "남자: 어때?\n여자: 응, 날씨 좋네."],
+      ["q1", "여자: 날씨 좋네."],
+    ]);
+  });
+
+  it("rejects answers that do not fit the question", () => {
+    for (const wrong of [
+      { answer: ["날씨", "비"] },
+      { excerpt: "대본에 없는 말" },
+      { format: "choice", choices: ["하나"], answer: [2] },
+      { no: 3 },
+    ]) {
+      expect(() => parseTest(file(wrong))).toThrow(ListeningTestError);
+    }
+  });
+
+  it("gives each speaker a voice, and one speaker the plain request", () => {
+    const talk = buildScriptRequestBody(lines, cast);
+    expect(talk.generation_config.speech_config).toEqual({
+      speakers: [{ speaker: "speaker1", voice: "Achird" }, { speaker: "speaker2", voice: "Leda" }],
+    });
+    expect(talk.input[0]!.content[1]!.annotations).toEqual([{ type: "speech_metadata", speaker: "speaker2", style: "calm" }]);
+    expect(buildScriptRequestBody([lines[1]!], cast).generation_config.speech_config).toEqual([{ voice: "Leda" }]);
+  });
+
+  it("lists uploaded tests only, and marks a broken file", async () => {
+    const list = async (files: Record<string, Uint8Array>) =>
+      ((await (await createListeningTestRoutes({ store: createMemoryAudioStore(files) }).request("/")).json()) as { tests: unknown[] }).tests;
+    expect(await list({ "tests/jcj-test-02.json": bytes(file()) })).toEqual([
+      { id: "jcj-test-02", title: "시험 2", questions: 2, listening: 1, minutes: 60, problem: false },
+    ]);
+    expect(await list({ "tests/jcj-test-02.json": bytes({}), "tests/jcj-dictation-01.json": bytes(raw) })).toMatchObject([
+      { id: "jcj-test-02", problem: true },
+      { id: "jcj-dictation-01", questions: 3, listening: 3 },
+    ]);
   });
 });

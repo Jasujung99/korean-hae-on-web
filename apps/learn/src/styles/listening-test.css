@@ -1,4 +1,4 @@
-/* 듣기 시험(ListeningTestScreen.tsx): 듣고 채점하기, A4 시험지와 정답·해설지. 접두사 lt-. 색은 해온 토큰만 쓴다. */
+/* 시험(TestListScreen, ListeningTestScreen, SetTestViews): 목록, 듣고 채점하기, A4 시험지와 정답·해설지. 접두사 lt-, 묶음 시험은 ts-. 색은 해온 토큰만 쓴다. */
 
 .lt,
 .lt-play {
@@ -364,6 +364,271 @@
   }
 }
 
+/* ---- 목록 ---- */
+.lt-list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.lt-list li {
+  border-bottom: 1px solid var(--line);
+}
+
+.lt-list a {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-3);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.lt-list a:hover {
+  background: var(--wash-sage);
+}
+
+.lt-list strong {
+  font: var(--text-doc-heading);
+}
+
+.lt-back {
+  justify-self: start;
+  min-height: 44px;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 44px;
+  text-decoration: none;
+}
+
+.lt-back:hover {
+  text-decoration: underline;
+}
+
+/* ---- 묶음 시험 ---- */
+.ts-numbers {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.ts-numbers > div {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.ts-numbers .tc-label {
+  line-height: 44px;
+}
+
+.ts-audio,
+.ts-question,
+.ts-samples,
+.ts-script {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.ts-audio .lt-actions {
+  align-items: center;
+}
+
+.ts-text {
+  white-space: pre-wrap;
+}
+
+.ts-question .ts-text {
+  font-size: 19px;
+  line-height: 34px;
+}
+
+.ts-passage {
+  min-width: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 17px;
+  line-height: 30px;
+}
+
+.ts-table {
+  margin: var(--space-4) 0;
+  overflow-x: auto;
+}
+
+.ts-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9em;
+  line-height: 1.6;
+}
+
+.ts-table :is(th, td) {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.ts-choices {
+  display: grid;
+  gap: var(--space-2);
+  font-size: 18px;
+  line-height: 30px;
+}
+
+.ts-choices.is-short {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+
+.ts-choices p {
+  display: grid;
+  grid-template-columns: 1.6em minmax(0, 1fr);
+  padding: var(--space-1) var(--space-2);
+}
+
+.ts-choices .is-answer {
+  background: var(--wash-sage);
+  font-weight: 700;
+}
+
+.ts-script b {
+  margin-right: var(--space-3);
+  color: var(--ink-muted);
+}
+
+.ts-script,
+.ts-samples p {
+  max-width: 68ch;
+  font-size: 17px;
+  line-height: 29px;
+}
+
+.ts-en {
+  color: var(--ink-muted);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+/* ---- 묶음 시험의 종이 ---- */
+.ts-paper {
+  font-size: 11pt;
+  line-height: 1.7;
+}
+
+.ts-paper.lt-key {
+  font-size: 10pt;
+  line-height: 1.6;
+}
+
+.ts-guide {
+  margin-top: 3mm !important;
+  font-size: 10pt;
+}
+
+.lt-paper.ts-paper section + section {
+  margin-top: 6mm;
+}
+
+.ts-paper .ts-part {
+  margin-bottom: 4mm;
+  padding-bottom: 1mm;
+  border-bottom: 1.5px solid #000;
+  font-size: 14pt;
+}
+
+.ts-paper .ts-item {
+  display: grid;
+  grid-template-columns: 8mm minmax(0, 1fr);
+  margin-bottom: 5mm;
+  break-inside: avoid;
+}
+
+.ts-paper .ts-first {
+  margin-bottom: 4mm;
+  break-inside: avoid;
+  break-after: avoid;
+}
+
+.ts-paper.lt-key .lt-key-list {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ts-paper .ts-passage {
+  padding: 4mm;
+  border-color: #888;
+  border-radius: 0;
+  font-size: 1em;
+  line-height: inherit;
+}
+
+.ts-paper .ts-table :is(th, td) {
+  padding: 1.5mm 2mm;
+  border-color: #888;
+}
+
+.ts-paper .ts-choices {
+  gap: 0.5mm;
+  margin-top: 1.5mm;
+  font-size: 1em;
+  line-height: inherit;
+}
+
+.ts-paper .ts-choices.is-short {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ts-paper .ts-choices p {
+  padding: 0;
+}
+
+.ts-space {
+  margin-top: 3mm !important;
+  white-space: pre-wrap;
+}
+
+.ts-lines span {
+  display: block;
+  height: 8mm;
+  border-bottom: 1px solid #888;
+}
+
+.ts-paper .ts-script {
+  gap: 1.5mm;
+  max-width: none;
+  font-size: 1em;
+  line-height: inherit;
+}
+
+.ts-paper .ts-script b {
+  color: #000;
+}
+
+.ts-paper .ts-en,
+.ts-paper .ts-passage[lang="en"] {
+  color: #444;
+  font-size: 9pt;
+  line-height: 1.5;
+}
+
+.ts-key-answer {
+  font-weight: 700;
+}
+
+@media screen and (max-width: 640px) {
+  .ts-table table {
+    min-width: 520px;
+  }
+}
+
+@media (max-width: 640px) {
+  .ts-paper.lt-key .lt-key-list,
+  .ts-paper .ts-choices.is-short {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* 시험지를 열어 둔 때만 종이 모양으로 출력한다. 다른 화면의 출력은 바꾸지 않는다. */
 @media print {
   @page {
@@ -371,7 +636,7 @@
     margin: 15mm;
   }
 
-  body:has(.lt-paper) :is(.app-head, .app-footer, .skip, .acct-bar, .lt-head, .lt-print-bar) {
+  body:has(.lt-paper) :is(.app-head, .app-footer, .skip, .acct-bar, .lt-head, .lt-back, .lt-print-bar) {
     display: none !important;
   }
 

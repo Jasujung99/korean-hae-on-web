@@ -1,66 +1,20 @@
-// 듣기 시험(빈칸 받아쓰기): 문제를 들려주고 정답을 확인하는 화면, A4 시험지와 정답·해설지. 교사만 연다.
+// 시험 하나(/teach/test/:id): 문제를 들려주고 정답을 확인하는 화면, A4 시험지와 정답·해설지. 교사만 연다.
 // 학습자는 종이에 답을 쓴다. 맞음·틀림 표시는 이 화면에만 있고 저장하지 않는다.
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
-import { LISTENING_TEST_IDS, type ListeningTest, type TestItem, type TestSentence } from "../../../content/listening-test.ts";
+// 빈칸 받아쓰기 시험은 이 파일이, 묶음 시험은 SetTestViews.tsx가 그린다.
+import { useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
+import { type ListeningTest, type TestItem, type TestSentence } from "../../../content/listening-test.ts";
 import type { ListeningTestView } from "../../../server/content/listening-tests.ts";
 import { PreviewApiError, teacherApi } from "../../preview/api";
 import { ScreenTitle } from "../../ui";
 import { PlayIcon } from "../PlayIcon";
+import { SetAnswerSheet, SetPaper, SetPlayView } from "./SetTestViews";
+import { useClipPlayer } from "./useClipPlayer";
 
-const TEST_ID = LISTENING_TEST_IDS[0];
-/** 두 문장을 이어 들려줄 때 사이에 두는 시간 */
-const GAP_MS = 1200;
 const BLANK_MARKS = ["①", "②", "③", "④"];
 
 type Mark = "right" | "wrong";
 const markKey = (no: number, blank: number) => `${no}-${blank}`;
-
-/** 문장 음원을 차례로 들려준다. 새로 누르거나 화면을 떠나면 앞의 소리를 멈춘다. */
-function useClipPlayer() {
-  const [playing, setPlaying] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const run = useRef(0);
-  const element = useRef<HTMLAudioElement | null>(null);
-
-  const stop = useCallback(() => {
-    run.current += 1;
-    element.current?.pause();
-    element.current = null;
-    setPlaying(null);
-  }, []);
-
-  const play = useCallback(
-    async (clips: { clip: string; url: string }[]) => {
-      stop();
-      setFailed(false);
-      const ticket = run.current;
-      for (const [index, { clip, url }] of clips.entries()) {
-        if (index > 0) await new Promise((done) => setTimeout(done, GAP_MS));
-        if (ticket !== run.current) return;
-        setPlaying(clip);
-        const audio = new Audio(url);
-        element.current = audio;
-        const ok = await new Promise<boolean>((done) => {
-          audio.addEventListener("ended", () => done(true));
-          audio.addEventListener("pause", () => done(true));
-          audio.addEventListener("error", () => done(false));
-          audio.play().catch(() => done(false));
-        });
-        if (ticket !== run.current) return;
-        if (!ok) {
-          setFailed(true);
-          break;
-        }
-      }
-      setPlaying(null);
-    },
-    [stop],
-  );
-
-  useEffect(() => stop, [stop]);
-  return { playing, failed, play, stop };
-}
 
 /** 빈칸 바로 뒤에 붙는 조사와 문장부호. 줄이 바뀔 때 빈칸과 떨어지지 않게 한 덩어리로 묶는다. */
 const attachedTo = (sentence: TestSentence, index: number): string => {
@@ -95,8 +49,7 @@ function SentenceLine({ item, sentence, shown }: { item: TestItem; sentence: Tes
   );
 }
 
-function PlayView({ view }: { view: ListeningTestView }) {
-  const { test, audio } = view;
+function PlayView({ test, audio }: { test: ListeningTest; audio: Record<string, string> }) {
   const [at, setAt] = useState(0);
   const [shown, setShown] = useState<ReadonlySet<number>>(new Set());
   const [marks, setMarks] = useState<Readonly<Record<string, Mark>>>({});
@@ -379,6 +332,11 @@ const TABS = [
 type Tab = (typeof TABS)[number]["id"];
 
 export function ListeningTestScreen() {
+  const { id = "" } = useParams();
+  return <TestScreen key={id} id={id} />;
+}
+
+function TestScreen({ id }: { id: string }) {
   const [view, setView] = useState<ListeningTestView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
@@ -390,7 +348,7 @@ export function ListeningTestScreen() {
   useEffect(() => {
     let alive = true;
     teacherApi
-      .listeningTest(TEST_ID)
+      .listeningTest(id)
       .then((next) => alive && setView(next))
       .catch((error: unknown) => {
         if (!alive) return;
@@ -406,18 +364,34 @@ export function ListeningTestScreen() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [id]);
 
-  if (!view) return <p className="tc-label">{problem ?? "시험을 여는 중이에요…"}</p>;
+  const back = (
+    <Link className="lt-back" to="/teach/test">
+      ← 시험 목록
+    </Link>
+  );
+  if (!view) {
+    return (
+      <div className="lt">
+        {back}
+        <p className="tc-label">{problem ?? "시험을 여는 중이에요…"}</p>
+      </div>
+    );
+  }
+  const { test, audio } = view;
 
   return (
     <div className="lt">
-      <ScreenTitle title="듣기 시험" />
+      <ScreenTitle title={test.title} />
+      {back}
       <header className="lt-head">
         <div>
-          <h2 className="tc-title">{view.test.title}</h2>
+          <h2 className="tc-title">{test.title}</h2>
           <p className="tc-label">
-            {view.test.items.length}문항 · 적을 답 {view.test.answerCount}개
+            {test.kind === "sets"
+              ? `${test.questionCount}문항${test.minutes ? ` · 약 ${test.minutes}분` : ""} · ${test.pointsEach * test.questionCount}점 만점`
+              : `${test.items.length}문항 · 적을 답 ${test.answerCount}개`}
           </p>
         </div>
         <div className="tc-toggle" role="group" aria-label="시험 화면">
@@ -429,7 +403,7 @@ export function ListeningTestScreen() {
         </div>
       </header>
       {tab === "play" ? (
-        <PlayView view={view} />
+        test.kind === "sets" ? <SetPlayView test={test} audio={audio} /> : <PlayView test={test} audio={audio} />
       ) : (
         <>
           <div className="lt-print-bar">
@@ -451,7 +425,17 @@ export function ListeningTestScreen() {
               출력하기
             </button>
           </div>
-          {tab === "paper" ? <Paper test={view.test} /> : <AnswerSheet test={view.test} english={english} notes={notes} />}
+          {test.kind === "sets" ? (
+            tab === "paper" ? (
+              <SetPaper test={test} />
+            ) : (
+              <SetAnswerSheet test={test} english={english} notes={notes} />
+            )
+          ) : tab === "paper" ? (
+            <Paper test={test} />
+          ) : (
+            <AnswerSheet test={test} english={english} notes={notes} />
+          )}
         </>
       )}
     </div>
