@@ -60,18 +60,22 @@ type ConfirmGen = {
   draftAssetId?: string;
   /** 단어 카드 비교 낱말(단어표에 없는 낱말)이면 그 낱말. 이때 itemId는 "" */
   partnerWord?: string;
+  /** Stage 0 소리(단어표에 없는 것)면 그 음원 이름(예: pw-아자). 이때 itemId는 "" */
+  stage0Base?: string;
 };
 
 /** 교체 표시의 열쇠: 단어·목소리·판·몇 번 예문 */
 function replaceKey(target: ConfirmGen): string {
+  if (target.stage0Base) return `stage0:${target.stage0Base}:${target.voiceKey}`;
   if (target.partnerWord) return `partner:${target.partnerWord}:${target.voiceKey}`;
   return `${target.itemId}:${target.kind}:${target.exampleIndex ?? 1}:${target.voiceKey}`;
 }
 
 /** 서버에 보내는 표시 칸 */
 function markBody(target: ConfirmGen) {
-  if (target.partnerWord) {
-    return { itemId: null, partnerWord: target.partnerWord, kind: "word" as const, exampleIndex: 1, voiceKey: target.voiceKey };
+  const untabled = target.stage0Base ?? target.partnerWord;
+  if (untabled) {
+    return { itemId: null, partnerWord: untabled, kind: "word" as const, exampleIndex: 1, voiceKey: target.voiceKey };
   }
   return {
     itemId: target.itemId,
@@ -438,8 +442,12 @@ function StageZeroTable({
   drafts,
   busy,
   readOnly,
+  ttsReady,
+  generatingKey,
+  genError,
   reviewBusyId,
   onPlay,
+  onRequestGenerate,
   onApprove,
   onReject,
 }: {
@@ -447,11 +455,31 @@ function StageZeroTable({
   drafts: DraftAudioReviewRow[];
   busy: boolean;
   readOnly: boolean;
+  ttsReady: boolean;
+  generatingKey: string | null;
+  genError: { itemId: string; message: string } | null;
   reviewBusyId: string | null;
   onPlay: (url: string, label: string) => void;
+  onRequestGenerate: (confirm: ConfirmGen) => void;
   onApprove: (assetId: string) => void;
   onReject: (assetId: string) => void;
 }) {
+  // 단어표 낱말의 음원을 쓰는 칸은 그 단어 칸과 같은 표시를 쓴다. 나머지는 음원 이름으로 가리킨다.
+  const target = (row: ContentStageZeroRow, voiceKey: string, voiceName: string): ConfirmGen => ({
+    itemId: row.itemId ?? "",
+    ...(row.itemId ? {} : { stage0Base: row.audioBase }),
+    word: row.stimulus,
+    kind: "word",
+    voiceKey,
+    voiceName,
+    stalePlayUrl: null,
+    origin: "cell",
+  });
+  const generatingVoiceOf = (row: ContentStageZeroRow) => {
+    const prefix = row.itemId ? `${row.itemId}:word:` : `stage0:${row.audioBase}:`;
+    return generatingKey?.startsWith(prefix) ? generatingKey.slice(prefix.length) : null;
+  };
+  const failed = genError && rows.some((row) => row.audioBase === genError.itemId) ? genError.message : null;
   return (
     <section className="tc-section co-stage0" aria-labelledby="stage0-title">
       <h3 id="stage0-title">
@@ -481,25 +509,40 @@ function StageZeroTable({
                 <td>{row.consonant}</td>
                 <td>{row.word ? row.word : <span className="tc-none">-</span>}</td>
                 <td>
-                  <AudioVoiceRow kindLabel={row.stimulus} cells={row.audio} busy={busy} readOnly onPlay={onPlay} />
+                  <AudioVoiceRow
+                    kindLabel={row.stimulus}
+                    cells={row.audio}
+                    busy={busy}
+                    readOnly={readOnly || !(row.itemId || row.audioBase)}
+                    ttsReady={ttsReady}
+                    generatingVoice={generatingVoiceOf(row)}
+                    onPlay={onPlay}
+                    onRequestGenerate={(voiceKey, voiceName) => onRequestGenerate(target(row, voiceKey, voiceName))}
+                    replaceTarget={(voiceKey, voiceName) => target(row, voiceKey, voiceName)}
+                  />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {/* 소리 목록은 고치지 않고, 음원 초안만 승인·제외한다(다시 만들기는 PC 일괄 생성으로). */}
+      {failed ? (
+        <p className="acct-error" role="alert">
+          {failed}
+        </p>
+      ) : null}
+      {/* 소리 목록은 고치지 않고, 음원만 듣기·⟳ 교체·초안 검수를 한다. */}
       <DraftReviewList
         drafts={drafts}
         busy={busy}
         readOnly={readOnly}
-        ttsReady={false}
+        ttsReady={ttsReady}
         reviewBusyId={reviewBusyId}
-        generatingKey={null}
+        generatingKey={generatingKey}
         confirmGen={null}
         genError={null}
         onPlay={onPlay}
-        onRequestRegenerate={() => undefined}
+        onRequestRegenerate={onRequestGenerate}
         onConfirmGenerate={() => undefined}
         onCancelGenerate={() => undefined}
         onApprove={onApprove}
@@ -1262,15 +1305,17 @@ function DraftReviewList({
           const isRowBusy = reviewBusyId === row.assetId;
           const isRegenHere =
             confirmGen?.origin === "draft" && confirmGen.draftAssetId === row.assetId;
-          const isGenerating = row.partnerWord
+          const isGenerating = row.stage0Base
+            ? generatingKey === `stage0:${row.stage0Base}:${row.voiceKey}`
+            : row.partnerWord
             ? generatingKey === `partner:${row.partnerWord}:${row.voiceKey}`
             : Boolean(row.itemId && generatingKey === `${row.itemId}:${row.kind}:${row.voiceKey}`);
           const kindSuffix = row.kind === "sentence" ? " 예문" : row.kind === "sentence_turns" ? " 예문 또박또박" : "";
           const canRegen =
             !readOnly &&
             ttsReady &&
-            Boolean(row.itemId || row.partnerWord) &&
-            (row.kind === "word" || row.kind === "sentence" || row.kind === "sentence_turns");
+            Boolean(row.itemId || row.partnerWord || row.stage0Base) &&
+            (Boolean(row.stage0Base) || row.kind === "word" || row.kind === "sentence" || row.kind === "sentence_turns");
 
           return (
             <li key={row.assetId} className="co-draft-item">
@@ -1311,8 +1356,9 @@ function DraftReviewList({
                         onRequestRegenerate({
                           itemId: row.itemId ?? "",
                           ...(row.partnerWord ? { partnerWord: row.partnerWord } : {}),
+                          ...(row.stage0Base ? { stage0Base: row.stage0Base } : {}),
                           word: row.word,
-                          kind: row.kind as "word" | "sentence" | "sentence_turns",
+                          kind: row.stage0Base ? "word" : (row.kind as "word" | "sentence" | "sentence_turns"),
                           ...(row.exampleIndex ? { exampleIndex: row.exampleIndex } : {}),
                           voiceKey: row.voiceKey,
                           voiceName: row.voiceLabel,
@@ -1567,7 +1613,7 @@ export function ContentOpsScreen() {
         setReplaceMarks(
           marks.map((mark) => ({
             itemId: mark.itemId ?? "",
-            ...(mark.partnerWord ? { partnerWord: mark.partnerWord } : {}),
+            ...(mark.stage0 ? { stage0Base: mark.partnerWord } : mark.partnerWord ? { partnerWord: mark.partnerWord } : {}),
             word: mark.word,
             kind: mark.kind,
             exampleIndex: mark.exampleIndex,
@@ -1662,7 +1708,9 @@ export function ContentOpsScreen() {
 
   /** 만들면 null, 못 만들면 오류 문구를 돌려준다. */
   const confirmGenerate = async (target: ConfirmGen, reload = true): Promise<string | null> => {
-    const key = target.partnerWord
+    const key = target.stage0Base
+      ? `stage0:${target.stage0Base}:${target.voiceKey}`
+      : target.partnerWord
       ? `partner:${target.partnerWord}:${target.voiceKey}`
       : target.kind === "sentence_turns"
         ? `${target.itemId}:turns${target.exampleIndex ?? 1}:${target.voiceKey}`
@@ -1672,7 +1720,9 @@ export function ContentOpsScreen() {
     setGeneratingKey(key);
     setGenError(null);
     try {
-      if (target.partnerWord) {
+      if (target.stage0Base) {
+        await teacherApi.generateStageZeroAudio(target.stage0Base, target.voiceKey);
+      } else if (target.partnerWord) {
         await teacherApi.generatePartnerAudio(target.partnerWord, target.voiceKey);
       } else {
         await teacherApi.generateContentAudio(target.itemId, {
@@ -1689,7 +1739,7 @@ export function ContentOpsScreen() {
         error instanceof PreviewApiError && error.serverMessage
           ? error.serverMessage
           : "음성을 만들지 못했어요. 다시 시도해 주세요.";
-      setGenError({ itemId: target.itemId, message: msg });
+      setGenError({ itemId: target.stage0Base ?? target.itemId, message: msg });
       return msg;
     } finally {
       setGeneratingKey(null);
@@ -1859,8 +1909,15 @@ export function ContentOpsScreen() {
             drafts={view.stage0DraftAudios ?? []}
             busy={busy}
             readOnly={!view.writable}
+            ttsReady={view.ttsReady}
+            generatingKey={generatingKey}
+            genError={genError}
             reviewBusyId={reviewBusyId}
             onPlay={playUrl}
+            onRequestGenerate={(confirm) => {
+              setGenError(null);
+              void confirmGenerate(confirm);
+            }}
             onApprove={(assetId) => void approveDraft(assetId)}
             onReject={(assetId) => void rejectDraft(assetId)}
           />
