@@ -11,6 +11,8 @@ function walk(directory: string): string[] {
   for (const entry of readdirSync(directory)) {
     if (entry === "node_modules" || entry === "dist") continue;
     const path = join(directory, entry);
+    // 커밋하지 않는 시험 문제와 음원
+    if (path === join(learnRoot, "audio", "raw", "tests")) continue;
     if (statSync(path).isDirectory()) files.push(...walk(path));
     else files.push(path);
   }

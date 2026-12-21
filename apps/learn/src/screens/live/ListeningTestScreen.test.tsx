@@ -141,6 +141,33 @@ it("scores a set test by points", async () => {
   expect(screen.getByRole("button", { name: "2번 2점" })).toBeTruthy();
 });
 
+it("scores a dictation word by word, and prints a shared instruction once", async () => {
+  const line = (text: string) => ({ plays: 2, lines: [{ speaker: "여자", text, en: "" }], cast });
+  const row = { format: "short", prompt: "{}", choices: [], accept: [[]], explanation: why };
+  const test = parseTest({
+    id: "jcj-test-03",
+    title: "듣기 시험 3",
+    pointsEach: 4,
+    sets: [
+      { section: "listening", instruction: "쓰세요.", audio: line("비가 와요."), questions: [{ ...row, no: 1, answer: ["비가"] }] },
+      { section: "listening", instruction: "", audio: line("눈이 와요."), questions: [{ ...row, no: 2, answer: ["눈이 와요."], points: 6, dictation: true }] },
+    ],
+  });
+  vi.mocked(teacherApi.listeningTest).mockResolvedValue({ test, audio: {} });
+  open("/teach/test/jcj-test-03");
+  fireEvent.click(await screen.findByRole("button", { name: "2번" }));
+  expect(screen.getByText("[2] 쓰세요.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "정답 보기" }));
+  fireEvent.click(within(screen.getByRole("group", { name: "눈이 채점" })).getByText("맞음"));
+  fireEvent.click(within(screen.getByRole("group", { name: "와요. 채점" })).getByText("틀림"));
+  expect(screen.getByText("3 / 10점")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "시험지" }));
+  const paper = screen.getByRole("article", { name: "시험지" }).textContent ?? "";
+  expect(paper).toContain("다만 2번은 6점이에요.");
+  expect(paper).toContain("[1~2] 쓰세요. (두 번 들려줍니다.)");
+  expect(paper.split("쓰세요.").length).toBe(2);
+});
+
 it("keeps answers and the script off the set test paper", async () => {
   vi.mocked(teacherApi.listeningTest).mockResolvedValue({ test: sets, audio: {} });
   open("/teach/test/jcj-test-02?view=paper");

@@ -7,9 +7,9 @@ import { useClipPlayer } from "./useClipPlayer";
 const CIRCLED = ["①", "②", "③", "④", "⑤"];
 const PLAYS = ["", "한", "두", "세"];
 
-const rangeOf = (set: TestSet) => {
+const rangeOf = (set: TestSet, end: TestSet = set) => {
   const first = set.questions[0]!.no;
-  const last = set.questions.at(-1)!.no;
+  const last = end.questions.at(-1)!.no;
   return first === last ? `${first}` : `${first}~${last}`;
 };
 
@@ -25,7 +25,7 @@ function answerText(question: SetQuestion): string {
 const fillsOf = (question: SetQuestion): string[] => (question.format === "choice" ? [pickedChoice(question)] : question.answers);
 
 /** 빈칸({})이 든 글. fills가 있으면 빈칸에 정답을 넣는다. 빈칸 뒤 조사와 문장부호는 줄이 바뀌어도 붙어 있게 한다. */
-function Filled({ text, fills }: { text: string; fills: string[] | null }) {
+function Filled({ text, fills, wide = false }: { text: string; fills: string[] | null; wide?: boolean }) {
   const [head, ...rest] = text.split("{}");
   return (
     <>
@@ -34,11 +34,11 @@ function Filled({ text, fills }: { text: string; fills: string[] | null }) {
         const attached = /^\S+/.exec(piece)?.[0] ?? "";
         return (
           <span key={index}>
-            <span className="lt-keep">
+            <span className={wide ? undefined : "lt-keep"}>
               {fills ? (
                 <strong className="lt-answer">{fills[index]}</strong>
               ) : (
-                <span className="lt-blank">
+                <span className={wide ? "lt-blank is-wide" : "lt-blank"}>
                   <span className="visually-hidden">빈칸</span>
                 </span>
               )}
@@ -167,7 +167,7 @@ export function SetPlayView({ test, audio }: { test: SetTest; audio: Record<stri
   const open = shown.has(no);
   const scriptOpen = scripts.has(set);
   const parts = scoredParts(question);
-  const each = test.pointsEach / parts;
+  const each = question.points / parts.length;
   const score = Object.values(points).reduce((sum, value) => sum + value, 0);
   const needed = test.sets.flatMap((row) => [
     ...(row.audio ? [row.audio.clip] : []),
@@ -179,7 +179,7 @@ export function SetPlayView({ test, audio }: { test: SetTest; audio: Record<stri
   /** 칸을 모두 채점한 문항의 점수. 덜 했으면 null */
   const scoreOf = (row: SetQuestion): number | null => {
     let sum = 0;
-    for (let part = 0; part < scoredParts(row); part += 1) {
+    for (let part = 0; part < scoredParts(row).length; part += 1) {
       const value = points[`${row.no}-${part}`];
       if (value === undefined) return null;
       sum += value;
@@ -237,7 +237,7 @@ export function SetPlayView({ test, audio }: { test: SetTest; audio: Record<stri
                     <button
                       key={row.no}
                       type="button"
-                      className={got === null ? undefined : got === test.pointsEach ? "is-right" : "is-wrong"}
+                      className={got === null ? undefined : got === row.points ? "is-right" : "is-wrong"}
                       aria-current={row.no === no ? "true" : undefined}
                       aria-label={`${row.no}번${got === null ? "" : ` ${got}점`}`}
                       onClick={() => go(row.no)}
@@ -270,9 +270,11 @@ export function SetPlayView({ test, audio }: { test: SetTest; audio: Record<stri
         ) : null}
         {set.passage ? <Passage text={set.passage.text} fills={inPassage && shown.has(inPassage.no) ? fillsOf(inPassage) : null} /> : null}
         <div className="ts-question">
-          <h3 id="lt-item-title">{no}번</h3>
+          <h3 id="lt-item-title">
+            {no}번{question.points === test.pointsEach ? null : <span className="tc-label"> {question.points}점</span>}
+          </h3>
           <p className="ts-text" lang="ko">
-            <Filled text={question.prompt} fills={open ? fillsOf(question) : null} />
+            <Filled text={question.prompt} fills={open ? fillsOf(question) : null} wide={question.dictation} />
           </p>
           <Choices question={question} shown={open} />
         </div>
@@ -302,7 +304,7 @@ export function SetPlayView({ test, audio }: { test: SetTest; audio: Record<stri
                 </div>
                 {question.rubric ? <p className="lt-explain">채점 기준: {question.rubric}</p> : null}
                 <div className="lt-mark" role="group" aria-label={`${no}번 점수`}>
-                  {Array.from({ length: test.pointsEach + 1 }, (_, value) => (
+                  {Array.from({ length: question.points + 1 }, (_, value) => (
                     <button key={value} type="button" aria-pressed={points[`${no}-0`] === value} onClick={() => give(0, value)}>
                       {value}점
                     </button>
@@ -310,13 +312,13 @@ export function SetPlayView({ test, audio }: { test: SetTest; audio: Record<stri
                 </div>
               </>
             ) : (
-              Array.from({ length: parts }, (_, part) => {
-                const answer = parts > 1 ? question.answers[part]! : answerText(question);
+              parts.map((own, part) => {
+                const answer = parts.length > 1 ? own : answerText(question);
                 const given = points[`${no}-${part}`];
                 return (
                   <div key={part} className="lt-mark" role="group" aria-label={`${answer} 채점`}>
                     <strong>{answer}</strong>
-                    {question.accept[part]?.length ? <span className="tc-label">이것도 맞아요: {question.accept[part]!.join(", ")}</span> : null}
+                    {!question.dictation && question.accept[part]?.length ? <span className="tc-label">이것도 맞아요: {question.accept[part]!.join(", ")}</span> : null}
                     <button type="button" aria-pressed={given === each} onClick={() => give(part, each)}>
                       맞음
                     </button>
@@ -349,7 +351,7 @@ export function SetPlayView({ test, audio }: { test: SetTest; audio: Record<stri
         </button>
         <p aria-live="polite">
           <strong>
-            {score} / {test.pointsEach * test.questionCount}점
+            {score} / {test.totalPoints}점
           </strong>{" "}
           · 채점한 문항 {scoredCount}개
         </p>
@@ -394,6 +396,13 @@ function AnswerSpace({ question }: { question: SetQuestion }) {
 }
 
 export function SetPaper({ test }: { test: SetTest }) {
+  const special = test.sets.flatMap((set) => set.questions).filter((question) => question.points !== test.pointsEach);
+  /** 이 지시문이 이어지는 마지막 묶음 */
+  const endOf = (index: number) => {
+    let end = index;
+    while (test.sets[end + 1]?.continued) end += 1;
+    return test.sets[end]!;
+  };
   return (
     <article className="lt-paper ts-paper" aria-label="시험지">
       <header>
@@ -401,28 +410,34 @@ export function SetPaper({ test }: { test: SetTest }) {
         <p className="lt-paper-fields">
           <span>이름</span>
           <span>날짜</span>
-          <span className="lt-paper-score">점수 &emsp;&emsp; / {test.pointsEach * test.questionCount}</span>
+          <span className="lt-paper-score">점수 &emsp;&emsp; / {test.totalPoints}</span>
         </p>
         <p className="ts-guide">
-          모두 {test.questionCount}문항이고 한 문항에 {test.pointsEach}점이에요.{test.minutes ? ` 시험 시간은 ${test.minutes}분이에요.` : ""}
+          모두 {test.questionCount}문항이고 한 문항에 {test.pointsEach}점이에요.
+          {special.length > 0 ? ` 다만 ${special.map((question) => `${question.no}번은 ${question.points}점`).join(", ")}이에요.` : ""}
+          {test.minutes ? ` 시험 시간은 ${test.minutes}분이에요.` : ""}
         </p>
       </header>
       {test.sets.map((set, index) => (
         <section key={index}>
           {set.listening !== test.sets[index - 1]?.listening ? <h3 className="ts-part">{set.listening ? "듣기" : "읽기·쓰기"}</h3> : null}
-          <div className="ts-first">
-            <h3>
-              [{rangeOf(set)}] {set.instruction}
-              {set.audio ? ` (${PLAYS[set.audio.plays] ?? set.audio.plays} 번 들려줍니다.)` : ""}
-            </h3>
-            {set.passage ? <Passage text={set.passage.text} /> : null}
-          </div>
+          {set.continued && !set.passage ? null : (
+            <div className="ts-first">
+              {set.continued ? null : (
+                <h3>
+                  [{rangeOf(set, endOf(index))}] {set.instruction}
+                  {set.audio ? ` (${PLAYS[set.audio.plays] ?? set.audio.plays} 번 들려줍니다.)` : ""}
+                </h3>
+              )}
+              {set.passage ? <Passage text={set.passage.text} /> : null}
+            </div>
+          )}
           {set.questions.map((question) => (
             <div key={question.no} className="ts-item">
               <b className="lt-paper-no">{question.no}</b>
               <div>
                 <p className="ts-text" lang="ko">
-                  <Filled text={question.prompt} fills={null} />
+                  <Filled text={question.prompt} fills={null} wide={question.dictation} />
                 </p>
                 <Choices question={question} shown={false} />
                 <AnswerSpace question={question} />
@@ -474,7 +489,7 @@ export function SetAnswerSheet({ test, english, notes }: { test: SetTest; englis
               <b className="lt-paper-no">{question.no}</b>
               <div>
                 <p className="ts-text" lang="ko">
-                  <Filled text={question.prompt} fills={fillsOf(question)} />
+                  <Filled text={question.prompt} fills={fillsOf(question)} wide={question.dictation} />
                 </p>
                 {question.format === "write" ? (
                   <>

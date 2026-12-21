@@ -390,7 +390,7 @@ function TestScreen({ id }: { id: string }) {
           <h2 className="tc-title">{test.title}</h2>
           <p className="tc-label">
             {test.kind === "sets"
-              ? `${test.questionCount}문항${test.minutes ? ` · 약 ${test.minutes}분` : ""} · ${test.pointsEach * test.questionCount}점 만점`
+              ? `${test.questionCount}문항${test.minutes ? ` · 약 ${test.minutes}분` : ""} · ${test.totalPoints}점 만점`
               : `${test.items.length}문항 · 적을 답 ${test.answerCount}개`}
           </p>
         </div>

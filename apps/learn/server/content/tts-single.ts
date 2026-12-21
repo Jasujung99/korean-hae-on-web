@@ -86,13 +86,17 @@ export type SingleTtsResult =
     };
 
 /** 대본(한 사람 또는 두 사람의 대화)을 한 번에 만드는 요청. 말하는 사람마다 목소리와 말투를 따로 준다. */
-export function buildScriptRequestBody(lines: { speaker: string; text: string }[], cast: Record<string, { voice: string; style: string }>) {
+export function buildScriptRequestBody(
+  lines: { speaker: string; text: string }[],
+  cast: Record<string, { voice: string; style: string }>,
+  model = FLASH_TTS_MODEL,
+) {
   const names = [...new Set(lines.map((line) => line.speaker))];
   if (names.length === 0 || names.length > 2 || names.some((name) => !cast[name]?.voice)) throw new Error("cast must cover one or two speakers");
   const solo = names.length === 1;
   const label = (name: string) => `speaker${names.indexOf(name) + 1}`;
   return {
-    model: FLASH_TTS_MODEL,
+    model,
     input: [
       {
         type: "user_input",
