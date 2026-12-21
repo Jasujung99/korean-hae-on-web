@@ -1,8 +1,12 @@
 // 듣기 시험(빈칸 받아쓰기) 파일 모양과 변환. 문제와 정답은 공개 저장소에 두지 않고 음원 저장소(R2)의 tests/ 아래에만 둔다.
 // node:* 모듈을 쓰지 않는다.
+import { ListeningTestError } from "./test-error.ts";
+import { parseSetTest, setTestClips, type SetTest } from "./test-sets.ts";
 
-/** 교사 화면에서 열 수 있는 시험. 파일은 tests/<id>.json, 음원 목록은 tests/<id>.audio.json */
-export const LISTENING_TEST_IDS = ["jcj-dictation-01"] as const;
+export { ListeningTestError };
+
+/** 교사 화면에서 열 수 있는 시험(목록에 보이는 순서). 파일은 tests/<id>.json, 음원 목록은 tests/<id>.audio.json */
+export const LISTENING_TEST_IDS = ["jcj-test-02", "jcj-dictation-01"] as const;
 
 export type ListeningTestType = "single" | "multi" | "shared";
 export type TestSpeaker = "A" | "B" | null;
@@ -31,12 +35,11 @@ export type TestItem = {
   en: string;
 };
 
-export type ListeningTest = { id: string; title: string; items: TestItem[]; answerCount: number };
+export type ListeningTest = { kind: "dictation"; id: string; title: string; items: TestItem[]; answerCount: number };
+export type AnyTest = ListeningTest | SetTest;
 
 /** 음원 목록 파일: 어떤 글로 만든 음원인지 함께 적어, 문장을 고친 뒤에는 옛 음원을 쓰지 않는다. */
 export type TestClips = Record<string, { key: string; text: string }>;
-
-export class ListeningTestError extends Error {}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -108,12 +111,22 @@ export function parseListeningTest(raw: unknown): ListeningTest {
   }
   const items = raw.items.map(parseItem);
   return {
+    kind: "dictation",
     id: textOf(raw.id),
     title: textOf(raw.title),
     items,
     answerCount: items.reduce((sum, item) => sum + item.answers.length, 0),
   };
 }
+
+/** 두 가지 시험 파일을 모양에 맞게 읽는다. */
+export const parseTest = (raw: unknown): AnyTest => (isRecord(raw) && Array.isArray(raw.sets) ? parseSetTest(raw) : parseListeningTest(raw));
+
+/** 시험에 필요한 음원과 그 글 */
+export const testClips = (test: AnyTest): { clip: string; text: string }[] =>
+  test.kind === "sets"
+    ? setTestClips(test)
+    : test.items.flatMap((item) => item.sentences.map((sentence) => ({ clip: sentence.clip, text: sentence.spoken })));
 
 export function parseTestClips(raw: unknown): TestClips {
   const out: TestClips = {};

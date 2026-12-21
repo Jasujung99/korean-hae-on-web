@@ -145,15 +145,17 @@ npm run tts:batch -- --voice Iapetus --ids "word-Stage1-1871-모자,sentence-Sta
 
 본사이트와 배포는 이 패키지를 설치하지 않습니다. 루트에서 `npm ci` 또는 `npm run build`를 실행해도 여기 의존성과 `apps/learn/dist`는 루트 `dist/`에 들어가지 않습니다. 이유는 [ADR 0001](docs/adr/0001-node-hono-vite.md)에 있습니다.
 
-## 듣기 시험 (교사 `/teach/test`)
+## 시험 (교사 `/teach/test`)
 
-빈칸 받아쓰기 시험을 들려주고 채점하는 화면, A4 시험지, 정답·해설지입니다. 정답·해설지는 영어와 선생님용 설명을 넣거나 빼고 출력할 수 있습니다. 학습자는 종이에 답을 쓰고, 맞음·틀림 표시는 화면에만 있으며 저장하지 않습니다.
+목록에서 시험을 고르면(`/teach/test/:id`) 시험을 들려주고 채점하는 화면, A4 시험지, 정답·해설지입니다. 정답·해설지는 영어와 선생님용 설명을 넣거나 빼고 출력할 수 있습니다. 학습자는 종이에 답을 쓰고, 맞음·틀림 표시는 화면에만 있으며 저장하지 않습니다.
 
-**문제와 정답 파일은 커밋하지 않습니다.** 이 저장소는 공개이므로, 문제·정답·음원은 R2(`haeon-sori-audio`)의 `tests/` 아래에만 두고 교사 로그인 뒤에만 내려 줍니다. 파일 모양은 `content/listening-test.ts`가 검사합니다.
+**문제와 정답 파일은 커밋하지 않습니다.** 이 저장소는 공개이므로, 문제·정답·음원은 R2(`haeon-sori-audio`)의 `tests/` 아래에만 두고 교사 로그인 뒤에만 내려 줍니다. 파일 모양은 두 가지입니다. 빈칸 받아쓰기(`items`)는 `content/listening-test.ts`가, 듣기 대화·안내문과 고르기·짝짓기·순서·쓰기 문항(`sets`)은 `content/test-sets.ts`가 검사합니다. 새 시험은 `LISTENING_TEST_IDS`에 id를 넣고 파일을 올려야 목록에 나옵니다.
+
+묶음 시험의 목소리와 말투는 시험 파일의 `audio.cast`에 말하는 사람마다 적습니다. 대화는 두 사람을 한 번에 만듭니다.
 
 ```sh
 npm run test:audio -- <시험.json>            # 만든 음원 수만 보기
-npm run test:audio -- <시험.json> --make     # 없는 음원 만들기(문장마다 요청 1건)
+npm run test:audio -- <시험.json> --make     # 없는 음원 만들기(문장이나 대본마다 요청 1건)
 npm run test:audio -- <시험.json> --upload   # m4a로 바꿔 문제 파일과 함께 올리기
 ```
 

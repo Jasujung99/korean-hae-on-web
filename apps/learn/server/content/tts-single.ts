@@ -85,6 +85,33 @@ export type SingleTtsResult =
       message: string;
     };
 
+/** 대본(한 사람 또는 두 사람의 대화)을 한 번에 만드는 요청. 말하는 사람마다 목소리와 말투를 따로 준다. */
+export function buildScriptRequestBody(lines: { speaker: string; text: string }[], cast: Record<string, { voice: string; style: string }>) {
+  const names = [...new Set(lines.map((line) => line.speaker))];
+  if (names.length === 0 || names.length > 2 || names.some((name) => !cast[name]?.voice)) throw new Error("cast must cover one or two speakers");
+  const solo = names.length === 1;
+  const label = (name: string) => `speaker${names.indexOf(name) + 1}`;
+  return {
+    model: FLASH_TTS_MODEL,
+    input: [
+      {
+        type: "user_input",
+        content: lines.map((line) => ({
+          type: "text",
+          text: line.text,
+          annotations: [{ type: "speech_metadata", ...(solo ? {} : { speaker: label(line.speaker) }), style: cast[line.speaker]!.style }],
+        })),
+      },
+    ],
+    response_format: { type: "audio" },
+    generation_config: {
+      speech_config: solo
+        ? [{ voice: cast[names[0]!]!.voice }]
+        : { speakers: names.map((name) => ({ speaker: label(name), voice: cast[name]!.voice })) },
+    },
+  };
+}
+
 export async function generateSingleTts(input: {
   text: string;
   /** 단어만: 글자 대신 보낼 실제 발음 */
@@ -101,13 +128,33 @@ export async function generateSingleTts(input: {
     kind: input.kind,
     voiceKey: input.voiceKey,
   });
-  const fetcher = input.fetcher ?? fetch;
+  const result = await requestTts(body, input.apiKey, input.fetcher);
+  if (!result.ok) return result;
+  return {
+    ...result,
+    mime: "audio/wav",
+    model: FLASH_TTS_MODEL,
+    stylePrompt,
+    settings: {
+      requestStyle: "interactions",
+      method: SINGLE_TTS_METHOD,
+      stylePrompt,
+      ...(input.reading ? { reading: input.reading } : {}),
+    },
+  };
+}
 
+/** 요청을 보내고 WAV로 바꾼다. 실패는 화면에 보일 문구와 함께 돌려준다. */
+export async function requestTts(
+  body: unknown,
+  apiKey: string,
+  fetcher: typeof fetch = fetch,
+): Promise<{ ok: true; bytes: Uint8Array; durationMs: number | null; sha256: string } | Extract<SingleTtsResult, { ok: false }>> {
   let response: Response;
   try {
     response = await fetcher(interactionsEndpoint(), {
       method: "POST",
-      headers: authHeaders(input.apiKey),
+      headers: authHeaders(apiKey),
       body: JSON.stringify(body),
     });
   } catch {
@@ -187,16 +234,7 @@ export async function generateSingleTts(input: {
   return {
     ok: true,
     bytes: normalized.bytes,
-    mime: normalized.mime,
     durationMs,
     sha256,
-    model: FLASH_TTS_MODEL,
-    stylePrompt,
-    settings: {
-      requestStyle: "interactions",
-      method: SINGLE_TTS_METHOD,
-      stylePrompt,
-      ...(input.reading ? { reading: input.reading } : {}),
-    },
   };
 }
