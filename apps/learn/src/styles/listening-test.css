@@ -1,4 +1,4 @@
-/* 듣기 시험(ListeningTestScreen.tsx): 듣고 채점하기와 A4 시험지. 접두사 lt-. 색은 해온 토큰만 쓴다. */
+/* 듣기 시험(ListeningTestScreen.tsx): 듣고 채점하기, A4 시험지와 정답·해설지. 접두사 lt-. 색은 해온 토큰만 쓴다. */
 
 .lt,
 .lt-play {
@@ -260,7 +260,82 @@
   border-bottom: 1px solid #000;
 }
 
+/* ---- 정답·해설지 ---- */
+.lt-print-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+}
+
+.lt-print-options label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.lt-print-options input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--olive);
+}
+
+.lt-key {
+  font-size: 10pt;
+  line-height: 1.6;
+}
+
+.lt-key .lt-key-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-bottom: 7mm;
+  border-top: 1px solid #000;
+}
+
+.lt-key .lt-key-list li {
+  grid-template-columns: 7mm minmax(0, 1fr);
+  margin: 0;
+  padding: 1.5mm 0;
+  border-bottom: 1px solid #bbb;
+}
+
+.lt-key .lt-key-items li {
+  grid-template-columns: 8mm minmax(0, 1fr);
+  margin-bottom: 5mm;
+}
+
+.lt-key-sentence {
+  margin-bottom: 1.5mm;
+}
+
+.lt-key .lt-sentence {
+  font-size: 11pt;
+}
+
+.lt-key .lt-answer {
+  color: #000;
+  text-underline-offset: 3px;
+}
+
+.lt-key-en {
+  color: #444;
+  font-size: 9pt;
+}
+
+.lt-key-note {
+  margin-top: 1.5mm !important;
+  padding-left: 3mm;
+  border-left: 1px solid #888;
+  font-size: 9pt;
+}
+
 @media (max-width: 640px) {
+  .lt-key .lt-key-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .lt-card {
     padding: var(--space-4);
   }

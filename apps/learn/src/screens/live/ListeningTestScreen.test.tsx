@@ -49,3 +49,17 @@ it("prints a paper without answers", async () => {
   for (const secret of ["하나", "둘 ", "셋", "해설", "first line", "메모"]) expect(paper).not.toContain(secret);
   expect(paper).toContain("말고");
 });
+
+it("prints answers with explanations, and teacher notes only when chosen", async () => {
+  render(<MemoryRouter><ListeningTestScreen /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: "정답·해설지" }));
+  const sheet = () => screen.getByRole("article", { name: "정답·해설지" }).textContent ?? "";
+  for (const text of ["하나 / 둘", "하나 말고 둘.", "셋도.", "해설 글", "first line", "why"]) expect(sheet()).toContain(text);
+  expect(sheet()).not.toContain("메모");
+
+  fireEvent.click(screen.getByLabelText("선생님용 설명"));
+  expect(sheet()).toContain("메모");
+  fireEvent.click(screen.getByLabelText("영어 번역과 해설"));
+  for (const text of ["first line", "why"]) expect(sheet()).not.toContain(text);
+  expect(sheet()).toContain("해설 글");
+});
