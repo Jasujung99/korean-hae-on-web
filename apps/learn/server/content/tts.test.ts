@@ -340,6 +340,48 @@ describe("inline single-item TTS generation, preview, draft review, and quota (s
     expect(approved.partnerDraftAudios).toEqual([]);
   });
 
+  it("marks a Stage 0 sound, makes it on screen with a flat reading, and shares marks with table words", async () => {
+    const sample = fakeWavBase64();
+    const kit = await createTtsTestKit({ fetcher: async () => interactionWavResponse(sample.base64) });
+    const load = async (group: string) =>
+      (await (await kit.teacher.request(`/api/teacher/content?group=${group}`)).json()) as TeacherContentView;
+    const listMarks = async () =>
+      ((await (await kit.teacher.request("/api/teacher/content/replace-marks")).json()) as { marks: Array<Record<string, unknown>> }).marks;
+
+    const aja = (await load("j_ch_jj")).stage0.find((row) => row.stimulus === "아자")!;
+    expect([aja.audioBase, aja.itemId]).toEqual(["pw-아자", null]);
+    const mark = { itemId: null, partnerWord: "pw-아자", kind: "word", exampleIndex: 1, voiceKey: "charon" };
+    expect((await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/replace-marks", mark)).status).toBe(200);
+    expect(await listMarks()).toEqual([{ ...mark, stage0: true, word: "아자", voiceName: "Charon" }]);
+    expect((await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/replace-marks", { ...mark, partnerWord: "pw-없음" })).status).toBe(404);
+    expect((await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/stage0/audio", { audioBase: "pw-없음", voice: "charon" })).status).toBe(404);
+    expect((await kit.sendJson(kit.anon, "POST", "/api/teacher/content/stage0/audio", { audioBase: "pw-아자", voice: "charon" })).status).toBe(401);
+
+    const gen = await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/stage0/audio", { audioBase: "pw-아자", voice: "charon" });
+    expect(gen.status).toBe(201);
+    const id = ((await gen.json()) as { asset: { id: string } }).asset.id;
+    expect(await kit.contentRepo.getAudioAsset(id)).toMatchObject({
+      audioId: "pw-아자--charon",
+      itemId: null,
+      kind: "pseudo",
+      text: "아자",
+      status: "draft",
+      stylePrompt: FLAT_READING_STYLE,
+    });
+    expect(await listMarks()).toEqual([]);
+    expect((await load("j_ch_jj")).stage0DraftAudios?.find((row) => row.assetId === id)?.stage0Base).toBe("pw-아자");
+    await kit.sendJson(kit.teacher, "POST", `/api/teacher/content/audio/${id}/approve`, {});
+    expect((await load("j_ch_jj")).stage0.find((row) => row.stimulus === "아자")?.audio.charon?.state).toBe("approved");
+
+    // 단어표에 있는 낱말은 그 단어를 가리켜서, 단어 칸과 표시·음원을 함께 쓴다.
+    const sss = await load("s_ss");
+    const shared = sss.stage0.find((row) => row.itemId)!;
+    const item = sss.stages.flatMap((stage) => stage.items).find((row) => row.id === shared.itemId)!;
+    expect(item.word).toBe(shared.stimulus);
+    expect(shared.audio.erinome?.audioId).toBe(item.wordAudio.erinome?.audioId);
+    expect((await kit.sendJson(kit.teacher, "POST", "/api/teacher/content/stage0/audio", { audioBase: shared.audioBase, voice: "charon" })).status).toBe(404);
+  });
+
   it("enforces the 100/day quota before calling fetch and records failed attempts without leaking keys", async () => {
     let fetchCalls = 0;
     const kit = await createTtsTestKit({

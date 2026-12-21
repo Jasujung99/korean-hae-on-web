@@ -361,6 +361,56 @@ describe("teacher navigation and read-only content ops screen", () => {
     });
   });
 
+  it("marks a Stage 0 sound for replacement and makes it", async () => {
+    const view = makeContentView("j_ch_jj");
+    view.writable = true;
+    view.ttsReady = true;
+    view.stage0[0]!.audioBase = "pw-아자";
+    view.stage0[0]!.itemId = null;
+    let marks: Array<Record<string, unknown>> = [];
+    const calls: Array<{ method: string; path: string; body?: unknown }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(typeof input === "string" ? input : input.toString(), "http://127.0.0.1:4174");
+        const method = (init?.method ?? "GET").toUpperCase();
+        const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined;
+        calls.push({ method, path: url.pathname, body });
+        const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
+        if (url.pathname === "/api/me") return reply({ error: "not_connected" }, 401);
+        if (url.pathname === "/api/teacher/learners") return reply(teacherView);
+        if (url.pathname === "/api/teacher/content/usage") return reply(usageView);
+        if (url.pathname === "/api/teacher/content") return reply(view);
+        if (url.pathname === "/api/teacher/content/replace-marks" && method === "GET") return reply({ marks });
+        if (url.pathname === "/api/teacher/content/replace-marks") {
+          marks = [{ ...body, stage0: true, word: "아자", voiceName: "Erinome" }];
+          return reply({ ok: true });
+        }
+        if (url.pathname === "/api/teacher/content/stage0/audio") {
+          marks = [];
+          return reply({ asset: { id: "s9", audioId: "pw-아자--erinome", status: "draft", durationMs: 500, playUrl: "/x" }, usage: usageView }, 201);
+        }
+        return reply({ error: "not_found" }, 404);
+      }),
+    );
+
+    renderTeacher("/teach/content");
+    fireEvent.click(await screen.findByRole("button", { name: "Erinome 아자 교체 표시" }));
+    expect(screen.getByRole("region", { name: "교체 예정 음성" })).toHaveTextContent("아자 E");
+    expect(calls.find((c) => c.method === "POST" && c.path === "/api/teacher/content/replace-marks")?.body).toEqual({
+      itemId: null,
+      partnerWord: "pw-아자",
+      kind: "word",
+      exampleIndex: 1,
+      voiceKey: "erinome",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Erinome 아자 지금 다시 만들기" }));
+    await vi.waitFor(() => {
+      expect(calls.find((c) => c.path === "/api/teacher/content/stage0/audio")?.body).toEqual({ audioBase: "pw-아자", voice: "erinome" });
+      expect(screen.queryByRole("region", { name: "교체 예정 음성" })).toBeNull();
+    });
+  });
+
   it("marks an approved sound for replacement, makes all marked ones, and compares the draft with the old sound", async () => {
     const view = makeContentView("j_ch_jj");
     view.writable = true;
