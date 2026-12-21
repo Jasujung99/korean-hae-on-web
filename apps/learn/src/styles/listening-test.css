@@ -116,6 +116,10 @@
   line-height: 1.5;
 }
 
+.lt-blank.is-wide {
+  width: min(100%, 24em);
+}
+
 .lt-answer {
   color: var(--olive);
   text-decoration: underline;
@@ -247,6 +251,11 @@
 .lt-paper .lt-blank {
   min-width: 26mm;
   border-bottom-width: 1px;
+}
+
+.lt-paper .lt-blank.is-wide {
+  width: min(100%, 120mm);
+  line-height: 2.4;
 }
 
 .lt-paper .lt-paper-shared .lt-blank {
@@ -553,6 +562,7 @@
 
 .ts-paper.lt-key .lt-key-list {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 3mm;
 }
 
 .ts-paper .ts-passage {

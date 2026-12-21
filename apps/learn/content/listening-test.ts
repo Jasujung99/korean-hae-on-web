@@ -6,7 +6,7 @@ import { parseSetTest, setTestClips, type SetTest } from "./test-sets.ts";
 export { ListeningTestError };
 
 /** 교사 화면에서 열 수 있는 시험(목록에 보이는 순서). 파일은 tests/<id>.json, 음원 목록은 tests/<id>.audio.json */
-export const LISTENING_TEST_IDS = ["jcj-test-02", "jcj-dictation-01"] as const;
+export const LISTENING_TEST_IDS = ["jcj-test-03", "jcj-test-02", "jcj-dictation-01"] as const;
 
 export type ListeningTestType = "single" | "multi" | "shared";
 export type TestSpeaker = "A" | "B" | null;

@@ -101,12 +101,23 @@ describe("set tests", () => {
     }
   });
 
+  it("adds up points per question and carries an empty instruction on", () => {
+    const raw = file({ dictation: true, points: 6 });
+    const [first, second] = raw.sets;
+    const test = parseTest({ ...raw, sets: [{ ...first, instruction: "들으세요." }, { ...second, instruction: "" }] });
+    if (test.kind !== "sets") throw new Error("not a set test");
+    expect(test.totalPoints).toBe(10);
+    expect(test.sets.map((set) => [set.instruction, set.continued])).toEqual([["들으세요.", false], ["들으세요.", true]]);
+    expect(() => parseTest(file({ points: 0 }))).toThrow(ListeningTestError);
+  });
+
   it("gives each speaker a voice, and one speaker the plain request", () => {
     const talk = buildScriptRequestBody(lines, cast);
     expect(talk.generation_config.speech_config).toEqual({
       speakers: [{ speaker: "speaker1", voice: "Achird" }, { speaker: "speaker2", voice: "Leda" }],
     });
     expect(talk.input[0]!.content[1]!.annotations).toEqual([{ type: "speech_metadata", speaker: "speaker2", style: "calm" }]);
+    expect([talk.model, buildScriptRequestBody(lines, cast, "other-tts").model]).toEqual(["gemini-3.8-flash-tts", "other-tts"]);
     expect(buildScriptRequestBody([lines[1]!], cast).generation_config.speech_config).toEqual([{ voice: "Leda" }]);
   });
 

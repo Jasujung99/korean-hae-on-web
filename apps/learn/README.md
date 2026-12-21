@@ -151,7 +151,9 @@ npm run tts:batch -- --voice Iapetus --ids "word-Stage1-1871-모자,sentence-Sta
 
 **문제와 정답 파일은 커밋하지 않습니다.** 이 저장소는 공개이므로, 문제·정답·음원은 R2(`haeon-sori-audio`)의 `tests/` 아래에만 두고 교사 로그인 뒤에만 내려 줍니다. 파일 모양은 두 가지입니다. 빈칸 받아쓰기(`items`)는 `content/listening-test.ts`가, 듣기 대화·안내문과 고르기·짝짓기·순서·쓰기 문항(`sets`)은 `content/test-sets.ts`가 검사합니다. 새 시험은 `LISTENING_TEST_IDS`에 id를 넣고 파일을 올려야 목록에 나옵니다.
 
-묶음 시험의 목소리와 말투는 시험 파일의 `audio.cast`에 말하는 사람마다 적습니다. 대화는 두 사람을 한 번에 만듭니다.
+배점은 `pointsEach`이고, 문항에 `points`가 있으면 그 점수를 씁니다. `dictation: true`인 빈칸 문항은 어절마다 채점하고 시험지에 긴 줄을 줍니다. 묶음의 `instruction`을 비우면 앞 지시문이 이어지고 시험지에는 한 번만 나옵니다.
+
+묶음 시험의 목소리와 말투는 시험 파일의 `audio.cast`에 말하는 사람마다 적습니다. 대화는 두 사람을 한 번에 만듭니다. `audio.model`을 적으면 기본 모델 대신 그 모델로 만듭니다.
 
 ```sh
 npm run test:audio -- <시험.json>            # 만든 음원 수만 보기

@@ -34,7 +34,7 @@ type Clip = { clip: string; spoken: string; voice: string; recipe: string; make:
 function clipsOf(source: AnyTest): Clip[] {
   if (source.kind === "sets") {
     return setTestClips(source).map((row) => {
-      const body = buildScriptRequestBody(row.lines, row.cast);
+      const body = buildScriptRequestBody(row.lines, row.cast, row.model);
       const voice = [...new Set(row.lines.map((line) => row.cast[line.speaker]!.voice))].join("+");
       return { clip: row.clip, spoken: row.text, voice, recipe: JSON.stringify(body), make: (apiKey) => requestTts(body, apiKey) };
     });
