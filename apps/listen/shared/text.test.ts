@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countChars, cutToChars, firstSentence, monthKey, nextMonthStart, PART_MAX, splitParts } from "./text.ts";
+import { countChars, cutToChars, firstSentence, LONE_SURROGATE, monthKey, nextMonthStart, PART_MAX, splitParts } from "./text.ts";
 import { adjustWords, describeRecipe, parseRecipe } from "./voices.ts";
 
 const sentence = (n: number) => `${n}번째 문장은 이렇게 조금 길게 써서 나누기를 시험해 보는 글이에요.`;
@@ -93,5 +93,21 @@ describe("recipes", () => {
     const recipe = { g: 0, a: 1, s: 1, adj: [-1, 1, 0, 1] as [number, number, number, number] };
     expect(adjustWords(recipe)).toEqual(["조금 낮게", "조금 따뜻하게", "쉼 조금 넉넉히"]);
     expect(describeRecipe(recipe)).toBe("다정한 이야기 · 여성 · 30–40대 · 조금 낮게 · 조금 따뜻하게 · 쉼 조금 넉넉히");
+  });
+});
+
+describe("emoji at a cut", () => {
+  it("never splits an emoji in two, wherever the cut falls", () => {
+    for (const lead of ["", "가"]) {
+      const text = lead + "\u{1F600}".repeat(1500);
+      const parts = splitParts(text);
+      expect(parts.length).toBeGreaterThan(1);
+      expect(parts.map((part) => part.text).join("").replaceAll(" ", "") === text).toBe(true);
+      for (const part of parts) expect(part.text.search(LONE_SURROGATE)).toBe(-1);
+      for (const max of [80, 81]) {
+        expect(firstSentence(text, max).search(LONE_SURROGATE)).toBe(-1);
+        expect(cutToChars(text, max).search(LONE_SURROGATE)).toBe(-1);
+      }
+    }
   });
 });

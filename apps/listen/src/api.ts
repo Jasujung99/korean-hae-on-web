@@ -2,6 +2,7 @@
 // 이 기기 연결은 서버가 HttpOnly 쿠키로 정한다. 화면은 쿠키를 읽거나 따로 저장하지 않는다.
 import { decodeBase64, parseInteractionAudio, parseWav, toWav } from "../shared/audio.ts";
 import type { Recipe, SavedVoice } from "../shared/voices.ts";
+import type { WorkDetail, WorkSummary } from "../shared/works.ts";
 import { analyzePcm, softenPcm } from "./player/breath.ts";
 
 export type MeView = {
@@ -32,6 +33,9 @@ export type ApiErrorCode =
   | "daily_total"
   | "paused"
   | "too_many_voices"
+  /** 작업 내역에서 지운 글(다른 기기에서도) */
+  | "work_gone"
+  | "too_many_works"
   | "failed";
 
 export class ApiError extends Error {
@@ -44,7 +48,7 @@ export class ApiError extends Error {
   }
 }
 
-const KNOWN: ApiErrorCode[] = ["not_connected", "invite_unavailable", "monthly_limit", "busy", "daily_limit", "monthly_total", "daily_total", "paused", "too_many_voices"];
+const KNOWN: ApiErrorCode[] = ["not_connected", "invite_unavailable", "monthly_limit", "busy", "daily_limit", "monthly_total", "daily_total", "paused", "too_many_voices", "work_gone", "too_many_works"];
 
 async function fail(response: Response): Promise<never> {
   let code: ApiErrorCode = "failed";
@@ -61,12 +65,16 @@ async function fail(response: Response): Promise<never> {
 }
 
 async function post(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+  return send(path, { "content-type": "application/json" }, JSON.stringify(body), signal);
+}
+
+async function send(path: string, headers: Record<string, string>, body: BodyInit, signal?: AbortSignal): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(path, {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
+      headers,
+      body,
       credentials: "same-origin",
       signal,
     });
@@ -83,6 +91,22 @@ function leftOf(response: Response): Left | null {
   const today = response.headers.get("x-listen-remaining-today");
   return month === null || today === null ? null : { month: Number(month), today: Number(today) };
 }
+
+async function get(path: string): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(path, { credentials: "same-origin" });
+  } catch {
+    throw new ApiError("failed", 0);
+  }
+  if (!response.ok) return fail(response);
+  return response;
+}
+
+const workUrl = (id: string) => `/api/works/${encodeURIComponent(id)}`;
+/** 받는 파일 주소. 만든 부분을 이은 MP3 하나와, 넣은 글 TXT */
+export const soundUrl = (id: string) => `${workUrl(id)}/sound`;
+export const textUrl = (id: string) => `${workUrl(id)}/text`;
 
 export const api = {
   async claim(token: string): Promise<MeView> {
@@ -104,15 +128,35 @@ export const api = {
     const response = await post("/api/sample", text ? { recipe, text } : { recipe }, signal);
     return { blob: await response.blob(), left: leftOf(response) };
   },
-  /** 한 부분을 만들어 WAV로 돌려준다. 숨소리는 '보통'으로 낮춘다. */
-  async speak(recipe: Recipe, text: string, signal?: AbortSignal): Promise<{ blob: Blob; seconds: number | null; left: Left | null }> {
-    const response = await post("/api/speak", { recipe, text }, signal);
+  /** 글을 작업 내역에 저장하고 번호를 받는다. */
+  async createWork(text: string, recipe: Recipe): Promise<string> {
+    return ((await (await post("/api/works", { text, recipe })).json()) as { work: { id: string } }).work.id;
+  },
+  async works(): Promise<WorkSummary[]> {
+    return ((await (await get("/api/works")).json()) as { works: WorkSummary[] }).works;
+  },
+  async work(id: string): Promise<WorkDetail> {
+    return ((await (await get(workUrl(id))).json()) as { work: WorkDetail }).work;
+  },
+  async deleteWork(id: string): Promise<void> {
+    await post(`${workUrl(id)}/delete`, {});
+  },
+  /** 보관한 한 부분(MP3) */
+  async part(id: string, index: number): Promise<Blob> {
+    return (await get(`${workUrl(id)}/parts/${index}`)).blob();
+  },
+  /** 만든 소리를 보관한다. ticket은 그 부분을 만들 때 받은 표 */
+  async keepPart(id: string, index: number, mp3: Uint8Array, ticket: string): Promise<void> {
+    await send(`${workUrl(id)}/parts/${index}`, { "content-type": "audio/mpeg", "x-listen-ticket": ticket }, mp3 as Uint8Array<ArrayBuffer>);
+  },
+  /** 저장한 글의 한 부분을 만들어 WAV로 돌려준다. 숨소리는 '보통'으로 낮춘다. */
+  async speak(id: string, index: number, recipe: Recipe): Promise<{ wav: Uint8Array; seconds: number | null; left: Left | null; ticket: string | null }> {
+    const response = await post("/api/speak", { work: id, index, recipe });
     const left = leftOf(response);
     let payload: unknown;
     try {
       payload = await response.json();
-    } catch (error) {
-      if (signal?.aborted) throw error;
+    } catch {
       throw new ApiError("failed", 200);
     }
     const audio = parseInteractionAudio(payload);
@@ -131,9 +175,10 @@ export const api = {
       }
     }
     return {
-      blob: new Blob([wav as Uint8Array<ArrayBuffer>], { type: "audio/wav" }),
+      wav,
       seconds: info ? info.samples / info.sampleRate : null,
       left,
+      ticket: response.headers.get("x-listen-ticket"),
     };
   },
 };

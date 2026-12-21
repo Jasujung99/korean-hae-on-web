@@ -1457,7 +1457,7 @@ function PersonCard({
           <p>
             <b>{name}</b> 님의 해온 듣기 링크를 끊을까요?
           </p>
-          <p className="ppl-ask-note">이 링크로는 더 못 들어요. 쓴 양과 저장한 목소리는 남고, 나눠 준 몫은 돌아와요. 카드에서 다시 열 수 있어요.</p>
+          <p className="ppl-ask-note">이 링크로는 더 못 들어요. 쓴 양과 저장한 목소리는 남고, 나눠 준 몫은 돌아와요. 카드에서 다시 열 수 있어요. 30일 안에 다시 열지 않으면 만든 글과 소리가 지워져요.</p>
         </Ask>
       ) : null}
       {panel === "archive" ? (

@@ -12,7 +12,7 @@ LISTEN_APP_ORIGIN = "https://listen.haeonkorean.com"
 LISTEN_EXTRA_ORIGINS = "https://haeon-listen.pages.dev"
 LISTEN_DB_URL = "https://cryirvqcpgcdmaupyllq.supabase.co"
 
-# 맛보기 소리 캐시. 사용자 글로 만든 소리는 저장하지 않는다.
+# 맛보기 소리 캐시(samples/)와 작업 내역의 소리(works/, 학습자가 지울 때까지)
 [[r2_buckets]]
 binding = "SAMPLES"
 bucket_name = "haeon-listen-audio"

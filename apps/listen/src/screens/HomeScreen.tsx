@@ -28,6 +28,7 @@ export function HomeScreen(props: {
   onPickSaved: (voice: SavedVoice) => void;
   onOpenPicker: () => void;
   onListen: (text: string) => void;
+  onHistory: () => void;
 }) {
   const { me, text, voice, sample } = props;
   const area = useRef<HTMLTextAreaElement>(null);
@@ -66,6 +67,9 @@ export function HomeScreen(props: {
           <br />
           이어서 들려줘요.
         </span>
+        <button type="button" className="ls-pill is-strong" onClick={props.onHistory}>
+          작업 내역
+        </button>
       </Header>
       <main className="ls-home">
         <section className="ls-home-main">
@@ -200,9 +204,13 @@ export function HomeScreen(props: {
             )}
             <p className="ls-foot">
               <span className="ls-pc">
-                오늘 {number(me.remainingToday)}번, 이번 달 {number(me.remaining)}자 남았어요 · 글은 소리를 만드는 데만 쓰고 남기지 않아요.
+                오늘 {number(me.remainingToday)}번, 이번 달 {number(me.remaining)}자 남았어요.
               </span>
-              <span className="ls-mo">오늘 {number(me.remainingToday)}번 · 이번 달 {number(me.remaining)}자 남음 · 글은 남기지 않아요.</span>
+              <span className="ls-mo">
+                오늘 {number(me.remainingToday)}번 · 이번 달 {number(me.remaining)}자 남음
+              </span>
+              <br />
+              만든 글과 소리는 지울 때까지 작업 내역에 있어요.
             </p>
           </div>
         </aside>

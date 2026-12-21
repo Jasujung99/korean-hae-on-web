@@ -3,6 +3,7 @@
 //   소리 앱(교사 화면)이 링크를 만들고 이 앱이 확인하므로, 두 앱이 비밀값을 나누지 않도록 HMAC 대신 SHA-256을 쓴다.
 // - 기기 쿠키는 초대 id와 세대(epoch)에 이 앱의 비밀값으로 서명한 값이다. 링크를 새로 만들면 세대가 올라가 옛 쿠키가 끊긴다.
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import type { Recipe } from "../shared/voices.ts";
 
 export const SESSION_COOKIE = "listen_session";
 
@@ -26,6 +27,31 @@ function sign(secret: string, payload: string): string {
 export function makeSessionValue(secret: string, inviteId: string, epoch: number, now: Date): string {
   const payload = `${inviteId}.${epoch}.${Math.floor(now.getTime() / 1000)}`;
   return `${payload}.${sign(secret, payload)}`;
+}
+
+/** 보관 표: 이 부분을 방금 만들게 해 준 요청에만 준다. 표가 있어야 소리를 올릴 수 있어, 보관하는 양이 만든 양을 넘지 못한다. */
+export type SaveTicket = { inviteId: string; workId: string; index: number; recipe: Recipe };
+export const TICKET_TTL_MS = 24 * 60 * 60_000;
+
+function signTicket(secret: string, payload: string): string {
+  return createHmac("sha256", secret).update(`listen-save:${payload}`).digest("base64url");
+}
+
+export function makeTicket(secret: string, ticket: SaveTicket, now: Date): string {
+  const payload = Buffer.from(JSON.stringify([ticket.inviteId, ticket.workId, ticket.index, ticket.recipe, now.getTime()])).toString("base64url");
+  return `${payload}.${signTicket(secret, payload)}`;
+}
+
+export function readTicket(secret: string, value: string | undefined, now: Date): SaveTicket | null {
+  if (!value || value.length > 600) return null;
+  const [payload, signature, extra] = value.split(".");
+  if (!payload || !signature || extra !== undefined) return null;
+  const expected = Buffer.from(signTicket(secret, payload));
+  const given = Buffer.from(signature);
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
+  const [inviteId, workId, index, recipe, issued] = JSON.parse(Buffer.from(payload, "base64url").toString()) as [string, string, number, Recipe, number];
+  if (now.getTime() - issued > TICKET_TTL_MS) return null;
+  return { inviteId, workId, index, recipe };
 }
 
 export type SessionClaim = { inviteId: string; epoch: number };

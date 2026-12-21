@@ -25,11 +25,21 @@ export function countChars(text: string): number {
   return count;
 }
 
+/** 짝 없는 서로게이트(반쪽 이모지)는 DB가 받지 않는다. */
+export const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+
+/** cut이 이모지 한가운데면 이모지 앞으로 옮긴다. */
+function wholeCut(text: string, cut: number): number {
+  return cut > 1 && /[\ud800-\udbff][\udc00-\udfff]/.test(text.slice(cut - 1, cut + 1)) ? cut - 1 : cut;
+}
+
 /** 한글을 모아 쓰고(NFC), 줄바꿈을 \n으로 맞추고, 빈 줄은 하나로 줄이고, 줄 끝 공백과 같은 문장부호의 긴 반복을 줄인다. */
 export function normalizeText(text: string): string {
   return text
     .normalize("NFC")
     .replace(/\r\n?/g, "\n")
+    .replace(LONE_SURROGATE, "")
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "")
     .replace(/([.!?…。~-])\1{3,}/gu, "$1$1$1")
     .replace(/[  -​　]/g, " ")
     .replace(/[ \t]+\n/g, "\n")
@@ -60,7 +70,7 @@ export function cutToChars(text: string, max: number): string {
       break;
     }
   }
-  const head = text.slice(0, hardEnd);
+  const head = text.slice(0, wholeCut(text, hardEnd));
   let lastEnd = -1;
   for (const match of head.matchAll(/[.!?。…]+["'”’」』)\]]*(?=\s|$)/gu)) lastEnd = (match.index ?? 0) + match[0].length;
   if (lastEnd > head.length * 0.8) return head.slice(0, lastEnd).trim();
@@ -75,7 +85,7 @@ export function firstSentence(text: string, max = OWN_SAMPLE_MAX): string {
   const first = sentencesOf(clean.split(/\n\s*\n/)[0] ?? clean)[0] ?? "";
   if (first.length <= max) return first;
   const space = first.lastIndexOf(" ", max);
-  return first.slice(0, space > max / 2 ? space : max).trim();
+  return first.slice(0, space > max / 2 ? space : wholeCut(first, max)).trim();
 }
 
 export type Part = {
@@ -98,7 +108,7 @@ function hardSplit(text: string, max: number): string[] {
   let rest = text.trim();
   while (rest.length > max) {
     let cut = rest.lastIndexOf(" ", max);
-    if (cut < max / 2) cut = max;
+    if (cut < max / 2) cut = wholeCut(rest, max);
     out.push(rest.slice(0, cut).trim());
     rest = rest.slice(cut).trim();
   }

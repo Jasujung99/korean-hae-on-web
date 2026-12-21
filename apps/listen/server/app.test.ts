@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { countChars, SAMPLE_TEXT } from "../shared/text.ts";
 import { DEFAULT_RECIPE, type Recipe } from "../shared/voices.ts";
 import { createListenApp } from "./app.ts";
+import { createMemoryAudioStore } from "./audio-store.ts";
 import { createMemoryListenRepo } from "./repo.ts";
 import { sessionCookieName, tokenHash } from "./session.ts";
 import { createFakeTtsCaller, createMemorySampleStore, type TtsCaller } from "./tts.ts";
@@ -14,6 +15,7 @@ const TOKEN = "A".repeat(43);
 function setup(options: { monthly?: number; tts?: TtsCaller; daily?: number; total?: { dailyRequests: number; monthlyChars: number } } = {}) {
   const repo = createMemoryListenRepo(options.total);
   const invite = repo.addInvite({ label: "민지", tokenHash: tokenHash(TOKEN), monthlyChars: options.monthly ?? 12_000, dailyRequests: options.daily ?? 50 });
+  const audio = createMemoryAudioStore();
   let calls = 0;
   const fake = options.tts ?? createFakeTtsCaller({ delayMs: 0 });
   const tts: TtsCaller = async (...args) => {
@@ -26,6 +28,7 @@ function setup(options: { monthly?: number; tts?: TtsCaller; daily?: number; tot
     sessionSecret: "s".repeat(40),
     tts,
     samples: createMemorySampleStore(),
+    audio,
     secureCookies: true,
     now: () => new Date("2026-12-17T03:00:00Z"),
   });
@@ -45,7 +48,7 @@ function setup(options: { monthly?: number; tts?: TtsCaller; daily?: number; tot
     if (set?.startsWith(`${SESSION_COOKIE}=`)) cookie = set.split(";")[0]!;
     return response;
   };
-  return { app, repo, invite, send, calls: () => calls, setCookie: (value: string) => (cookie = value) };
+  return { app, repo, audio, invite, send, calls: () => calls, setCookie: (value: string) => (cookie = value) };
 }
 
 describe("token hash", () => {
