@@ -1,4 +1,4 @@
-// 듣기 시험(빈칸 받아쓰기): 문제를 들려주고 정답을 확인하는 화면과 A4 시험지. 교사만 연다.
+// 듣기 시험(빈칸 받아쓰기): 문제를 들려주고 정답을 확인하는 화면, A4 시험지와 정답·해설지. 교사만 연다.
 // 학습자는 종이에 답을 쓴다. 맞음·틀림 표시는 이 화면에만 있고 저장하지 않는다.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -315,12 +315,71 @@ function Paper({ test }: { test: ListeningTest }) {
   );
 }
 
+/** 정답 모음과 문항별 해설. 영어와 선생님용 설명은 나눠 줄 사람에 맞춰 켜고 끈다. */
+function AnswerSheet({ test, english, notes }: { test: ListeningTest; english: boolean; notes: boolean }) {
+  return (
+    <article className="lt-paper lt-key" aria-label="정답·해설지">
+      <header>
+        <h2>{test.title} 정답과 해설</h2>
+      </header>
+      <ol className="lt-key-list" aria-label="정답 모음">
+        {test.items.map((item) => (
+          <li key={item.no}>
+            <b>{item.no}</b>
+            <span lang="ko">{item.answers.join(" / ")}</span>
+          </li>
+        ))}
+      </ol>
+      <ol className="lt-key-items" aria-label="문항별 해설">
+        {test.items.map((item) => (
+          <li key={item.no}>
+            <b className="lt-paper-no">{item.no}</b>
+            <div>
+              {item.sentences.map((sentence) => (
+                <div key={sentence.clip} className="lt-key-sentence">
+                  <SentenceLine item={item} sentence={sentence} shown />
+                  {english && sentence.translation ? (
+                    <p className="lt-key-en" lang="en">
+                      {sentence.translation}
+                    </p>
+                  ) : null}
+                </div>
+              ))}
+              {item.accept.some((row) => row.length > 0) ? <p>이것도 맞아요: {item.accept.flat().join(", ")}</p> : null}
+              {item.ko ? <p>{item.ko}</p> : null}
+              {english && item.en ? (
+                <p className="lt-key-en" lang="en">
+                  {item.en}
+                </p>
+              ) : null}
+              {notes && item.note ? (
+                <p className="lt-key-note">
+                  <b>선생님용</b> {item.note}
+                </p>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </article>
+  );
+}
+
+const TABS = [
+  { id: "play", label: "듣고 채점하기" },
+  { id: "paper", label: "시험지" },
+  { id: "answers", label: "정답·해설지" },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
+
 export function ListeningTestScreen() {
   const [view, setView] = useState<ListeningTestView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
-  const tab = params.get("view") === "paper" ? "paper" : "play";
-  const setTab = (next: "play" | "paper") => setParams(next === "paper" ? { view: "paper" } : {}, { replace: true });
+  const [english, setEnglish] = useState(true);
+  const [notes, setNotes] = useState(false);
+  const tab: Tab = TABS.find((row) => row.id === params.get("view"))?.id ?? "play";
+  const setTab = (next: Tab) => setParams(next === "play" ? {} : { view: next }, { replace: true });
 
   useEffect(() => {
     let alive = true;
@@ -356,12 +415,11 @@ export function ListeningTestScreen() {
           </p>
         </div>
         <div className="tc-toggle" role="group" aria-label="시험 화면">
-          <button type="button" aria-pressed={tab === "play"} onClick={() => setTab("play")}>
-            <span>듣고 채점하기</span>
-          </button>
-          <button type="button" aria-pressed={tab === "paper"} onClick={() => setTab("paper")}>
-            <span>시험지</span>
-          </button>
+          {TABS.map((row) => (
+            <button key={row.id} type="button" aria-pressed={tab === row.id} onClick={() => setTab(row.id)}>
+              <span>{row.label}</span>
+            </button>
+          ))}
         </div>
       </header>
       {tab === "play" ? (
@@ -369,12 +427,25 @@ export function ListeningTestScreen() {
       ) : (
         <>
           <div className="lt-print-bar">
-            <p className="tc-label">A4 세로로 출력하세요. 정답과 해설은 나오지 않아요.</p>
+            {tab === "paper" ? (
+              <p className="tc-label">A4 세로로 출력하세요. 정답과 해설은 나오지 않아요.</p>
+            ) : (
+              <div className="lt-print-options" role="group" aria-label="함께 출력할 내용">
+                <label>
+                  <input type="checkbox" checked={english} onChange={(event) => setEnglish(event.target.checked)} />
+                  영어 번역과 해설
+                </label>
+                <label>
+                  <input type="checkbox" checked={notes} onChange={(event) => setNotes(event.target.checked)} />
+                  선생님용 설명
+                </label>
+              </div>
+            )}
             <button type="button" className="primary" onClick={() => window.print()}>
               출력하기
             </button>
           </div>
-          <Paper test={view.test} />
+          {tab === "paper" ? <Paper test={view.test} /> : <AnswerSheet test={view.test} english={english} notes={notes} />}
         </>
       )}
     </div>
