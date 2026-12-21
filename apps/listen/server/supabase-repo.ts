@@ -1,7 +1,7 @@
 // Supabase(PostgREST) 저장소. 이 앱 서버만 secret 키로 부른다. 키는 환경 변수로만 받고 남기지 않는다.
-// listen_* 표는 RLS가 켜져 있고 브라우저 키로는 읽을 수 없다(마이그레이션 apps/learn/supabase/migrations/20261217120000_listen_invites.sql).
+// listen_* 표는 RLS가 켜져 있고 브라우저 키로는 읽을 수 없다(마이그레이션 apps/learn/supabase/migrations/20261217120000_listen_invites.sql, 몫 나누기 20261221000000_listen_quotas.sql).
 import { parseRecipe, type Recipe, type SavedVoice } from "../shared/voices.ts";
-import type { InviteRow, ListenRepo } from "./repo.ts";
+import { HOLD_REFUSALS, type InviteRow, type ListenRepo } from "./repo.ts";
 
 type Row = Record<string, unknown>;
 
@@ -23,6 +23,7 @@ function inviteFrom(row: Row | undefined): InviteRow | null {
     id: row.id,
     label: String(row.label ?? ""),
     epoch: Number(row.epoch ?? 1),
+    dailyRequests: Number(row.daily_requests ?? 0),
     monthlyChars: Number(row.monthly_chars ?? 0),
     status: row.status === "active" ? "active" : "revoked",
   };
@@ -62,7 +63,7 @@ export function createSupabaseListenRepo(config: { url: string; secretKey: strin
     return Array.isArray(parsed) ? (parsed as Row[]) : [parsed as Row];
   }
 
-  const inviteColumns = "select=id,label,epoch,monthly_chars,status";
+  const inviteColumns = "select=id,label,epoch,daily_requests,monthly_chars,status";
 
   return {
     async inviteByTokenHash(hash) {
@@ -73,15 +74,22 @@ export function createSupabaseListenRepo(config: { url: string; secretKey: strin
       if (!UUID.test(id)) return null;
       return inviteFrom((await call("GET", `listen_invites?${inviteColumns}&id=eq.${id}&limit=1`))[0]);
     },
-    async usage(inviteId, month) {
-      if (!UUID.test(inviteId)) return 0;
-      const rows = await call("GET", `listen_usage?select=chars&invite_id=eq.${inviteId}&month=eq.${encodeURIComponent(month)}&limit=1`);
-      return Number(rows[0]?.chars ?? 0);
+    async usage(inviteId, month, day) {
+      if (!UUID.test(inviteId)) return { chars: 0, today: 0 };
+      const [rows, days] = await Promise.all([
+        call("GET", `listen_usage?select=chars&invite_id=eq.${inviteId}&month=eq.${encodeURIComponent(month)}&limit=1`),
+        call("GET", `listen_invite_daily?select=requests&invite_id=eq.${inviteId}&day=eq.${encodeURIComponent(day)}&limit=1`),
+      ]);
+      return { chars: Number(rows[0]?.chars ?? 0), today: Number(days[0]?.requests ?? 0) };
     },
-    async reserve(inviteId, epoch, month, chars) {
-      const rows = (await call("POST", "rpc/listen_reserve_chars", { p_invite: inviteId, p_epoch: epoch, p_month: month, p_chars: chars })) as unknown[];
-      const value = Number(rows[0]);
-      return Number.isFinite(value) && value >= 0 ? value : null;
+    async hold(inviteId, epoch, month, day, chars) {
+      const row = (await call("POST", "rpc/listen_hold", { p_invite: inviteId, p_epoch: epoch, p_month: month, p_day: day, p_chars: chars }))[0];
+      const usage = { chars: Number(row?.used ?? 0), today: Number(row?.today ?? 0) };
+      if (row?.ok === true) return { ok: true, usage };
+      const reason = HOLD_REFUSALS.find((item) => item === row?.reason);
+      // 모르는 모양의 답이면 한도를 지키지 못하므로 만들지 않는다.
+      if (!reason) throw new DbError(502, "listen_hold");
+      return { ok: false, reason, usage };
     },
     async refund(inviteId, month, chars) {
       await call("POST", "rpc/listen_refund_chars", { p_invite: inviteId, p_month: month, p_chars: chars });
@@ -96,11 +104,6 @@ export function createSupabaseListenRepo(config: { url: string; secretKey: strin
       const row = rows[0];
       if (!row || typeof row !== "object") return null;
       return voiceFrom(row as Row);
-    },
-    async takeRequest(day, max) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
-      const rows = (await call("POST", "rpc/listen_take_request", { p_day: day, p_max: max })) as unknown[];
-      return rows[0] === true;
     },
     async deleteVoice(inviteId, voiceId) {
       if (!UUID.test(inviteId) || !UUID.test(voiceId)) return false;

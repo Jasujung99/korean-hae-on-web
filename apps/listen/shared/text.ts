@@ -216,6 +216,13 @@ export function monthKey(now: Date): string {
   return `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+/** 미국 태평양 날짜 'YYYY-MM-DD'. 음성 요청의 하루 한도가 이 날짜로 끊긴다(한국 시간 오후 4~5시). */
+export function pacificDay(now: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
 /** 다음 달 1일 'YYYY-MM-DD'(한국 시간) */
 export function nextMonthStart(now: Date): string {
   const kst = new Date(now.getTime() + 9 * 60 * 60_000);

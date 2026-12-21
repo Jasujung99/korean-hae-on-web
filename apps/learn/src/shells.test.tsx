@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import type { LearnerDetail, MeView, SessionView, TeacherView, WordView } from "../server/preview/contract.ts";
@@ -582,9 +582,11 @@ describe("stage 1 shells", () => {
     expect(screen.getByRole("button", { name: "메모 추가" })).toBeEnabled();
   });
 
+  const totals = { dailyRequests: 90, monthlyChars: 100_000, assignedDaily: 55, assignedMonthly: 65_000, usedToday: 13, usedMonth: 3_240 };
   const listenView = {
     enabled: true,
     month: "2026-12",
+    totals,
     invites: [
       {
         id: "listen-1",
@@ -593,7 +595,9 @@ describe("stage 1 shells", () => {
         status: "active",
         createdAt: "2026-12-17T08:00:00.000Z",
         lastUsedAt: "2026-12-18T08:00:00.000Z",
+        dailyRequests: 50,
         monthlyChars: 60_000,
+        usedToday: 13,
         usedChars: 3_240,
       },
       {
@@ -603,12 +607,19 @@ describe("stage 1 shells", () => {
         status: "active",
         createdAt: "2026-12-17T08:48:00.000Z",
         lastUsedAt: null,
-        monthlyChars: 60_000,
+        dailyRequests: 5,
+        monthlyChars: 5_000,
+        usedToday: 0,
         usedChars: 0,
       },
     ],
   };
-  const noListen = { enabled: true, month: "2026-12", invites: [] };
+  const noListen = {
+    enabled: true,
+    month: "2026-12",
+    totals: { ...totals, assignedDaily: 0, assignedMonthly: 0, usedToday: 0, usedMonth: 0 },
+    invites: [],
+  };
 
   /** 요청을 적어 두면서 정해 둔 응답을 돌려준다. */
   function stubRecorded(routes: Record<string, unknown>) {
@@ -642,7 +653,11 @@ describe("stage 1 shells", () => {
 
     const mungi = within(active).getByRole("article", { name: "먼지" });
     expect(mungi).toHaveTextContent("소리 앱 안 씀");
-    expect(mungi).toHaveTextContent("0 / 60,000자 · 아직 안 씀");
+    expect(mungi).toHaveTextContent("0 / 5,000자");
+    expect(mungi).toHaveTextContent("아직 안 썼어요.");
+    const strip = screen.getByRole("region", { name: "해온 듣기에 나눠 준 분량" });
+    expect(strip).toHaveTextContent("55 / 90회");
+    expect(strip).toHaveTextContent("안 나눠 준 몫 35,000자");
     expect(within(mungi).queryByRole("link", { name: "기록 보기" })).not.toBeInTheDocument();
     expect(within(mungi).getByRole("button", { name: "먼지 소리 앱 열기" })).toBeEnabled();
 
@@ -681,13 +696,25 @@ describe("stage 1 shells", () => {
     fireEvent.click(within(form).getByRole("button", { name: "추가하고 링크 받기" }));
     expect(await within(form).findByRole("alert")).toHaveTextContent("쓸 앱을 하나 이상 골라 주세요.");
     fireEvent.click(listen);
+    // 처음 몫은 하루 10회·한 달 10,000자, 남은 몫을 넘으면 보내지 않는다.
+    expect(within(form).getByRole("textbox", { name: "하루 횟수 (90회까지)" })).toHaveValue("10");
+    const monthly = within(form).getByRole("textbox", { name: "한 달 글자 (100,000자까지)" });
+    expect(monthly).toHaveValue("10,000");
+    fireEvent.change(monthly, { target: { value: "100001" } });
+    fireEvent.click(within(form).getByRole("button", { name: "추가하고 링크 받기" }));
+    expect(within(form).getByRole("alert")).toHaveTextContent("남은 몫을 넘어요.");
+    fireEvent.change(monthly, { target: { value: "20000" } });
     fireEvent.click(within(form).getByRole("button", { name: "추가하고 링크 받기" }));
 
     const panel = await screen.findByRole("status", { name: "먼지 님에게 보낼 링크" });
     expect(within(panel).getByRole("textbox", { name: "해온 듣기 링크" })).toHaveValue("https://listen.example.test/#k=TOKEN");
     expect(within(panel).queryByRole("textbox", { name: "소리 앱 링크" })).not.toBeInTheDocument();
     expect(calls.find((call) => call.key === "POST /api/teacher/learners")?.body).toMatchObject({ nickname: "먼지", usesSori: false, isTest: false });
-    expect(calls.find((call) => call.key === "POST /api/teacher/listen-invites")?.body).toEqual({ learnerId: "learner-9" });
+    expect(calls.find((call) => call.key === "POST /api/teacher/listen-invites")?.body).toEqual({
+      learnerId: "learner-9",
+      dailyRequests: 10,
+      monthlyChars: 20_000,
+    });
     expect(calls.some((call) => call.key.endsWith("/invitations"))).toBe(false);
 
     // 링크가 하나면 번호 없이 안내 글을 복사한다.
@@ -697,7 +724,7 @@ describe("stage 1 shells", () => {
       fireEvent.click(within(panel).getByRole("button", { name: "안내 글과 함께 복사" }));
       await vi.waitFor(() =>
         expect(writeText).toHaveBeenCalledWith(
-          "먼지 님, 해온 한국어에서 보내는 링크예요.\n\n해온 듣기\nhttps://listen.example.test/#k=TOKEN\n글을 넣으면 이어서 읽어 줘요. 한 달에 60,000자까지 들을 수 있어요.",
+          "먼지 님, 해온 한국어에서 보내는 링크예요.\n\n해온 듣기\nhttps://listen.example.test/#k=TOKEN\n글을 넣으면 이어서 읽어 줘요. 한 달에 20,000자까지 들을 수 있어요.",
         ),
       );
     } finally {
@@ -867,6 +894,67 @@ describe("stage 1 shells", () => {
     await vi.waitFor(() => expect(calls.map((call) => call.key)).toContain("DELETE /api/teacher/learners/learner-2"));
     // 브라우저 기본 확인 창은 쓰지 않는다.
     expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("sets one person's daily and monthly share inside the card", async () => {
+    const calls = stubRecorded({
+      "GET /api/me": unauthorized,
+      "GET /api/teacher/learners": lifecycleView,
+      "GET /api/teacher/listen-invites": listenView,
+      "POST /api/teacher/listen-invites/listen-1/quota": { ok: true },
+    });
+    renderAt("/teach", true);
+    fireEvent.click(await screen.findByRole("button", { name: "알렉세이 듣기 분량 정하기" }));
+    const form = screen.getByRole("form", { name: "알렉세이 듣기 분량 정하기" });
+    const day = within(form).getByRole("textbox", { name: "하루에 만들 수 있는 횟수" });
+    const month = within(form).getByRole("textbox", { name: "한 달에 만들 수 있는 글자" });
+    const save = within(form).getByRole("button", { name: "저장" });
+    expect(day).toHaveFocus();
+    // 쉼표 붙는 칸의 가운데를 고쳐도 커서가 끝으로 튀지 않는다.
+    const chars = within(form).getByLabelText<HTMLInputElement>("한 달에 만들 수 있는 글자");
+    const before = chars.value;
+    act(() => chars.focus());
+    fireEvent.change(chars, { target: { value: "10,000" } });
+    fireEvent.change(chars, { target: { value: "120,000", selectionStart: 2, selectionEnd: 2 } });
+    expect([chars.value, chars.selectionStart]).toEqual(["120,000", 2]);
+    fireEvent.change(chars, { target: { value: "120000", selectionStart: 3, selectionEnd: 3 } });
+    expect([chars.value, chars.selectionStart]).toEqual(["120,000", 3]);
+    fireEvent.change(chars, { target: { value: before } });
+    expect(form).toHaveTextContent("85회까지 줄 수 있어요.");
+    expect(form).toHaveTextContent("저장하면 하루 35회, 한 달 35,000자가 안 나눠 준 몫으로 남아요.");
+
+    fireEvent.change(day, { target: { value: "90" } });
+    expect(form).toHaveTextContent("전체 90회를 넘어요. 85회까지 줄 수 있어요.");
+    expect(save).toBeDisabled();
+    fireEvent.submit(form);
+    expect(calls.some((call) => call.key.endsWith("/quota"))).toBe(false);
+
+    fireEvent.change(day, { target: { value: "13" } });
+    expect(form).toHaveTextContent("오늘 이미 13회를 썼어요.");
+    fireEvent.click(within(form).getByRole("button", { name: "하루에 만들 수 있는 횟수 5회 늘리기" }));
+    expect(day).toHaveValue("18");
+    fireEvent.change(month, { target: { value: "3,000" } });
+    expect(form).toHaveTextContent("이번 달에 이미 3,240자를 썼어요.");
+    fireEvent.click(save);
+    await vi.waitFor(() => expect(screen.queryByRole("form", { name: "알렉세이 듣기 분량 정하기" })).not.toBeInTheDocument());
+    expect(calls.find((call) => call.key.endsWith("/quota"))?.body).toEqual({ dailyRequests: 18, monthlyChars: 3_000 });
+  });
+
+  it("asks for a share before opening listen from a card", async () => {
+    const calls = stubRecorded({
+      "GET /api/me": unauthorized,
+      "GET /api/teacher/learners": lifecycleView,
+      "GET /api/teacher/listen-invites": listenView,
+      "POST /api/teacher/listen-invites": { id: "listen-9", url: "https://listen.example.test/#k=OPEN" },
+    });
+    renderAt("/teach", true);
+    fireEvent.click(await screen.findByRole("button", { name: "시험 마리아 해온 듣기 열기" }));
+    const form = screen.getByRole("form", { name: "시험 마리아 해온 듣기 열기" });
+    expect(within(form).getByRole("textbox", { name: "하루에 만들 수 있는 횟수" })).toHaveValue("10");
+    expect(calls.some((call) => call.key === "POST /api/teacher/listen-invites")).toBe(false);
+    fireEvent.click(within(form).getByRole("button", { name: "열고 링크 받기" }));
+    expect(await screen.findByRole("textbox", { name: "해온 듣기 링크" })).toHaveValue("https://listen.example.test/#k=OPEN");
+    expect(calls.find((call) => call.key === "POST /api/teacher/listen-invites")?.body).toMatchObject({ dailyRequests: 10, monthlyChars: 10_000 });
   });
 
   it("asks before a new listen link and shows it inside the card", async () => {

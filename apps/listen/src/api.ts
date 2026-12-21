@@ -9,9 +9,17 @@ export type MeView = {
   limit: number;
   used: number;
   remaining: number;
+  /** 하루 몫(만들 수 있는 횟수)과 오늘 남은 횟수 */
+  dailyLimit: number;
+  remainingToday: number;
+  /** 선생님이 몫을 0으로 두어 새로 만들 수 없다 */
+  paused: boolean;
   resetsOn: string;
   voices: SavedVoice[];
 };
+
+/** 이번 달 남은 글자와 오늘 남은 횟수 */
+export type Left = { month: number; today: number };
 
 /** 화면이 구분해서 보여 주는 실패 */
 export type ApiErrorCode =
@@ -20,6 +28,9 @@ export type ApiErrorCode =
   | "monthly_limit"
   | "busy"
   | "daily_limit"
+  | "monthly_total"
+  | "daily_total"
+  | "paused"
   | "too_many_voices"
   | "failed";
 
@@ -27,26 +38,26 @@ export class ApiError extends Error {
   constructor(
     public code: ApiErrorCode,
     public status: number,
-    public remaining: number | null = null,
+    public left: Left | null = null,
   ) {
     super(`listen api ${status} ${code}`);
   }
 }
 
-const KNOWN: ApiErrorCode[] = ["not_connected", "invite_unavailable", "monthly_limit", "busy", "daily_limit", "too_many_voices"];
+const KNOWN: ApiErrorCode[] = ["not_connected", "invite_unavailable", "monthly_limit", "busy", "daily_limit", "monthly_total", "daily_total", "paused", "too_many_voices"];
 
 async function fail(response: Response): Promise<never> {
   let code: ApiErrorCode = "failed";
-  let remaining: number | null = null;
+  let left: Left | null = null;
   try {
-    const body = (await response.json()) as { error?: string; remaining?: number };
+    const body = (await response.json()) as { error?: string; remaining?: number; remainingToday?: number };
     if (body.error && (KNOWN as string[]).includes(body.error)) code = body.error as ApiErrorCode;
-    if (typeof body.remaining === "number") remaining = body.remaining;
+    if (typeof body.remaining === "number" && typeof body.remainingToday === "number") left = { month: body.remaining, today: body.remainingToday };
   } catch {
     // 본문이 없으면 상태 코드로만 판단한다.
   }
   if (response.status === 401) code = "not_connected";
-  throw new ApiError(code, response.status, remaining);
+  throw new ApiError(code, response.status, left);
 }
 
 async function post(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
@@ -67,9 +78,10 @@ async function post(path: string, body: unknown, signal?: AbortSignal): Promise<
   return response;
 }
 
-function remainingOf(response: Response): number | null {
-  const value = response.headers.get("x-listen-remaining");
-  return value === null ? null : Number(value);
+function leftOf(response: Response): Left | null {
+  const month = response.headers.get("x-listen-remaining");
+  const today = response.headers.get("x-listen-remaining-today");
+  return month === null || today === null ? null : { month: Number(month), today: Number(today) };
 }
 
 export const api = {
@@ -88,14 +100,14 @@ export const api = {
     await post(`/api/voices/${encodeURIComponent(id)}/delete`, {});
   },
   /** 맛보기 WAV. text가 없으면 정해 둔 맛보기 문장. */
-  async sample(recipe: Recipe, text: string | null, signal?: AbortSignal): Promise<{ blob: Blob; remaining: number | null }> {
+  async sample(recipe: Recipe, text: string | null, signal?: AbortSignal): Promise<{ blob: Blob; left: Left | null }> {
     const response = await post("/api/sample", text ? { recipe, text } : { recipe }, signal);
-    return { blob: await response.blob(), remaining: remainingOf(response) };
+    return { blob: await response.blob(), left: leftOf(response) };
   },
   /** 한 부분을 만들어 WAV로 돌려준다. 숨소리는 '보통'으로 낮춘다. */
-  async speak(recipe: Recipe, text: string, signal?: AbortSignal): Promise<{ blob: Blob; seconds: number | null; remaining: number | null }> {
+  async speak(recipe: Recipe, text: string, signal?: AbortSignal): Promise<{ blob: Blob; seconds: number | null; left: Left | null }> {
     const response = await post("/api/speak", { recipe, text }, signal);
-    const remaining = remainingOf(response);
+    const left = leftOf(response);
     let payload: unknown;
     try {
       payload = await response.json();
@@ -121,7 +133,7 @@ export const api = {
     return {
       blob: new Blob([wav as Uint8Array<ArrayBuffer>], { type: "audio/wav" }),
       seconds: info ? info.samples / info.sampleRate : null,
-      remaining,
+      left,
     };
   },
 };

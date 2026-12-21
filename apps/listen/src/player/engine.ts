@@ -7,7 +7,7 @@ import { pcmToWav } from "../../shared/audio.ts";
 import type { Part } from "../../shared/text.ts";
 import { CHARS_PER_MINUTE } from "../../shared/text.ts";
 import { recipeKey, type Recipe } from "../../shared/voices.ts";
-import { ApiError, type ApiErrorCode } from "../api.ts";
+import { ApiError, type ApiErrorCode, type Left } from "../api.ts";
 
 export type PartStatus = "idle" | "making" | "ready" | "failed";
 export type PartState = { status: PartStatus; error?: ApiErrorCode; seconds?: number | null };
@@ -36,7 +36,7 @@ export type PlayerSnapshot = {
   states: PartState[];
 };
 
-export type Speak = (recipe: Recipe, text: string, signal: AbortSignal) => Promise<{ blob: Blob; seconds: number | null; remaining: number | null }>;
+export type Speak = (recipe: Recipe, text: string, signal: AbortSignal) => Promise<{ blob: Blob; seconds: number | null; left: Left | null }>;
 
 let silentUrl: string | null = null;
 export function silence(): string {
@@ -67,7 +67,7 @@ export class ListenPlayer {
     private deps: {
       cache: ClipCache;
       speak: Speak;
-      onRemaining?: (remaining: number) => void;
+      onLeft?: (left: Left, code?: ApiErrorCode) => void;
       /** 링크가 끊겼을 때(새 링크·끊기) */
       onLost?: () => void;
       title?: () => string;
@@ -312,7 +312,7 @@ export class ListenPlayer {
         const url = URL.createObjectURL(result.blob);
         this.deps.cache.set(key, { url, seconds: result.seconds, bytes: result.blob.size });
         this.trimCache();
-        if (result.remaining !== null) this.deps.onRemaining?.(result.remaining);
+        if (result.left) this.deps.onLeft?.(result.left);
         if (controller.signal.aborted) return;
         this.controllers.delete(index);
         if (this.key(index) !== key) {
@@ -330,7 +330,7 @@ export class ListenPlayer {
           this.deps.onLost?.();
           return;
         }
-        if (error instanceof ApiError && code === "monthly_limit" && error.remaining !== null) this.deps.onRemaining?.(error.remaining);
+        if (error instanceof ApiError && error.left) this.deps.onLeft?.(error.left, code);
         this.setState(index, { status: "failed", error: code });
       });
   }

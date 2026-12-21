@@ -7,50 +7,62 @@ export type InviteRow = {
   id: string;
   label: string;
   epoch: number;
+  /** 이 링크의 하루 몫(TTS 요청 수)과 한 달 몫(글자). 하나라도 0이면 잠시 멈춤 */
+  dailyRequests: number;
   monthlyChars: number;
   status: "active" | "revoked";
 };
 
+export type Usage = { chars: number; today: number };
+
+/** gone 끊긴 링크 · paused 몫이 0 · *_limit 내 몫을 다 씀 · *_total 모든 링크 합이 참 */
+export type HoldRefusal = "gone" | "paused" | "monthly_limit" | "daily_limit" | "monthly_total" | "daily_total";
+export const HOLD_REFUSALS: readonly HoldRefusal[] = ["gone", "paused", "monthly_limit", "daily_limit", "monthly_total", "daily_total"];
+
+export type HoldResult = { ok: true; usage: Usage } | { ok: false; reason: HoldRefusal; usage: Usage };
+
 export interface ListenRepo {
   inviteByTokenHash(hash: string): Promise<InviteRow | null>;
   invite(id: string): Promise<InviteRow | null>;
-  /** 그 달에 쓴 글자 수 */
-  usage(inviteId: string, month: string): Promise<number>;
-  /** 한도 안이면 chars만큼 더하고 더한 뒤 값을, 넘거나 초대가 끊겼으면 null을 돌려준다. DB에서는 한 번의 원자적 갱신이다. */
-  reserve(inviteId: string, epoch: number, month: string, chars: number): Promise<number | null>;
-  /** 소리를 만들지 못했을 때 되돌린다. 0 밑으로는 내려가지 않는다. */
+  /** 그 달에 쓴 글자 수와 그날 쓴 요청 수. day는 미국 태평양 날짜 YYYY-MM-DD */
+  usage(inviteId: string, month: string, day: string): Promise<Usage>;
+  /** 내 몫과 전체 한도 안이면 글자 수와 요청 하나를 함께 센다. 하나라도 모자라면 아무것도 세지 않는다. DB에서는 한 번의 원자적 갱신이다. */
+  hold(inviteId: string, epoch: number, month: string, day: string, chars: number): Promise<HoldResult>;
+  /** 소리를 만들지 못했을 때 글자 수를 되돌린다. 0 밑으로는 내려가지 않는다. 요청 수는 Gemini가 이미 셌을 수 있어 되돌리지 않는다. */
   refund(inviteId: string, month: string, chars: number): Promise<void>;
   voices(inviteId: string): Promise<SavedVoice[]>;
   /** 이미 SAVED_VOICE_MAX개면 null */
   addVoice(inviteId: string, epoch: number, name: string, recipe: Recipe): Promise<SavedVoice | null>;
-  /** 모든 링크 합 하루 TTS 요청 상한. 쓸 수 있으면 하나 세고 true. day는 미국 태평양 날짜 YYYY-MM-DD. */
-  takeRequest(day: string, max: number): Promise<boolean>;
   deleteVoice(inviteId: string, voiceId: string): Promise<boolean>;
 }
 
 export type MemoryListenRepo = ListenRepo & {
-  addInvite(input: { label: string; tokenHash: string; monthlyChars?: number }): InviteRow;
+  addInvite(input: { label: string; tokenHash: string; dailyRequests?: number; monthlyChars?: number }): InviteRow;
   setStatus(inviteId: string, status: InviteRow["status"]): void;
   bumpEpoch(inviteId: string, tokenHash: string): void;
 };
 
-export function createMemoryListenRepo(): MemoryListenRepo {
+export function createMemoryListenRepo(total: { dailyRequests: number; monthlyChars: number } = { dailyRequests: 90, monthlyChars: 100_000 }): MemoryListenRepo {
   const invites = new Map<string, InviteRow & { tokenHash: string }>();
   const usage = new Map<string, number>();
   const voices = new Map<string, Array<SavedVoice & { createdAt: number }>>();
   const daily = new Map<string, number>();
-  const usageKey = (inviteId: string, month: string) => `${inviteId}|${month}`;
+  // 글자 수는 달, 요청 수는 날짜로 센다(둘은 모양이 달라 열쇠가 겹치지 않는다).
+  const usageKey = (inviteId: string, period: string) => `${inviteId}|${period}`;
+  const totalOf = (map: Map<string, number>, period: string) =>
+    [...map].reduce((sum, [key, value]) => (key.endsWith(`|${period}`) ? sum + value : sum), 0);
   const strip = (row: InviteRow & { tokenHash: string }): InviteRow => ({
     id: row.id,
     label: row.label,
     epoch: row.epoch,
+    dailyRequests: row.dailyRequests,
     monthlyChars: row.monthlyChars,
     status: row.status,
   });
 
   return {
-    addInvite({ label, tokenHash, monthlyChars = 60_000 }) {
-      const row = { id: randomUUID(), label, epoch: 1, monthlyChars, status: "active" as const, tokenHash };
+    addInvite({ label, tokenHash, dailyRequests = 50, monthlyChars = 60_000 }) {
+      const row = { id: randomUUID(), label, epoch: 1, dailyRequests, monthlyChars, status: "active" as const, tokenHash };
       invites.set(row.id, row);
       return strip(row);
     },
@@ -73,16 +85,23 @@ export function createMemoryListenRepo(): MemoryListenRepo {
       const row = invites.get(id);
       return row ? strip(row) : null;
     },
-    async usage(inviteId, month) {
-      return usage.get(usageKey(inviteId, month)) ?? 0;
+    async usage(inviteId, month, day) {
+      return { chars: usage.get(usageKey(inviteId, month)) ?? 0, today: daily.get(usageKey(inviteId, day)) ?? 0 };
     },
-    async reserve(inviteId, epoch, month, chars) {
+    async hold(inviteId, epoch, month, day, chars) {
+      // DB 함수 listen_hold와 같은 차례로 본다.
       const row = invites.get(inviteId);
-      if (!row || row.status !== "active" || row.epoch !== epoch || !Number.isInteger(chars) || chars < 1) return null;
-      const used = usage.get(usageKey(inviteId, month)) ?? 0;
-      if (used + chars > row.monthlyChars) return null;
-      usage.set(usageKey(inviteId, month), used + chars);
-      return used + chars;
+      if (!row || row.status !== "active" || row.epoch !== epoch) return { ok: false, reason: "gone", usage: { chars: 0, today: 0 } };
+      const now = { chars: usage.get(usageKey(inviteId, month)) ?? 0, today: daily.get(usageKey(inviteId, day)) ?? 0 };
+      const refuse = (reason: HoldRefusal): HoldResult => ({ ok: false, reason, usage: now });
+      if (row.dailyRequests === 0 || row.monthlyChars === 0) return refuse("paused");
+      if (now.chars + chars > row.monthlyChars) return refuse("monthly_limit");
+      if (now.today >= row.dailyRequests) return refuse("daily_limit");
+      if (totalOf(usage, month) + chars > total.monthlyChars) return refuse("monthly_total");
+      if (totalOf(daily, day) >= total.dailyRequests) return refuse("daily_total");
+      usage.set(usageKey(inviteId, month), now.chars + chars);
+      daily.set(usageKey(inviteId, day), now.today + 1);
+      return { ok: true, usage: { chars: now.chars + chars, today: now.today + 1 } };
     },
     async refund(inviteId, month, chars) {
       const key = usageKey(inviteId, month);
@@ -101,12 +120,6 @@ export function createMemoryListenRepo(): MemoryListenRepo {
       const row = { id: randomUUID(), name, recipe: parsed, createdAt: Date.now() };
       voices.set(inviteId, [...list, row]);
       return { id: row.id, name: row.name, recipe: row.recipe };
-    },
-    async takeRequest(day, max) {
-      const used = daily.get(day) ?? 0;
-      if (used >= max) return false;
-      daily.set(day, used + 1);
-      return true;
     },
     async deleteVoice(inviteId, voiceId) {
       const list = voices.get(inviteId) ?? [];

@@ -1,16 +1,17 @@
 // 교사 화면 '사람'(사람 카드). 한 사람을 한 번 만들고, 소리 앱·해온 듣기 가운데 쓸 앱을 골라 링크를 보낸다.
-// - 소리 앱: 72시간·한 번 쓰는 초대 링크, 기기 연결, 학습 기록. 해온 듣기: 한 사람에 링크 하나, 한 달 60,000자, 끊기 전까지 여러 기기.
+// - 소리 앱: 72시간·한 번 쓰는 초대 링크, 기기 연결, 학습 기록. 해온 듣기: 한 사람에 링크 하나, 하루 횟수·한 달 글자 몫, 끊기 전까지 여러 기기.
+// - 몫은 전체 한도 안에서 나눠 준다. 합이 전체보다 적어도 되고, 넘게는 저장되지 않는다(계산식은 server/listen-quota.ts).
 // - 링크 원문은 만들 때 한 번만 보여 준다. 교사 인증과 담당 사람 확인은 서버가 한다.
 // - 되돌리기 어려운 일(종료·삭제·기기 끊기·듣기 끊기·듣기 새 링크)은 카드 안 작은 확인 칸에서 한 번 더 묻는다.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import type { ListenInviteView } from "../../../server/listen-invites.ts";
+import { listenRoom, listenStartQuota, type ListenQuota, type ListenTotals } from "../../../server/listen-quota.ts";
 import type { DictLanguage, InviteIssued, TeacherLearnerRow, TeacherView } from "../../../server/preview/contract.ts";
 import { PreviewApiError, teacherApi } from "../../preview/api";
 import { LANGUAGES } from "./DictInline";
 
-/** 해온 듣기 한 사람의 한 달 한도(서버 LISTEN_MONTHLY_CHARS)와 열어 둘 수 있는 링크 수(LISTEN_ACTIVE_MAX). 안내 글에만 쓴다. */
-const LISTEN_MONTHLY_TEXT = "60,000자";
+/** 열어 둘 수 있는 듣기 링크 수(서버 LISTEN_ACTIVE_MAX). 안내 글에만 쓴다. */
 const LISTEN_ACTIVE_MAX = 30;
 
 const INVITE_LABEL: Record<TeacherLearnerRow["invite"]["status"], string> = {
@@ -71,6 +72,8 @@ function errorText(error: unknown): string {
       return "진행 중인 사람은 먼저 종료해야 지울 수 있어요.";
     case "too_many_invites":
       return `열어 둔 듣기 링크가 ${LISTEN_ACTIVE_MAX}개예요. 쓰지 않는 링크를 끊은 뒤 열어 주세요.`;
+    case "over_total":
+      return "그사이 남은 몫이 바뀌었어요. 숫자를 다시 확인해 주세요.";
     case "already_open":
       return "이미 열려 있어요. 화면을 새로 불러왔어요.";
     case "sori_not_used":
@@ -88,7 +91,7 @@ type ListenState =
   | { kind: "loading" }
   | { kind: "failed" }
   | { kind: "off"; reason: "no_origin" | "not_ready" }
-  | { kind: "ready"; invites: ListenInviteView[] };
+  | { kind: "ready"; totals: ListenTotals; invites: ListenInviteView[] };
 
 function useListenInvites() {
   const [state, setState] = useState<ListenState>({ kind: "loading" });
@@ -100,7 +103,7 @@ function useListenInvites() {
       .listenInvites()
       .then((view) => {
         if (ticket !== latest.current) return;
-        setState(view.enabled ? { kind: "ready", invites: view.invites } : { kind: "off", reason: view.reason });
+        setState(view.enabled ? { kind: "ready", totals: view.totals, invites: view.invites } : { kind: "off", reason: view.reason });
       })
       .catch(() => {
         if (ticket === latest.current) setState({ kind: "failed" });
@@ -143,7 +146,7 @@ type Issued = {
   from: "add" | "card";
   nickname: string;
   sori: InviteIssued | null;
-  listen: { url: string; renewed: boolean } | null;
+  listen: { url: string; renewed: boolean; monthlyChars: number } | null;
   /** 함께 만들지 못한 링크와 까닭 */
   problems: string[];
 };
@@ -161,7 +164,9 @@ function noticeFor(issued: Issued): string {
   if (issued.listen) {
     blocks.push({
       title: "해온 듣기",
-      body: `${issued.listen.url}\n글을 넣으면 이어서 읽어 줘요. 한 달에 ${LISTEN_MONTHLY_TEXT}까지 들을 수 있어요.`,
+      body: `${issued.listen.url}\n글을 넣으면 이어서 읽어 줘요.${
+        issued.listen.monthlyChars > 0 ? ` 한 달에 ${number(issued.listen.monthlyChars)}자까지 들을 수 있어요.` : ""
+      }`,
     });
   }
   const numbered = blocks.length > 1;
@@ -224,7 +229,7 @@ function IssuedPanel({ issued, onClose }: { issued: Issued; onClose: () => void 
           note={
             issued.listen.renewed
               ? "새 링크예요. 예전 링크와 그 링크로 연 기기는 이제 끊겼어요. 쓴 양과 저장한 목소리는 그대로예요."
-              : `끊기 전까지 여러 기기에서 열 수 있어요 · 한 달 ${LISTEN_MONTHLY_TEXT}`
+              : `끊기 전까지 여러 기기에서 열 수 있어요 · 한 달 ${number(issued.listen.monthlyChars)}자`
           }
           url={issued.listen.url}
           copied={copied === "listen"}
@@ -257,12 +262,272 @@ function IssuedPanel({ issued, onClose }: { issued: Issued; onClose: () => void 
   );
 }
 
+// ---- 듣기 분량(몫) ----
+
+/** 숫자 아닌 글자를 지운다. 비었으면 null */
+function readCount(text: string): number | null {
+  const digits = text.replace(/[^0-9]/g, "").slice(0, 7);
+  return digits ? Number(digits) : null;
+}
+
+/** 쉼표를 붙여 보여 주는 숫자 칸. 가운데를 고쳐도 커서가 끝으로 튀지 않게, 커서 오른쪽 숫자 수를 지켜 준다. */
+function CountInput({
+  value,
+  onChange,
+  inputRef,
+  ...rest
+}: {
+  value: number | null;
+  onChange: (value: number | null) => void;
+  inputRef?: RefObject<HTMLInputElement | null>;
+} & Pick<ComponentProps<"input">, "id" | "aria-invalid" | "aria-describedby">) {
+  const own = useRef<HTMLInputElement>(null);
+  const ref = inputRef ?? own;
+  // 값이 그대로여도(쉼표만 지웠을 때) 커서를 다시 놓도록 매번 새 객체를 둔다.
+  const [caret, setCaret] = useState<{ digitsAfter: number } | null>(null);
+  useLayoutEffect(() => {
+    const input = ref.current;
+    if (!caret || !input || document.activeElement !== input) return;
+    let at = input.value.length;
+    for (let left = caret.digitsAfter; at > 0 && left > 0; at -= 1) if (/[0-9]/.test(input.value[at - 1]!)) left -= 1;
+    // 쉼표 바로 뒤라면 앞으로 옮겨, 이어 지우면 숫자가 지워지게 한다.
+    if (input.value[at - 1] === ",") at -= 1;
+    input.setSelectionRange(at, at);
+  }, [caret, ref]);
+  return (
+    <input
+      {...rest}
+      ref={ref}
+      inputMode="numeric"
+      autoComplete="off"
+      value={value === null ? "" : number(value)}
+      onChange={(event) => {
+        const { value: text, selectionStart } = event.target;
+        setCaret({ digitsAfter: text.slice(selectionStart ?? text.length).replace(/[^0-9]/g, "").length });
+        onChange(readCount(text));
+      }}
+    />
+  );
+}
+
+function StepField({
+  label,
+  unit,
+  step,
+  max,
+  value,
+  onChange,
+  hint,
+  strong,
+  inputRef,
+}: {
+  label: string;
+  unit: string;
+  step: number;
+  max: number;
+  value: number | null;
+  onChange: (value: number | null) => void;
+  hint: string;
+  strong: boolean;
+  inputRef?: RefObject<HTMLInputElement | null>;
+}) {
+  const id = useId();
+  const over = value === null || value > max;
+  return (
+    <div className="ppl-step">
+      <label htmlFor={id}>{label}</label>
+      <div className="ppl-step-row">
+        <button type="button" aria-label={`${label} ${number(step)}${unit} 줄이기`} disabled={!value} onClick={() => onChange(Math.max(0, (value ?? 0) - step))}>
+          −
+        </button>
+        <span className="ppl-step-box">
+          <CountInput inputRef={inputRef} id={id} value={value} aria-invalid={over} aria-describedby={`${id}-hint`} onChange={onChange} />
+          <span aria-hidden="true">{unit}</span>
+        </span>
+        <button
+          type="button"
+          aria-label={`${label} ${number(step)}${unit} 늘리기`}
+          disabled={value !== null && value >= max}
+          onClick={() => onChange(Math.min(max, (value ?? 0) + step))}
+        >
+          +
+        </button>
+      </div>
+      <p id={`${id}-hint`} className={strong ? "ppl-step-hint is-strong" : "ppl-step-hint"} aria-live="polite">
+        {hint}
+      </p>
+    </div>
+  );
+}
+
+/** 카드 안 '분량 정하기' 칸. 듣기를 처음 열거나 다시 열 때도 같은 칸을 쓴다. */
+function QuotaForm({
+  label,
+  action,
+  totals,
+  current,
+  start,
+  used,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  label: string;
+  action: string;
+  totals: ListenTotals;
+  /** 지금 열린 링크의 몫. 새로 여는 것이면 null */
+  current: ListenQuota | null;
+  start: ListenQuota;
+  used: { today: number; month: number };
+  busy: boolean;
+  onSave: (quota: ListenQuota) => void;
+  onCancel: () => void;
+}) {
+  const [day, setDay] = useState<number | null>(start.dailyRequests);
+  const [month, setMonth] = useState<number | null>(start.monthlyChars);
+  const firstRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    firstRef.current?.focus();
+  }, []);
+  const room = listenRoom(totals, current);
+  const ok = day !== null && month !== null && day <= room.dailyRequests && month <= room.monthlyChars;
+
+  const dayHint =
+    day === null
+      ? "숫자를 넣어 주세요."
+      : day > room.dailyRequests
+        ? `전체 ${number(totals.dailyRequests)}회를 넘어요. ${number(room.dailyRequests)}회까지 줄 수 있어요.`
+        : day === 0
+          ? "0회로 두면 새 소리를 만들 수 없어요."
+          : day <= used.today
+            ? `오늘 이미 ${number(used.today)}회를 썼어요. 저장하면 오후 5시쯤부터 다시 만들 수 있어요.`
+            : `${number(room.dailyRequests)}회까지 줄 수 있어요.`;
+  const monthHint =
+    month === null
+      ? "숫자를 넣어 주세요."
+      : month > room.monthlyChars
+        ? `전체 ${number(totals.monthlyChars)}자를 넘어요. ${number(room.monthlyChars)}자까지 줄 수 있어요.`
+        : month === 0
+          ? "0자로 두면 새 소리를 만들 수 없어요."
+          : month <= used.month
+            ? `이번 달에 이미 ${number(used.month)}자를 썼어요. 저장하면 다음 달 1일부터 다시 만들 수 있어요.`
+            : `${number(room.monthlyChars)}자까지 줄 수 있어요.`;
+
+  let after = "숫자를 고치면 저장할 수 있어요.";
+  if (ok) {
+    const leftDay = totals.dailyRequests - totals.assignedDaily + (current?.dailyRequests ?? 0) - day;
+    const leftMonth = totals.monthlyChars - totals.assignedMonthly + (current?.monthlyChars ?? 0) - month;
+    after =
+      leftDay < 0 || leftMonth < 0
+        ? "저장해도 나눠 준 몫이 아직 전체보다 많아요. 다른 학습자 몫도 줄여 주세요."
+        : `저장하면 하루 ${number(leftDay)}회, 한 달 ${number(leftMonth)}자가 안 나눠 준 몫으로 남아요.`;
+  }
+
+  return (
+    <form
+      className="ppl-ask"
+      aria-label={label}
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (ok && !busy) onSave({ dailyRequests: day, monthlyChars: month });
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          onCancel();
+        }
+      }}
+    >
+      <StepField
+        label="하루에 만들 수 있는 횟수"
+        unit="회"
+        step={5}
+        max={room.dailyRequests}
+        value={day}
+        onChange={setDay}
+        hint={dayHint}
+        strong={day === null || day > room.dailyRequests || day <= used.today}
+        inputRef={firstRef}
+      />
+      <StepField
+        label="한 달에 만들 수 있는 글자"
+        unit="자"
+        step={5000}
+        max={room.monthlyChars}
+        value={month}
+        onChange={setMonth}
+        hint={monthHint}
+        strong={month === null || month > room.monthlyChars || month <= used.month}
+      />
+      <p className="ppl-quota-after" role="status">
+        {after}
+      </p>
+      <div className="ppl-ask-actions">
+        <button type="button" disabled={busy} onClick={onCancel}>
+          취소
+        </button>
+        <button type="submit" className="primary" disabled={busy || !ok}>
+          {action}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+const percent = (part: number, whole: number) => `${whole > 0 ? Math.min(100, Math.round((part / whole) * 100)) : 0}%`;
+
+function Meter({ part, whole }: { part: number; whole: number }) {
+  return (
+    <span className="ppl-meter" aria-hidden="true">
+      <i style={{ width: percent(part, whole) }} />
+    </span>
+  );
+}
+
+/** 카드 위 요약: 전체 한도 가운데 얼마나 나눠 줬는지 */
+function ListenTotalsStrip({ totals }: { totals: ListenTotals }) {
+  const item = (label: string, assigned: number, total: number, unit: string) => (
+    <div className="ppl-total">
+      <p>
+        <span>
+          {label}{" "}
+          <b>
+            {number(assigned)} / {number(total)}
+            {unit}
+          </b>
+        </span>
+        <small>
+          {assigned > total ? `전체보다 ${number(assigned - total)}${unit} 많아요` : `안 나눠 준 몫 ${number(total - assigned)}${unit}`}
+        </small>
+      </p>
+      <Meter part={assigned} whole={total} />
+    </div>
+  );
+  return (
+    <section className="ppl-totals" aria-label="해온 듣기에 나눠 준 분량">
+      <div className="ppl-totals-head">
+        <h3>해온 듣기에 나눠 준 분량</h3>
+        <span>
+          실제로 쓴 양: 오늘 {number(totals.usedToday)}회 · 이번 달 {number(totals.usedMonth)}자
+        </span>
+      </div>
+      <div className="ppl-totals-row">
+        {item("하루", totals.assignedDaily, totals.dailyRequests, "회")}
+        {item("한 달", totals.assignedMonthly, totals.monthlyChars, "자")}
+      </div>
+    </section>
+  );
+}
+
 // ---- 사람 추가 ----
 
 function listenProblem(error: unknown): string {
   return error instanceof PreviewApiError && error.code === "too_many_invites"
     ? `열어 둔 듣기 링크가 ${LISTEN_ACTIVE_MAX}개라 해온 듣기 링크는 만들지 못했어요. 쓰지 않는 링크를 끊은 뒤 카드에서 열어 주세요.`
-    : "해온 듣기 링크를 만들지 못했어요. 카드의 ‘열기’로 다시 만들어 주세요.";
+    : error instanceof PreviewApiError && error.code === "over_total"
+      ? "그사이 남은 몫이 바뀌어 해온 듣기 링크는 만들지 못했어요. 카드의 ‘열기’에서 분량을 다시 정해 주세요."
+      : "해온 듣기 링크를 만들지 못했어요. 카드의 ‘열기’로 다시 만들어 주세요.";
 }
 
 function AddPerson({ listen, onAdded }: { listen: ListenState; onAdded: (issued: Issued) => void }) {
@@ -271,6 +536,9 @@ function AddPerson({ listen, onAdded }: { listen: ListenState; onAdded: (issued:
   // 쓸 앱 기본값: 소리 앱만(2026-12-18 사용자 결정).
   const [useSori, setUseSori] = useState(true);
   const [useListen, setUseListen] = useState(false);
+  // 손대지 않은 동안(undefined)은 남은 몫에 맞춘 처음 값을 보여 준다.
+  const [dayDraft, setDayDraft] = useState<number | null | undefined>(undefined);
+  const [monthDraft, setMonthDraft] = useState<number | null | undefined>(undefined);
   const [homeLanguage, setHomeLanguage] = useState("");
   const [dict1, setDict1] = useState<DictLanguage>("ru");
   const [dict2, setDict2] = useState<DictLanguage | "">("");
@@ -278,6 +546,10 @@ function AddPerson({ listen, onAdded }: { listen: ListenState; onAdded: (issued:
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const listenReady = listen.kind === "ready";
+  const room = listen.kind === "ready" ? listenRoom(listen.totals, null) : null;
+  const start = listen.kind === "ready" ? listenStartQuota(listen.totals) : null;
+  const day = dayDraft === undefined ? (start?.dailyRequests ?? null) : dayDraft;
+  const month = monthDraft === undefined ? (start?.monthlyChars ?? null) : monthDraft;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -287,6 +559,16 @@ function AddPerson({ listen, onAdded }: { listen: ListenState; onAdded: (issued:
       return;
     }
     const wantListen = useListen && listenReady;
+    if (wantListen && room) {
+      if (day === null || month === null) {
+        setMessage("하루 횟수와 한 달 글자를 숫자로 넣어 주세요.");
+        return;
+      }
+      if (day > room.dailyRequests || month > room.monthlyChars) {
+        setMessage(`남은 몫을 넘어요. 하루 ${number(room.dailyRequests)}회, 한 달 ${number(room.monthlyChars)}자까지 줄 수 있어요.`);
+        return;
+      }
+    }
     if (!useSori && !wantListen) {
       setMessage("쓸 앱을 하나 이상 골라 주세요.");
       return;
@@ -316,10 +598,10 @@ function AddPerson({ listen, onAdded }: { listen: ListenState; onAdded: (issued:
         issued.problems.push("소리 앱 링크를 만들지 못했어요. 카드의 ⋯ 메뉴에서 다시 만들어 주세요.");
       }
     }
-    if (wantListen) {
+    if (wantListen && day !== null && month !== null) {
       try {
-        const result = await teacherApi.addListenInvite(id);
-        issued.listen = { url: result.url, renewed: false };
+        const result = await teacherApi.addListenInvite(id, { dailyRequests: day, monthlyChars: month });
+        issued.listen = { url: result.url, renewed: false, monthlyChars: month };
       } catch (error) {
         issued.problems.push(listenProblem(error));
       }
@@ -332,6 +614,8 @@ function AddPerson({ listen, onAdded }: { listen: ListenState; onAdded: (issued:
     setIsTest(false);
     setUseSori(true);
     setUseListen(false);
+    setDayDraft(undefined);
+    setMonthDraft(undefined);
     setBusy(false);
     onAdded(issued);
   };
@@ -397,6 +681,18 @@ function AddPerson({ listen, onAdded }: { listen: ListenState; onAdded: (issued:
             <span>시험용</span>
           </label>
         </>
+      ) : null}
+      {useListen && room ? (
+        <div className="ppl-add-quota">
+          <label className="acct-field">
+            <span>하루 횟수 ({number(room.dailyRequests)}회까지)</span>
+            <CountInput value={day} onChange={setDayDraft} />
+          </label>
+          <label className="acct-field">
+            <span>한 달 글자 ({number(room.monthlyChars)}자까지)</span>
+            <CountInput value={month} onChange={setMonthDraft} />
+          </label>
+        </div>
       ) : null}
       <button type="submit" className="primary ppl-add-submit" disabled={busy}>
         {busy ? "추가하는 중…" : "추가하고 링크 받기"}
@@ -854,20 +1150,54 @@ function SoriBlock({ row }: { row: TeacherLearnerRow }) {
   );
 }
 
-function ListenBlock({ invite }: { invite: ListenInviteView }) {
-  const limit = invite.monthlyChars;
-  const used = invite.usedChars;
-  const ratio = limit > 0 ? Math.min(1, used / limit) : 1;
-  const extra = used === 0 && !invite.lastUsedAt ? "아직 안 씀" : ratio >= 0.9 ? `${number(Math.max(0, limit - used))}자 남음` : null;
+/** 카드 듣기 칸 아래 한 줄. 멈춤 → 달 → 오늘 차례로 하나만 보여 준다. */
+function listenNote(invite: ListenInviteView): string | null {
+  const { dailyRequests, monthlyChars, usedToday, usedChars } = invite;
+  if (dailyRequests === 0 || monthlyChars === 0) return "잠시 멈췄어요. 링크와 저장한 목소리는 그대로예요.";
+  if (usedChars >= monthlyChars) return "이번 달 몫을 다 썼어요. 다음 달 1일에 다시 채워져요.";
+  if (usedToday >= dailyRequests) return "오늘 몫을 다 썼어요. 오후 5시쯤 다시 채워져요.";
+  if (usedChars >= monthlyChars * 0.9) return `이번 달 ${number(monthlyChars - usedChars)}자 남았어요.`;
+  if (usedChars === 0 && !invite.lastUsedAt) return "아직 안 썼어요.";
+  return null;
+}
+
+function ListenBlock({
+  invite,
+  name,
+  open,
+  busy,
+  onToggle,
+}: {
+  invite: ListenInviteView;
+  name: string;
+  open: boolean;
+  busy: boolean;
+  onToggle: () => void;
+}) {
+  const note = listenNote(invite);
   return (
     <div className="ppl-app is-listen">
-      <span className="ppl-app-name">해온 듣기</span>
-      <span>
-        {number(used)} / {number(limit)}자{extra ? ` · ${extra}` : ""}
-      </span>
-      <span className="ppl-meter" aria-hidden="true">
-        <i style={{ width: `${Math.round(ratio * 100)}%` }} />
-      </span>
+      <div className="ppl-listen-head">
+        <span className="ppl-app-name">해온 듣기</span>
+        <button type="button" className="ppl-quota-btn" aria-label={`${name} 듣기 분량 정하기`} aria-expanded={open} disabled={busy} onClick={onToggle}>
+          분량 정하기
+        </button>
+      </div>
+      <p className="ppl-use">
+        <span>오늘</span>
+        <span>
+          {number(invite.usedToday)} / {number(invite.dailyRequests)}회
+        </span>
+      </p>
+      <Meter part={invite.usedToday} whole={invite.dailyRequests} />
+      <p className="ppl-use">
+        <span>이번 달</span>
+        <span>
+          {number(invite.usedChars)} / {number(invite.monthlyChars)}자
+        </span>
+      </p>
+      <Meter part={invite.usedChars} whole={invite.monthlyChars} />
+      {note ? <p className="ppl-listen-note">{note}</p> : null}
     </div>
   );
 }
@@ -898,12 +1228,12 @@ function OffBlock({
   );
 }
 
-type Panel = "edit" | "openSori" | "archive" | "delete" | "devices" | "listenRotate" | "listenCut";
+type Panel = "edit" | "openSori" | "archive" | "delete" | "devices" | "listenRotate" | "listenCut" | "listenOpen" | "listenQuota";
 
 function PersonCard({
   row,
   listen,
-  listenOn,
+  totals,
   issued,
   onChanged,
   onIssued,
@@ -912,8 +1242,8 @@ function PersonCard({
   row: TeacherLearnerRow;
   /** 이 사람의 해온 듣기 링크(끊은 것도). 없으면 null */
   listen: ListenInviteView | null;
-  /** 해온 듣기 목록을 받았는지. 아니면 듣기 칸을 그리지 않는다. */
-  listenOn: boolean;
+  /** 해온 듣기 전체 한도와 나눠 준 몫. 목록을 받지 못했으면 null이고, 듣기 칸을 그리지 않는다. */
+  totals: ListenTotals | null;
   issued: Issued | null;
   onChanged: () => void;
   onIssued: (issued: Issued) => void;
@@ -926,7 +1256,7 @@ function PersonCard({
   const [typed, setTyped] = useState("");
   const cardRef = useRef<HTMLElement>(null);
   const archived = row.status === "archived";
-  const listenActive = listenOn && listen?.status === "active";
+  const listenActive = totals !== null && listen?.status === "active";
   const name = row.nickname;
 
   const openPanel = (next: Panel) => {
@@ -937,7 +1267,7 @@ function PersonCard({
   };
   const closePanel = () => {
     setPanel(null);
-    cardRef.current?.querySelector<HTMLButtonElement>(".acct-more")?.focus();
+    cardRef.current?.querySelector<HTMLButtonElement>(panel === "listenQuota" ? ".ppl-quota-btn" : ".acct-more")?.focus();
   };
 
   const run = async (work: () => Promise<unknown>, after?: () => void): Promise<boolean> => {
@@ -960,11 +1290,11 @@ function PersonCard({
     onIssued({ learnerId: row.id, from: "card", nickname: name, problems: [], ...part });
 
   const inviteSori = () => void run(async () => issue({ sori: await teacherApi.invite(row.id), listen: null }));
-  const openListen = () =>
+  const openListen = (quota: ListenQuota) =>
     void run(async () => {
-      const result = await teacherApi.addListenInvite(row.id);
-      issue({ sori: null, listen: { url: result.url, renewed: false } });
-    });
+      const result = await teacherApi.addListenInvite(row.id, quota);
+      issue({ sori: null, listen: { url: result.url, renewed: false, monthlyChars: quota.monthlyChars } });
+    }, closePanel);
 
   const status = row.invite.status;
   const soriItems: MenuAction[] =
@@ -1032,8 +1362,41 @@ function PersonCard({
         />
       )}
 
-      {!listenOn ? null : listen?.status === "active" ? (
-        <ListenBlock invite={listen} />
+      {!totals ? null : listen?.status === "active" ? (
+        <>
+          <ListenBlock
+            invite={listen}
+            name={name}
+            open={panel === "listenQuota"}
+            busy={busy}
+            onToggle={() => (panel === "listenQuota" ? closePanel() : openPanel("listenQuota"))}
+          />
+          {panel === "listenQuota" ? (
+            <QuotaForm
+              label={`${name} 듣기 분량 정하기`}
+              action="저장"
+              totals={totals}
+              current={listen}
+              start={listen}
+              used={{ today: listen.usedToday, month: listen.usedChars }}
+              busy={busy}
+              onCancel={closePanel}
+              onSave={(quota) => void run(() => teacherApi.setListenQuota(listen.id, quota), closePanel)}
+            />
+          ) : null}
+        </>
+      ) : panel === "listenOpen" ? (
+        <QuotaForm
+          label={`${name} 해온 듣기 열기`}
+          action="열고 링크 받기"
+          totals={totals}
+          current={null}
+          start={listenStartQuota(totals)}
+          used={{ today: listen?.usedToday ?? 0, month: listen?.usedChars ?? 0 }}
+          busy={busy}
+          onCancel={closePanel}
+          onSave={openListen}
+        />
       ) : (
         <OffBlock
           text={listen ? "해온 듣기 끊음" : "해온 듣기 안 씀"}
@@ -1043,8 +1406,8 @@ function PersonCard({
             archived
               ? null
               : listen
-                ? { label: "다시 열기", aria: `${name} 해온 듣기 다시 열기`, onClick: openListen }
-                : { label: "열기", aria: `${name} 해온 듣기 열기`, onClick: openListen }
+                ? { label: "다시 열기", aria: `${name} 해온 듣기 다시 열기`, onClick: () => openPanel("listenOpen") }
+                : { label: "열기", aria: `${name} 해온 듣기 열기`, onClick: () => openPanel("listenOpen") }
           }
         />
       )}
@@ -1075,7 +1438,7 @@ function PersonCard({
           onConfirm={() =>
             void run(async () => {
               const result = await teacherApi.rotateListenInvite(listen.id);
-              issue({ sori: null, listen: { url: result.url, renewed: true } });
+              issue({ sori: null, listen: { url: result.url, renewed: true, monthlyChars: listen.monthlyChars } });
             }, closePanel)
           }
         >
@@ -1094,7 +1457,7 @@ function PersonCard({
           <p>
             <b>{name}</b> 님의 해온 듣기 링크를 끊을까요?
           </p>
-          <p className="ppl-ask-note">이 링크로는 더 못 들어요. 쓴 양과 저장한 목소리는 남고, 카드에서 다시 열 수 있어요.</p>
+          <p className="ppl-ask-note">이 링크로는 더 못 들어요. 쓴 양과 저장한 목소리는 남고, 나눠 준 몫은 돌아와요. 카드에서 다시 열 수 있어요.</p>
         </Ask>
       ) : null}
       {panel === "archive" ? (
@@ -1168,7 +1531,7 @@ export function People({ view, reload }: { view: TeacherView; reload: () => void
     loadListen();
   }, [reload, loadListen]);
 
-  const listenOn = listen.kind === "ready";
+  const totals = listen.kind === "ready" ? listen.totals : null;
   const byLearner = new Map<string, ListenInviteView>();
   if (listen.kind === "ready") {
     for (const invite of listen.invites) if (invite.learnerId) byLearner.set(invite.learnerId, invite);
@@ -1180,7 +1543,7 @@ export function People({ view, reload }: { view: TeacherView; reload: () => void
       <PersonCard
         row={row}
         listen={byLearner.get(row.id) ?? null}
-        listenOn={listenOn}
+        totals={totals}
         issued={issued?.from === "card" && issued.learnerId === row.id ? issued : null}
         onChanged={reloadAll}
         onIssued={setIssued}
@@ -1210,6 +1573,7 @@ export function People({ view, reload }: { view: TeacherView; reload: () => void
       />
       <ListenNote state={listen} onRetry={loadListen} />
       {issued?.from === "add" ? <IssuedPanel issued={issued} onClose={() => setIssued(null)} /> : null}
+      {totals ? <ListenTotalsStrip totals={totals} /> : null}
       {view.learners.length === 0 ? (
         <p className="muted">아직 사람이 없어요. 위에서 이름을 넣고 쓸 앱을 골라 추가해 주세요.</p>
       ) : active.length === 0 ? (
@@ -1229,7 +1593,7 @@ export function People({ view, reload }: { view: TeacherView; reload: () => void
       ) : null}
       <p className="small">
         소리 앱 링크는 72시간 동안 한 번만 쓸 수 있고, 새로 만들면 쓰지 않은 이전 링크는 바로 막혀요. 해온 듣기 링크는 끊기 전까지 여러
-        기기에서 쓸 수 있고, 한 사람에 한 달 {LISTEN_MONTHLY_TEXT}예요. 열어 둘 수 있는 듣기 링크는 {LISTEN_ACTIVE_MAX}개까지예요. 링크를
+        기기에서 쓸 수 있어요. 하루 횟수는 매일 오후 5시쯤, 한 달 글자는 매달 1일에 다시 채워지고, 한 번에 글 800자까지 만들어요. 열어 둘 수 있는 듣기 링크는 {LISTEN_ACTIVE_MAX}개까지예요. 링크를
         받은 사람이 실제 그 사람인지는 전달 과정에 달려 있어요. 소리 앱 초대 주소: {view.inviteOrigin}
       </p>
     </section>

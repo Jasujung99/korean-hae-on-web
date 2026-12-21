@@ -6,6 +6,7 @@ import {
   createMemoryListenInviteRepo,
   createSupabaseListenInviteRepo,
   LISTEN_ACTIVE_MAX,
+  listenDay,
   listenMonth,
   listenTokenHash,
   type ListenInviteRepo,
@@ -73,6 +74,11 @@ describe("listen invite token hash", () => {
   it("counts months in Korean time", () => {
     expect(listenMonth(new Date("2026-12-31T15:00:00Z"))).toBe("2027-01");
   });
+
+  it("counts days in US Pacific time like the listen app", () => {
+    expect(listenDay(new Date("2026-12-21T07:59:00Z"))).toBe("2026-12-20");
+    expect(listenDay(new Date("2026-12-21T08:00:00Z"))).toBe("2026-12-21");
+  });
 });
 
 describe("listen invite routes (one link per person)", () => {
@@ -87,8 +93,9 @@ describe("listen invite routes (one link per person)", () => {
     expect(repo.tokenHashOf(id)).toBe(listenTokenHash(token!));
     const list = await json<ListenInvitesView>(app.request("/"));
     expect(list.enabled && list.invites).toEqual([
-      expect.objectContaining({ id, learnerId: MINJI, label: "민지", status: "active", monthlyChars: 60_000, usedChars: 0 }),
+      expect.objectContaining({ id, learnerId: MINJI, label: "민지", status: "active", dailyRequests: 10, monthlyChars: 10_000, usedToday: 0, usedChars: 0 }),
     ]);
+    expect(list.enabled && list.totals).toMatchObject({ dailyRequests: 90, monthlyChars: 100_000, assignedDaily: 10, assignedMonthly: 10_000 });
     expect(JSON.stringify(list)).not.toContain(token!);
   });
 
@@ -113,6 +120,59 @@ describe("listen invite routes (one link per person)", () => {
     // 끊었다 다시 열어도 그달 쓴 양은 이어진다(같은 링크 행).
     const list = await json<ListenInvitesView>(app.request("/"));
     expect(list.enabled && list.invites).toEqual([expect.objectContaining({ id, status: "active", usedChars: 3_240 })]);
+  });
+
+  it("shares the totals: sums may stay under but never go over, and cutting a link gives its share back", async () => {
+    const repo = createMemoryListenInviteRepo();
+    const NATALIA = "99999999-9999-4999-8999-999999999999";
+    const { post } = mount(repo, { people: people({ [NATALIA]: { teacherId: TEACHER, nickname: "나탈리아", status: "active" } }) });
+    const { id } = await json<{ id: string }>(post("/", { learnerId: MINJI, dailyRequests: 50, monthlyChars: 60_000 }));
+    const over = await post("/", { learnerId: NATALIA, dailyRequests: 41, monthlyChars: 100 });
+    expect(over.status).toBe(409);
+    expect(await over.json()).toEqual({ error: "over_total" });
+    const second = await json<{ id: string }>(post("/", { learnerId: NATALIA, dailyRequests: 5, monthlyChars: 5_000 }));
+
+    expect((await post(`/${id}/quota`, { dailyRequests: 85, monthlyChars: 95_000 })).status).toBe(200);
+    expect((await post(`/${id}/quota`, { dailyRequests: 86, monthlyChars: 95_000 })).status).toBe(409);
+    expect((await post(`/${id}/quota`, { dailyRequests: 0, monthlyChars: 0 })).status).toBe(200);
+    expect((await post(`/${second.id}/quota`, { dailyRequests: 90, monthlyChars: 100_000 })).status).toBe(200);
+
+    await post(`/${second.id}/revoke`);
+    expect((await post(`/${second.id}/quota`, { dailyRequests: 1, monthlyChars: 1 })).status).toBe(404);
+    expect((await post(`/${id}/quota`, { dailyRequests: 90, monthlyChars: 100_000 })).status).toBe(200);
+    // 남은 몫이 없으면 새 링크는 0으로 열린다.
+    expect((await post("/", { learnerId: NATALIA })).status).toBe(200);
+    expect((await repo.list(TEACHER, "", "")).find((row) => row.id === second.id)).toMatchObject({ dailyRequests: 0, monthlyChars: 0 });
+  });
+
+  it("lets an over-assigned link keep or lower its share, but not raise it", async () => {
+    const repo = createMemoryListenInviteRepo({ dailyRequests: 90, monthlyChars: 100_000 });
+    const quota = { dailyRequests: 45, monthlyChars: 60_000 };
+    const mine = await repo.create(TEACHER, MINJI, "민지", "a", quota);
+    await repo.create(OTHER, OTHERS_PERSON, "남의 사람", "b", quota);
+    const { post } = mount(repo);
+    expect((await post(`/${mine.id}/quota`, { dailyRequests: 40, monthlyChars: 60_000 })).status).toBe(200);
+    expect((await post(`/${mine.id}/quota`, { dailyRequests: 40, monthlyChars: 60_001 })).status).toBe(409);
+    expect((await post(`/${mine.id}/quota`, { dailyRequests: 40, monthlyChars: 30_000 })).status).toBe(200);
+  });
+
+  it("refuses broken shares and other teachers' links, and reports the database guard", async () => {
+    const repo = createMemoryListenInviteRepo();
+    const { post } = mount(repo);
+    const { id } = await json<{ id: string }>(post("/", { learnerId: MINJI }));
+    for (const body of [{}, { dailyRequests: 5 }, { dailyRequests: -1, monthlyChars: 5 }, { dailyRequests: 1.5, monthlyChars: 5 }, { dailyRequests: "5", monthlyChars: 5 }]) {
+      expect((await post(`/${id}/quota`, body)).status).toBe(400);
+    }
+    expect((await mount(repo, { teacherId: OTHER }).post(`/${id}/quota`, { dailyRequests: 1, monthlyChars: 1 })).status).toBe(404);
+    const racing: ListenInviteRepo = {
+      ...repo,
+      setQuota: async () => {
+        throw new DbError(400, "LQ001");
+      },
+    };
+    const raced = await mount(racing).post(`/${id}/quota`, { dailyRequests: 1, monthlyChars: 1 });
+    expect(raced.status).toBe(409);
+    expect(await raced.json()).toEqual({ error: "over_total" });
   });
 
   it("refuses people who are missing, someone else's, or ended", async () => {
@@ -212,9 +272,9 @@ describe("supabase listen invite repo", () => {
     const hash = "a".repeat(64);
 
     replies.push([{ id: "88888888-8888-4888-8888-888888888888", learner_id: MINJI, label: "민지", status: "active", monthly_chars: 12_000 }]);
-    const created = await repo.create(TEACHER, MINJI, "민지", hash, 12_000);
+    const created = await repo.create(TEACHER, MINJI, "민지", hash, { dailyRequests: 7, monthlyChars: 12_000 });
     expect(created).toMatchObject({ learnerId: MINJI, label: "민지", status: "active" });
-    expect(calls.at(-1)?.body).toEqual({ label: "민지", token_hash: hash, monthly_chars: 12_000, created_by: TEACHER, learner_id: MINJI });
+    expect(calls.at(-1)?.body).toEqual({ label: "민지", token_hash: hash, daily_requests: 7, monthly_chars: 12_000, created_by: TEACHER, learner_id: MINJI });
 
     replies.push([{ id: "88888888-8888-4888-8888-888888888888", status: "revoked" }]);
     expect(await repo.forLearner(TEACHER, MINJI)).toEqual({ id: "88888888-8888-4888-8888-888888888888", status: "revoked" });
@@ -222,12 +282,18 @@ describe("supabase listen invite repo", () => {
     expect(await repo.forLearner(TEACHER, "not-a-uuid")).toBeNull();
 
     replies.push([{ epoch: 3 }], [{ id: "88888888-8888-4888-8888-888888888888" }]);
-    expect(await repo.reopen(TEACHER, "88888888-8888-4888-8888-888888888888", hash)).toBe(true);
+    const quota = { dailyRequests: 5, monthlyChars: 5_000 };
+    expect(await repo.reopen(TEACHER, "88888888-8888-4888-8888-888888888888", hash, quota)).toBe(true);
     expect(calls.at(-2)?.url).toContain("status=eq.revoked");
-    expect(calls.at(-1)).toMatchObject({ method: "PATCH", body: { token_hash: hash, epoch: 4, status: "active", revoked_at: null } });
+    expect(calls.at(-1)).toMatchObject({ method: "PATCH", body: { token_hash: hash, epoch: 4, status: "active", revoked_at: null, daily_requests: 5, monthly_chars: 5_000 } });
     expect(calls.at(-1)?.url).toContain("status=eq.revoked&epoch=eq.3");
 
     replies.push([]);
-    expect(await repo.reopen(TEACHER, "88888888-8888-4888-8888-888888888888", hash)).toBe(false);
+    expect(await repo.reopen(TEACHER, "88888888-8888-4888-8888-888888888888", hash, quota)).toBe(false);
+
+    replies.push([{ id: "88888888-8888-4888-8888-888888888888" }]);
+    expect(await repo.setQuota(TEACHER, "88888888-8888-4888-8888-888888888888", quota)).toBe(true);
+    expect(calls.at(-1)).toMatchObject({ method: "PATCH", body: { daily_requests: 5, monthly_chars: 5_000 } });
+    expect(calls.at(-1)?.url).toContain(`created_by=eq.${TEACHER}&status=eq.active`);
   });
 });

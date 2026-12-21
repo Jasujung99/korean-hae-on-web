@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { countChars, REQUEST_MAX_CHARS, splitParts, type Part } from "../shared/text.ts";
 import { DEFAULT_RECIPE, describeRecipe, recipeKey, type Recipe, type SavedVoice } from "../shared/voices.ts";
-import { api, ApiError, type MeView } from "./api.ts";
+import { api, ApiError, type ApiErrorCode, type Left, type MeView } from "./api.ts";
 import { clearClips, silence, type ClipCache } from "./player/engine.ts";
 import { SamplePlayer } from "./sample.ts";
 import { HomeScreen } from "./screens/HomeScreen.tsx";
 import { ListenScreen } from "./screens/ListenScreen.tsx";
 import { LockedScreen } from "./screens/LockedScreen.tsx";
+import { applyLeft, blockOf, periodKey } from "./limits.ts";
 import { VoicePicker } from "./screens/VoicePicker.tsx";
 
 export type Voice = { recipe: Recipe; savedId: string | null };
@@ -44,10 +45,24 @@ export function App() {
   /** 주소에서 지운 링크 토큰. 연결이 잠깐 실패해도 '다시 시도'에 쓴다(메모리에만). */
   const pendingToken = useRef<string | null>(null);
 
-  const onRemaining = useCallback((remaining: number) => {
-    setMe((current) => (current ? { ...current, remaining, used: Math.max(0, current.limit - remaining) } : current));
+  /** 남은 양을 새로 받은 횟수. 다시 읽는 동안 더 새 값이 왔으면 읽은 값을 버린다. */
+  const leftCount = useRef(0);
+  const onLeft = useCallback((left: Left, code?: ApiErrorCode) => {
+    leftCount.current += 1;
+    setMe((current) => (current ? applyLeft(current, left, code) : current));
   }, []);
-  const sample = useMemo(() => new SamplePlayer(onRemaining), [onRemaining]);
+  /** 남은 양과 멈춤만 다시 읽는다. 실패하면 그대로 둔다(다음 요청 때 서버가 다시 판단한다). */
+  const refresh = useCallback(async (): Promise<boolean> => {
+    const before = leftCount.current;
+    try {
+      const view = await api.me();
+      if (before === leftCount.current) setMe((current) => (current ? { ...view, voices: current.voices } : current));
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+  const sample = useMemo(() => new SamplePlayer(onLeft), [onLeft]);
 
   const connect = useCallback(async () => {
     pendingToken.current = takeToken() ?? pendingToken.current;
@@ -75,6 +90,29 @@ export function App() {
     started.current = true;
     void connect();
   }, [connect]);
+
+  // 화면을 열어 둔 채 몫이 다시 채워지거나(오후 5시쯤·다음 달) 선생님이 몫을 바꿀 수 있다.
+  // 화면으로 돌아올 때, 그리고 보고 있는 동안 날이 바뀌면 다시 읽는다.
+  const ready = stage.kind === "ready";
+  useEffect(() => {
+    if (!ready) return;
+    let period = periodKey(new Date());
+    const reread = async () => {
+      const next = periodKey(new Date());
+      if (await refresh()) period = next;
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void reread();
+    };
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible" && periodKey(new Date()) !== period) void reread();
+    }, 60_000);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [ready, refresh]);
 
   // 쓰는 도중 링크가 끊기면(새 링크·끊기) 잠금 화면으로
   const lose = useCallback(() => {
@@ -168,7 +206,11 @@ export function App() {
           voiceName={name}
           sample={sample}
           onPickSaved={(row) => setVoice({ recipe: row.recipe, savedId: row.id })}
-          onOpenPicker={() => setPicker("home")}
+          onOpenPicker={() => {
+            setPicker("home");
+            // 막혀 있다고 알던 것이 그사이 풀렸을 수 있다.
+            if (blockOf(me)) void refresh();
+          }}
           onListen={startListening}
         />
       ) : (
@@ -181,7 +223,7 @@ export function App() {
           sample={sample}
           pickerOpen={picker !== null}
           audio={listenAudio}
-          onRemaining={onRemaining}
+          onLeft={onLeft}
           onLost={lose}
           onEdit={() => backHome(false)}
           onNew={() => backHome(true)}
@@ -196,7 +238,7 @@ export function App() {
           from={picker}
           initial={voice}
           saved={saved}
-          remaining={me.remaining}
+          block={blockOf(me)}
           ownText={text}
           sample={sample}
           onClose={() => {
@@ -208,7 +250,7 @@ export function App() {
             chooseVoice(next);
             // 글 넣기에서 '이 목소리로 듣기'를 누르면, 들을 수 있는 글이 있을 때 바로 듣기로 넘어간다.
             const count = countChars(text);
-            if (listen && picker === "home" && count > 0 && count <= REQUEST_MAX_CHARS && me.remaining > 0) startListening(text);
+            if (listen && picker === "home" && count > 0 && count <= REQUEST_MAX_CHARS && !blockOf(me)) startListening(text);
           }}
           onSave={saveVoice}
           onDelete={deleteVoice}

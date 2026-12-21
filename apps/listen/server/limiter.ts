@@ -1,5 +1,5 @@
 // 짧은 시간 몰림 막기. isolate 메모리에서만 센다(워커 isolate가 여럿이면 따로 센다).
-// 돈이 드는 한도는 DB의 달 한도(listen_reserve_chars)가 지킨다. 이것은 공유 TTS 키의 분당·하루 요청 수를 아끼는 보조 장치다.
+// 돈이 드는 한도는 DB의 하루·달 한도(listen_hold)가 지킨다. 이것은 공유 TTS 키의 분당·하루 요청 수를 아끼는 보조 장치다.
 
 export function createWindowLimiter(limit: number, windowMs: number, now: () => number = Date.now) {
   const hits = new Map<string, number[]>();

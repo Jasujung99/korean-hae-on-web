@@ -10,7 +10,7 @@ export const INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1bet
 export type TtsFailure = {
   ok: false;
   /** busy: 잠깐 몰림, daily_limit: 오늘 만들 수 있는 양 끝, failed: 그 밖 */
-  error: "busy" | "daily_limit" | "failed" | "not_configured";
+  error: "busy" | "daily_total" | "failed" | "not_configured";
   status: 429 | 502 | 503;
 };
 
@@ -32,7 +32,7 @@ export function createTtsCaller(apiKey: string | null, fetcher: typeof fetch = f
     }
     if (response.status === 429) {
       const detail = await response.text().catch(() => "");
-      return /per day|daily/i.test(detail) ? { ok: false, error: "daily_limit", status: 503 } : { ok: false, error: "busy", status: 429 };
+      return /per day|daily/i.test(detail) ? { ok: false, error: "daily_total", status: 503 } : { ok: false, error: "busy", status: 429 };
     }
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
