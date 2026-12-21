@@ -29,7 +29,8 @@ import {
   type ReleaseDictApproval,
 } from "../../content/snapshot.ts";
 import { turnsAudioId } from "../../content/tts/batch-plan.ts";
-import { groupPartnerWords, partnerAudioBase } from "../../content/partner-audio.ts";
+import { PARTNER_AUDIO_PREFIX, groupPartnerWords, partnerAudioBase } from "../../content/partner-audio.ts";
+import type { SoundReadings } from "../../content/sound-reading.ts";
 import { DAILY_TTS_LIMIT, ttsQuotaDay } from "../../content/tts/quota.ts";
 import type { PreviewAudio } from "../preview/audio.ts";
 import type {
@@ -61,6 +62,7 @@ import type {
   TtsUsageSummary,
 } from "./repo.ts";
 import type { SnapshotCache } from "./runtime.ts";
+import { loadSoundReadings, readingForGeneration, storeSoundReading } from "./sound-readings.ts";
 import { isMissingContentTableError } from "./supabase-repo.ts";
 import { generateSingleTts } from "./tts-single.ts";
 
@@ -363,8 +365,14 @@ function buildDbContentView(
   nowIso: string,
   pendingProposals: readonly ContentProposalRow[] = [],
   dictApprovals: readonly ReleaseDictApproval[] = [],
+  /** 표가 아직 없으면 null */
+  readings: SoundReadings | null = null,
 ): TeacherContentView {
   const visibleItems = allItems.filter((item) => item.status !== "hidden");
+  const readingOf = (base: string): { reading?: string } => {
+    const reading = readings?.get(base);
+    return reading ? { reading } : {};
+  };
   const proposalByItemId = new Map<string, ContentProposalRow>();
   for (const proposal of pendingProposals) {
     if (proposal.status === "pending") proposalByItemId.set(proposal.itemId, proposal);
@@ -405,6 +413,7 @@ function buildDbContentView(
           word: row.word,
           context: row.context,
           audioBase: base,
+          ...readingOf(base),
           itemId,
           audio,
         };
@@ -426,6 +435,7 @@ function buildDbContentView(
           word: row.word,
           context: row.context,
           audioBase: base,
+          ...readingOf(base),
           itemId,
           audio,
         };
@@ -461,9 +471,10 @@ function buildDbContentView(
   // 단어 카드 비교 낱말 중 단어표에 없는 것(word-pair- 음원)과 그 초안
   const partnerDraftAudios: DraftAudioReviewRow[] = [];
   const partners: ContentPartnerRow[] = groupPartnerWords(groupItems, groupId).map((row) => {
+    const base = partnerAudioBase(row.word);
     const audio: Record<string, ContentAudioCell> = {};
     for (const voice of CONTENT_VOICES) {
-      const audioId = voicedAudioId(partnerAudioBase(row.word), voice.key);
+      const audioId = voicedAudioId(base, voice.key);
       const cell = toAudioCell(audioId, byAudioId);
       audio[voice.key] = cell;
       if (cell.state === "draft" && cell.assetId) {
@@ -484,7 +495,7 @@ function buildDbContentView(
         });
       }
     }
-    return { word: row.word, consonant: row.consonant, usedBy: row.usedBy, audio };
+    return { word: row.word, consonant: row.consonant, usedBy: row.usedBy, audioBase: base, ...readingOf(base), audio };
   });
 
   const stageKeys = groupId === "j_ch_jj" ? JCJ_STAGE_KEYS : OTHER_STAGE_KEYS;
@@ -610,6 +621,7 @@ function buildDbContentView(
         sortOrder: item.sortOrder,
         source: item.source,
         status: item.status,
+        ...readingOf(wordBase),
         wordAudio,
         exampleAudio,
         turnsAudio,
@@ -652,6 +664,7 @@ function buildDbContentView(
     release: computeReleaseStatus(allItems, allStage0, allAssets, latestRelease, nowIso, dictApprovals),
     ttsReady,
     writable: true,
+    readingsReady: readings !== null,
   };
 }
 
@@ -768,11 +781,13 @@ async function applyItemPatchAndMarkStale(
   changedFields: string[],
   reason: string | null,
   editedBy: string | null,
+  extraSnapshot?: Record<string, unknown>,
 ) {
   const updated = await repo.updateItem(existing.id, patch, {
     changedFields,
     reason,
     editedBy,
+    extraSnapshot,
   });
   if (!updated) return null;
 
@@ -900,7 +915,7 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
       return c.json(buildReadOnlyContentView(rawGroup, deps.fallbackAudio, ttsReady));
     }
     try {
-      const [allItems, allStage0, allAssets, latestRelease, pendingProposals, dict] = await Promise.all([
+      const [allItems, allStage0, allAssets, latestRelease, pendingProposals, dict, readings] = await Promise.all([
         deps.contentRepo.listItems({ includeHidden: true }),
         deps.contentRepo.listStageZero(),
         deps.contentRepo.listAudioAssets(),
@@ -909,6 +924,7 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
           .listProposals({ status: "pending" })
           .catch((err) => (isMissingContentTableError(err) ? [] : Promise.reject(err))),
         loadDictReviews(deps.contentRepo),
+        loadSoundReadings(deps.contentRepo),
       ]);
       if (allItems.length === 0 && allStage0.length === 0 && !latestRelease) {
         return c.json(buildReadOnlyContentView(rawGroup, deps.fallbackAudio, ttsReady));
@@ -924,6 +940,7 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
           deps.now().toISOString(),
           pendingProposals,
           dict.reviews,
+          readings,
         ),
       );
     } catch (error) {
@@ -1033,6 +1050,23 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
     const parsed = parseEditablePatch(existing, body);
     if (!parsed.ok) return c.json({ error: parsed.error }, 400);
 
+    // 실제 발음은 음원 이름으로 저장하고, 그 이름에 글자가 들어 있다. 단어를 함께 고쳤으면 새 글자 자리에 둔다.
+    let extraSnapshot: Record<string, unknown> | undefined;
+    if ("reading" in body) {
+      const word = typeof parsed.patch.word === "string" ? parsed.patch.word : existing.word;
+      const saved = await storeSoundReading(deps.contentRepo, {
+        audioBase: snapshotWordAudioBase({ ...existing, word }),
+        word,
+        raw: body.reading,
+        updatedBy: c.get("teacherId"),
+      });
+      if (!saved.ok) return c.json({ error: saved.error, message: saved.message }, saved.status);
+      if (saved.changed) {
+        parsed.changedFields.push("reading");
+        extraSnapshot = { reading: saved.reading };
+      }
+    }
+
     if (parsed.changedFields.length === 0) {
       return c.json({ item: existing, version: null, changedFields: [], staleMarked: 0 });
     }
@@ -1045,10 +1079,24 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
       parsed.changedFields,
       reason,
       c.get("teacherId"),
+      extraSnapshot,
     );
     if (!result) return c.json({ error: "not_found" }, 404);
 
     return c.json(result);
+  });
+
+  // 실제 발음 저장: 단어표에 없는 소리(비교 낱말·Stage 0). 단어표 낱말은 PATCH /items/:id로 고쳐 수정 기록을 남긴다.
+  app.post("/readings", async (c) => {
+    if (!deps.contentRepo) return c.json({ error: "db_not_configured" }, 503);
+    const body = await readBody(c);
+    const audioBase = typeof body?.audioBase === "string" ? body.audioBase.trim() : "";
+    if (!audioBase || typeof body?.reading !== "string") return c.json({ error: "invalid_body" }, 400);
+    const word = await untabledWord(deps.contentRepo, audioBase);
+    if (!word) return c.json({ error: "not_found" }, 404);
+    const saved = await storeSoundReading(deps.contentRepo, { audioBase, word, raw: body.reading, updatedBy: c.get("teacherId") });
+    if (!saved.ok) return c.json({ error: saved.error, message: saved.message }, saved.status);
+    return c.json({ audioBase, reading: saved.reading });
   });
 
   app.post("/proposals/:id/apply", async (c) => {
@@ -1155,8 +1203,13 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
       );
     }
 
+    const base = kind === "word" || !slot ? snapshotWordAudioBase(item) : slot.audioBase;
+    const spoken = kind === "word" ? await readingForGeneration(deps.contentRepo, base) : null;
+    if (spoken && !spoken.ok) return c.json({ error: spoken.error, message: spoken.message }, spoken.status);
+
     const result = await generateSingleTts({
       text,
+      reading: spoken?.reading,
       kind,
       voiceKey: voice,
       apiKey: deps.ttsApiKey,
@@ -1181,7 +1234,6 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
       return c.json({ error: result.errorCode, message: result.message, usage }, result.status);
     }
 
-    const base = kind === "word" || !slot ? snapshotWordAudioBase(item) : slot.audioBase;
     const audioId = kind === "sentence_turns" ? turnsAudioId(voicedAudioId(base, voice)) : voicedAudioId(base, voice);
     const draftKeyId = crypto.randomUUID();
     const generatedAt = deps.now().toISOString();
@@ -1286,7 +1338,16 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
         409,
       );
     }
-    const result = await generateSingleTts({ text: sound.text, kind: "word", voiceKey: voice, apiKey: deps.ttsApiKey, fetcher: deps.ttsFetcher });
+    const spoken = await readingForGeneration(deps.contentRepo, sound.base);
+    if (!spoken.ok) return c.json({ error: spoken.error, message: spoken.message }, spoken.status);
+    const result = await generateSingleTts({
+      text: sound.text,
+      reading: spoken.reading,
+      kind: "word",
+      voiceKey: voice,
+      apiKey: deps.ttsApiKey,
+      fetcher: deps.ttsFetcher,
+    });
     await deps.contentRepo.recordTtsUsage({
       at: deps.now().toISOString(),
       quotaDay,
@@ -1377,6 +1438,15 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
   async function loadStageZeroSounds(repo: ContentRepo) {
     const [rows, items] = await Promise.all([repo.listStageZero(), repo.listItems({ includeHidden: false })]);
     return untabledStageZeroSounds(rows, items);
+  }
+
+  /** 단어표에 없는 소리(비교 낱말·Stage 0)의 글자. 지금 쓰지 않는 음원 이름이면 null */
+  async function untabledWord(repo: ContentRepo, audioBase: string): Promise<string | null> {
+    if (audioBase.startsWith(PARTNER_AUDIO_PREFIX)) {
+      const word = audioBase.slice(PARTNER_AUDIO_PREFIX.length);
+      return isPartnerWord(await repo.listItems({ includeHidden: false }), word) ? word : null;
+    }
+    return (await loadStageZeroSounds(repo)).get(audioBase)?.text ?? null;
   }
 
   app.get("/replace-marks", async (c) => {

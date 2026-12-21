@@ -12,7 +12,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { syllableAudioBase } from "../content/core-table.ts";
 import { COURSE_ORDER, type GroupId } from "../content/course-order.ts";
 import { PRACTICE_VOICES, voicedAudioId } from "../content/practice-voices.ts";
+import type { SoundReadings } from "../content/sound-reading.ts";
 import {
+  audioBaseOf,
   exampleSlots,
   snapshotWordAudioBase,
   type SnapshotStageZero,
@@ -97,6 +99,14 @@ export function summarizeGroupAudio(
   });
 }
 
+/**
+ * 지금 저장된 실제 발음과 다르게 만든 파일이면 참. 이런 파일은 올리지 않는다.
+ * 올리면(특히 --approve) 화면에서 발음을 고쳐 다시 만든 음성이 옛 소리로 돌아간다.
+ */
+export function hasOutdatedReading(audioId: string, meta: AudioMeta | null, readings: SoundReadings): boolean {
+  return (meta?.reading ?? null) !== (readings.get(audioBaseOf(audioId)) ?? null);
+}
+
 export function buildUploadAssetInputs(input: {
   items: ReadonlyArray<Pick<ContentItemRow, "id" | "entryId" | "word" | "example" | "groupId"> & { extraExamples?: string[] }>;
   entries: readonly UploadCandidateEntry[];
@@ -140,6 +150,7 @@ export function buildUploadAssetInputs(input: {
       source: "pc_batch",
       model: meta?.model ?? "",
       stylePrompt: meta?.stylePrompt ?? null,
+      ...(meta?.reading ? { settings: { reading: meta.reading } } : {}),
       text: meta?.text ?? "",
       generatedAt: meta?.generatedAt || null,
       reviewedBy: null,
@@ -223,8 +234,11 @@ async function main() {
     console.error("--only needs an id prefix, e.g. --only word-pair-");
     process.exit(1);
   }
-  const present = ids.filter((id) => (!onlyPrefix || id.startsWith(onlyPrefix)) && existsSync(join(rawDir, `${id}.wav`)));
+  const files = ids.filter((id) => (!onlyPrefix || id.startsWith(onlyPrefix)) && existsSync(join(rawDir, `${id}.wav`)));
   if (onlyPrefix) console.log(`only ids starting with ${onlyPrefix}`);
+  const outdated = new Set(files.filter((id) => hasOutdatedReading(id, raw.meta(id), source.readings)));
+  if (outdated.size > 0) console.log(`skipping ${outdated.size} files made with another reading: ${[...outdated].join(", ")}`);
+  const present = files.filter((id) => !outdated.has(id));
   const sourceHash = new Map<string, string>();
   const pending: string[] = [];
 

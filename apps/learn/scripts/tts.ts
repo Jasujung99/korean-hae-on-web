@@ -36,6 +36,7 @@ import {
 } from "../content/snapshot.ts";
 import { TtsSourceError, loadTtsSource, sourceKindFromArgs } from "./tts-source.ts";
 import { PRACTICE_VOICES, voicedAudioId } from "../content/practice-voices.ts";
+import { readingUsed } from "../content/sound-reading.ts";
 import { GROUP_MODES, groupFullId, groupPlans, splitAudioId, type GroupMode } from "../content/tts/groups.ts";
 import { splitWavBySilence } from "../content/tts/split.ts";
 import { logPcTtsUsage } from "./tts-usage-log.ts";
@@ -72,10 +73,22 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
+/** 있는 파일을 만들 때 쓴 실제 발음. 글자 그대로 만들었거나 meta가 없으면 null */
+async function fileReading(id: string): Promise<string | null> {
+  try {
+    const meta = JSON.parse(await readFile(join(rawDir, `${id}.meta.json`), "utf8")) as { settings?: unknown };
+    return readingUsed(meta.settings);
+  } catch {
+    return null;
+  }
+}
+
 async function generateOne(input: {
   id: string;
   kind: string;
   text: string;
+  /** 글자 대신 읽힐 실제 발음(콘텐츠 운영 화면에서 저장한 것). meta의 text는 글자 그대로 남긴다. */
+  reading?: string | null;
   voice: string;
   style?: string | null;
   apiKey: string;
@@ -84,6 +97,8 @@ async function generateOne(input: {
   split?: { mode: GroupMode; parts: Array<{ id: string; text: string }> };
 }): Promise<Outcome> {
   const { id, kind, text, voice, apiKey } = input;
+  const reading = input.reading || null;
+  const spoken = reading ?? text;
   // 톤 지시가 있으면 Interactions 요청(지시를 본문과 따로 보냄), 없으면 기존 generateContent 요청.
   const style = input.style ?? null;
   const wavPath = join(rawDir, `${id}.wav`);
@@ -91,7 +106,9 @@ async function generateOne(input: {
     const targets = input.split ? input.split.parts.map((part) => join(rawDir, `${part.id}.wav`)) : [wavPath];
     const present = await Promise.all(targets.map((path) => exists(path)));
     if (present.every(Boolean)) {
-      console.log(`skip (already generated): ${id}`);
+      // 이 도구는 있는 파일을 덮어쓰지 않는다. 실제 발음이 바뀐 소리는 알려 주기만 한다.
+      const outdated = !input.split && (await fileReading(id)) !== reading;
+      console.log(outdated ? `skip (made with another reading; remake it on the content screen): ${id}` : `skip (already generated): ${id}`);
       return "skipped";
     }
   }
@@ -103,7 +120,7 @@ async function generateOne(input: {
         response = await fetch(style ? interactionsEndpoint() : modelEndpoint(), {
           method: "POST",
           headers: authHeaders(apiKey),
-          body: JSON.stringify(style ? buildInteractionBody(text, voice, style) : buildGenerateContentBody(text, voice)),
+          body: JSON.stringify(style ? buildInteractionBody(spoken, voice, style) : buildGenerateContentBody(spoken, voice)),
         });
       } catch (error) {
         // 연결이 잠깐 끊긴 경우: 기다렸다가 다시 시도한다.
@@ -167,7 +184,12 @@ async function generateOne(input: {
     model: FLASH_TTS_MODEL,
     voice,
     voiceFixed: false,
-    settings: { requestStyle: style ? "interactions" : "generateContent", temperature: null, stylePrompt: style },
+    settings: {
+      requestStyle: style ? "interactions" : "generateContent",
+      temperature: null,
+      stylePrompt: style,
+      ...(reading ? { reading } : {}),
+    },
     sourceMime: parsed.mime,
     storedMime: normalized.mime,
     wrappedFromPcm: normalized.wrappedFromPcm,
@@ -214,6 +236,7 @@ async function runAll(
     id: string;
     kind: string;
     text: string;
+    reading?: string | null;
     voice: string;
     style?: string | null;
     split?: { mode: GroupMode; parts: Array<{ id: string; text: string }> };
@@ -386,6 +409,7 @@ async function main() {
           id: voicedAudioId(unit.base, row.key),
           kind: unit.kind,
           text: unit.text,
+          reading: source.readings.get(unit.base),
           voice: row.voice,
           style: unitStyle(unit.kind),
         })),

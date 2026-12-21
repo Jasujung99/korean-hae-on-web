@@ -220,6 +220,40 @@ describe("DB content parity & idempotent seed (stage 2)", () => {
     expect(patchUrls.some((u) => u.includes("audio_id=in.("))).toBe(true);
   });
 
+  it("saves a sound reading as one row per audio base and deletes it by the exact name", async () => {
+    const requests: Array<{ method: string; url: string; prefer: string | null; body: unknown }> = [];
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      requests.push({
+        method,
+        url: decodeURIComponent(String(input)),
+        prefer: new Headers(init?.headers).get("prefer"),
+        body: init?.body ? JSON.parse(String(init.body)) : null,
+      });
+      if (method === "POST") return new Response(null, { status: 201 });
+      const row = { audio_base: "word-pair-신다", word: "신다", reading: "신따", updated_by: "teacher-1", updated_at: "2026-12-21T00:00:00.000Z" };
+      return new Response(JSON.stringify([row]), { status: 200 });
+    });
+    const repo = createSupabaseContentRepo({ url: "https://example.supabase.co", secretKey: "secret" }, fetcher as typeof fetch);
+
+    expect(await repo.listSoundReadings()).toEqual([
+      { audioBase: "word-pair-신다", word: "신다", reading: "신따", updatedBy: "teacher-1", updatedAt: "2026-12-21T00:00:00.000Z" },
+    ]);
+    await repo.saveSoundReading({ audioBase: "word-pair-신다", word: "신다", reading: "신따", updatedBy: "teacher-1" });
+    expect(await repo.deleteSoundReading("word-pair-신다")).toBe(1);
+
+    const [, save, remove] = requests;
+    expect(save?.url).toContain("/phoneme_sound_readings?on_conflict=audio_base");
+    expect(save?.prefer).toContain("resolution=merge-duplicates");
+    expect(save?.body).toEqual([
+      { audio_base: "word-pair-신다", word: "신다", reading: "신따", updated_by: "teacher-1", updated_at: expect.any(String) },
+    ]);
+    expect([remove?.method, remove?.url]).toEqual([
+      "DELETE",
+      "https://example.supabase.co/rest/v1/phoneme_sound_readings?audio_base=eq.word-pair-신다",
+    ]);
+  });
+
   it("narrows stale supersede to the same audio id family", async () => {
     const requests: string[] = [];
     const assetId = "11111111-1111-4111-8111-111111111111";

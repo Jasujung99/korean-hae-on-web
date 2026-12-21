@@ -340,7 +340,7 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
         {
           item_id: id,
           version: nextVer,
-          snapshot: itemSnapshotRecord(updated),
+          snapshot: { ...itemSnapshotRecord(updated), ...versionInfo.extraSnapshot },
           changed_fields: versionInfo.changedFields,
           reason: versionInfo.reason,
           edited_by: versionInfo.editedBy,
@@ -728,6 +728,41 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
     async deleteDictReview(itemId) {
       if (!/^[0-9a-f-]{36}$/i.test(itemId)) return 0;
       const rows = await call("DELETE", `phoneme_dict_reviews?item_id=eq.${itemId}`, undefined, "return=representation");
+      return rows.length;
+    },
+    async listSoundReadings() {
+      const rows = await selectAll("phoneme_sound_readings?order=audio_base.asc");
+      return rows.map((row) => ({
+        audioBase: String(row.audio_base),
+        word: String(row.word ?? ""),
+        reading: String(row.reading),
+        updatedBy: (row.updated_by as string | null) ?? null,
+        updatedAt: String(row.updated_at),
+      }));
+    },
+    async saveSoundReading(input) {
+      await call(
+        "POST",
+        "phoneme_sound_readings?on_conflict=audio_base",
+        [
+          {
+            audio_base: input.audioBase,
+            word: input.word,
+            reading: input.reading,
+            updated_by: input.updatedBy,
+            updated_at: nowIso(),
+          },
+        ],
+        "resolution=merge-duplicates,return=minimal",
+      );
+    },
+    async deleteSoundReading(audioBase) {
+      const rows = await call(
+        "DELETE",
+        `phoneme_sound_readings?audio_base=eq.${encodeURIComponent(audioBase)}`,
+        undefined,
+        "return=representation",
+      );
       return rows.length;
     },
   };

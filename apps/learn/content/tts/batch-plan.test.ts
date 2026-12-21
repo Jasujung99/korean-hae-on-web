@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createFixtureAudio } from "../../server/preview/audio.ts";
 import { audioPicker } from "../../server/learn/practice.ts";
-import { batchPlan, groupContents, groupPartCount, makeDoneCheck, turnsAudioId } from "./batch-plan.ts";
+import { batchPlan, groupContents, groupPartCount, isCurrentGroupedFile, makeDoneCheck, turnsAudioId } from "./batch-plan.ts";
 import { activeAssetTexts } from "../../scripts/tts-source.ts";
 import { allContentAudioIds } from "../../server/preview/audio-ids.ts";
 import type { AudioAssetRow } from "../../server/content/repo.ts";
@@ -204,5 +204,49 @@ describe("comparison partner words", () => {
     expect(partnerWordAudioBase(ref.items, "j_ch_jj", { consonant: "ㅈ", word: "아직" })).toBe(partnerAudioBase("아직"));
     expect(new Set(previewAudioIds(ref)).has("word-pair-아직--erinome")).toBe(true);
     expect(new Set(allContentAudioIds(ref.items, ref.stage0)).has("word-pair-아직--charon")).toBe(true);
+  });
+});
+
+describe("실제 발음", () => {
+  const ref = snapshotFromReferenceJson();
+  const plan = (kinds: Parameters<typeof batchPlan>[1], group: string, readings: Map<string, string>, done: Parameters<typeof batchPlan>[2] = () => false) =>
+    batchPlan("erinome", kinds, done, group, new Set(), {}, ref, readings);
+
+  it("단어·비교 낱말·의사단어는 저장한 발음을 보내고, 글자와 예문은 그대로 둔다", () => {
+    const siganBase = snapshotWordAudioBase(ref.items.find((word) => word.word === "시간" && word.groupId === "s_ss")!);
+    const readings = new Map([
+      ["word-pair-신다", "신따"],
+      [siganBase, "시깐"],
+      ["pw-아싸", "아ː싸"],
+    ]);
+    const groups = plan(["pseudo", "words", "partners", "sentences"], "s_ss", readings);
+    const sent = groups.flatMap((group) => groupContents(group).map((content) => content.text));
+    expect(sent).toContain("신따.");
+    expect(sent).not.toContain("신다.");
+    expect(sent).toContain("시깐.");
+    expect(sent.find((text) => text.includes("<long pause>") && text.includes("아사."))).toContain("아ː싸.");
+    expect(groups.flatMap((group) => group.items).find((item) => item.id === "word-pair-신다--erinome")).toMatchObject({ text: "신다", reading: "신따" });
+
+    const sentences = (list: ReturnType<typeof plan>) => list.filter((group) => group.kind === "sentences").map((group) => groupContents(group));
+    expect(sentences(groups)).toEqual(sentences(plan(["sentences"], "s_ss", new Map())));
+  });
+
+  it("PC에 있는 파일은 글자가 같아도 발음이 다르면 다시 만든다", () => {
+    const file = (reading: string | null) => ({ method: "per_content_group", text: "신다", reading });
+    expect(isCurrentGroupedFile(file(null), "신다")).toBe(true);
+    expect(isCurrentGroupedFile(file(null), "신다", "신따")).toBe(false);
+    expect(isCurrentGroupedFile(file("신따"), "신다", "신따")).toBe(true);
+    expect(isCurrentGroupedFile(file("신따"), "신다", null)).toBe(false);
+    expect(isCurrentGroupedFile({ ...file(null), method: "" }, "신다")).toBe(false);
+    expect(isCurrentGroupedFile(null, "신다")).toBe(false);
+
+    const doneLocal = (_id: string, text: string, reading?: string | null) => isCurrentGroupedFile({ method: "per_content_group", text, reading: null }, text, reading);
+    const planned = (dbActive: Map<string, Set<string>>) =>
+      plan(["partners"], "s_ss", new Map([["word-pair-신다", "신따"]]), makeDoneCheck({ doneLocal, dbActive, replace: false }))
+        .flatMap((group) => group.items)
+        .map((item) => item.text);
+    expect(planned(new Map())).toEqual(["신다"]);
+    // DB에 이미 있는 음성은 발음이 바뀌어도 그대로 둔다. 바꿀지는 교사가 화면에서 정한다.
+    expect(planned(new Map([["word-pair-신다--erinome", new Set(["신다"])]]))).toEqual([]);
   });
 });

@@ -5,7 +5,8 @@
 // 키는 GEMINI_API_KEY 환경 변수에서만 읽는다. 결과는 audio/raw/ 에만 쓰고 검수 상태는 draft로 둔다.
 // 생성 대상은 운영 DB 작업 표(숨김 제외, draft·approved)에서 읽는다. 예전 JSON 표는 `--source json`.
 // DB를 못 읽으면 JSON으로 넘어가지 않고 멈춘다.
-// 이미 묶음 방식으로 만든 파일은 건너뛴다. 단 meta의 글자가 지금 표와 다르면(또는 DB 자산이 stale이면) 다시 만든다.
+// 이미 묶음 방식으로 만든 파일은 건너뛴다. 단 meta의 글자나 실제 발음이 지금 표와 다르면(또는 DB 자산이 stale이면) 다시 만든다.
+// 콘텐츠 운영 화면에서 저장한 '실제 발음'이 있으면 글자 대신 그것을 읽힌다(예문은 제외). DB에 이미 있는 음성은 발음이 바뀌어도 그대로 둔다.
 // 하나씩 만든 예전 파일은 `<id>--single`로, 다시 만들며 밀려난 묶음 파일은 `<id>--prev-<시각>`으로 옮겨 보관한다.
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";
@@ -16,6 +17,7 @@ import {
   GROUPED_METHODS,
   batchPlan,
   groupContents,
+  isCurrentGroupedFile,
   makeDoneCheck,
   groupPartCount,
   type BatchGroup,
@@ -35,6 +37,7 @@ import {
 } from "../content/tts/pipeline.ts";
 import { splitChecked } from "../content/tts/split.ts";
 import { PRACTICE_VOICES, type PracticeVoiceKey } from "../content/practice-voices.ts";
+import { readingUsed } from "../content/sound-reading.ts";
 import { isOtherGroup } from "../content/group-tables.ts";
 import type { ContentRepo } from "../server/content/repo.ts";
 import { logPcTtsUsage, resolveContentRepo } from "./tts-usage-log.ts";
@@ -52,12 +55,12 @@ function argValue(flag: string): string | null {
 }
 
 /** 로컬 meta를 읽는다(없거나 깨졌으면 null). */
-function localMeta(id: string): { method: string; text: string } | null {
+function localMeta(id: string): { method: string; text: string; reading: string | null } | null {
   const meta = join(rawDir, `${id}.meta.json`);
   if (!existsSync(join(rawDir, `${id}.wav`)) || !existsSync(meta)) return null;
   try {
     const parsed = JSON.parse(readFileSync(meta, "utf8")) as { text?: string; settings?: { method?: string } };
-    return { method: parsed.settings?.method ?? "", text: (parsed.text ?? "").trim() };
+    return { method: parsed.settings?.method ?? "", text: (parsed.text ?? "").trim(), reading: readingUsed(parsed.settings) };
   } catch {
     return null;
   }
@@ -68,10 +71,9 @@ function isGroupedFile(id: string): boolean {
   return GROUPED_METHODS.includes(localMeta(id)?.method ?? "");
 }
 
-/** 묶음 방식으로 지금 글자 그대로 만든 파일이면 참 */
-function doneGrouped(id: string, text: string): boolean {
-  const meta = localMeta(id);
-  return Boolean(meta && GROUPED_METHODS.includes(meta.method) && meta.text === text.trim());
+/** 묶음 방식으로 지금 글자·실제 발음 그대로 만든 파일이면 참 */
+function doneGrouped(id: string, text: string, reading?: string | null): boolean {
+  return isCurrentGroupedFile(localMeta(id), text, reading);
 }
 
 /** DB에 이미 draft·approved(stale 아님) 상태로 올라간 audio_id → 글자들. 실패 시 빈 표를 돌려준다(`--source json`일 때만 쓴다). */
@@ -191,7 +193,13 @@ async function runGroup(group: BatchGroup, voiceKey: PracticeVoiceKey, voice: st
       model: FLASH_TTS_MODEL,
       voice,
       voiceFixed: false,
-      settings: { requestStyle: "interactions", method: group.method, temperature: null, stylePrompt: group.style },
+      settings: {
+        requestStyle: "interactions",
+        method: group.method,
+        temperature: null,
+        stylePrompt: group.style,
+        ...(item.reading ? { reading: item.reading } : {}),
+      },
       group: { id: group.groupId, file: `groups/${fullName}.wav`, position: index + 1, of: group.items.length, startMs: part.startMs, endMs: part.endMs },
       storedMime: "audio/wav",
       sha256: await sha256Hex(part.bytes),
@@ -271,7 +279,7 @@ async function main() {
   const sizes = { words: sizeArg("--words-per-group"), sentences: sizeArg("--sentences-per-group") };
   const plans = voices.map((row) => {
     const taken = new Set<string>();
-    return { row, groups: groupIds.flatMap((groupId) => batchPlan(row.key, kinds, done, groupId, taken, sizes, source.snapshot)) };
+    return { row, groups: groupIds.flatMap((groupId) => batchPlan(row.key, kinds, done, groupId, taken, sizes, source.snapshot, source.readings)) };
   });
   for (const { row, groups } of plans) {
     const byKind = kinds.map((kind) => {
@@ -281,6 +289,9 @@ async function main() {
     console.log(`${row.voice}: ${groups.length} requests (${byKind.join(", ")})`);
   }
   console.log(`total requests: ${plans.reduce((sum, plan) => sum + plan.groups.length, 0)}`);
+  const items = plans.flatMap(({ groups }) => groups.flatMap((group) => group.items));
+  const respelled = new Set(items.flatMap((item) => (item.reading ? [`${item.text} → ${item.reading}`] : [])));
+  if (respelled.size > 0) console.log(`saved readings used: ${[...respelled].join(", ")}`);
   if (process.argv.includes("--dry-run")) return;
 
   const apiKey = readApiKey(process.env);

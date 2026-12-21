@@ -3,15 +3,17 @@ import { snapshotFromReferenceJson, snapshotWordAudioBase } from "../../content/
 import { voicedAudioId } from "../../content/practice-voices.ts";
 import { batchPlan } from "../../content/tts/batch-plan.ts";
 import { pcmToWav } from "../../content/tts/pipeline.ts";
-import { buildUploadAssetInputs, summarizeGroupAudio } from "../../scripts/audio-upload.ts";
+import { buildUploadAssetInputs, hasOutdatedReading, summarizeGroupAudio } from "../../scripts/audio-upload.ts";
 import { loadDbActiveAudioIds, makeDoneCheck } from "../../scripts/tts-groups.ts";
+import { TtsSourceError, loadTtsSource } from "../../scripts/tts-source.ts";
 import { createLearnApp } from "../app.ts";
 import { memoryTeacherAuth } from "../accounts/auth.ts";
 import { createMemoryRepo } from "../accounts/memory-repo.ts";
 import { DEVICE_COOKIE, TEACHER_COOKIE } from "../accounts/routes.ts";
+import { DbError } from "../accounts/supabase-repo.ts";
 import { cookieFrom, TEST_ORIGIN, type TestApp } from "../accounts/test-kit.ts";
 import type { LearnConfig } from "../config.ts";
-import { createFixtureAudio } from "../preview/audio.ts";
+import { createFixtureAudio, type AudioMeta } from "../preview/audio.ts";
 import { allContentAudioIds } from "../preview/audio-ids.ts";
 import type { AudioInventoryView, ContentReleaseStatusView, CourseView, TeacherContentView, WordView } from "../preview/contract.ts";
 import { createMemoryAudioStore } from "./audio-store.ts";
@@ -382,5 +384,43 @@ describe("content operations release lifecycle, audio inventory DB source, and m
     const replaceIds = plannedIds(true);
     expect(replaceIds.has("word-1871-모자--erinome")).toBe(true);
     expect(replaceIds.has(gichaId)).toBe(true);
+  });
+});
+
+describe("PC 음성 도구의 실제 발음", () => {
+  it("저장한 발음을 함께 읽는다. 표가 아직 없으면 글자 그대로, 다른 이유로 못 읽으면 멈춘다", async () => {
+    const repo = createMemoryContentRepo();
+    await seedMemoryContentRepo(repo, []);
+    await repo.saveSoundReading({ audioBase: "word-pair-신다", word: "신다", reading: "신따", updatedBy: null });
+    expect([...(await loadTtsSource("db", repo)).readings]).toEqual([["word-pair-신다", "신따"]]);
+
+    repo.listSoundReadings = async () => {
+      throw new DbError(404, "PGRST205");
+    };
+    expect((await loadTtsSource("db", repo)).readings.size).toBe(0);
+    repo.listSoundReadings = async () => {
+      throw new DbError(500, "unknown");
+    };
+    await expect(loadTtsSource("db", repo)).rejects.toBeInstanceOf(TtsSourceError);
+  });
+
+  it("지금 저장된 발음과 다르게 만든 파일은 올리지 않고, 올리는 음원에는 쓴 발음을 남긴다", () => {
+    const readings = new Map([["word-pair-신다", "신따"]]);
+    const meta = (reading?: string): AudioMeta => ({ voice: "Erinome", model: "m", reviewStatus: "draft", generatedAt: "", sha256: "s", text: "신다", ...(reading ? { reading } : {}) });
+    expect(hasOutdatedReading("word-pair-신다--erinome", meta(), readings)).toBe(true);
+    expect(hasOutdatedReading("word-pair-신다--erinome", null, readings)).toBe(true);
+    expect(hasOutdatedReading("word-pair-신다--erinome", meta("신따"), readings)).toBe(false);
+    expect(hasOutdatedReading("word-pair-신다--erinome", meta("신따"), new Map())).toBe(true);
+    expect(hasOutdatedReading("word-1871-모자--erinome", null, readings)).toBe(false);
+
+    const assets = (reading?: string) =>
+      buildUploadAssetInputs({
+        items: [],
+        entries: [{ audioId: "word-pair-신다--erinome", objectKey: "a/1.m4a", bytes: 1, durationMs: 1, meta: meta(reading) }],
+        approve: false,
+        nowIso: "2026-12-21T00:00:00.000Z",
+      }).assets[0];
+    expect(assets("신따")).toMatchObject({ text: "신다", settings: { reading: "신따" } });
+    expect(assets()).not.toHaveProperty("settings");
   });
 });

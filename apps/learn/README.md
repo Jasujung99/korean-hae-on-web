@@ -79,6 +79,14 @@ npm run tts:groups -- --groups s_ss,g_k_kk,b_p_pp,d_t_tt --voices erinome,sulafa
 - 하루 한도에 걸리면 멈춥니다. 같은 명령을 다시 실행하면 이어서 만듭니다.
 - 학습자는 설정의 "예문 읽기"(말하듯이/또박또박)로 예문 버전을 고릅니다. 고른 버전이 없으면 다른 버전으로 들려줍니다. 이 설정은 `phoneme_learners.example_reading` 컬럼에 저장되며, 마이그레이션 `20261118120000_phoneme_example_reading.sql`을 운영 DB에 적용해야 저장됩니다(적용 전에는 '말하듯이'로 읽힘).
 
+### 실제 발음 (2026-12-21)
+
+- 콘텐츠 운영 화면에서 1~5단계 단어, 비교 낱말, 0단계 소리를 누르면 '실제 발음'을 고칠 수 있다. 처음 값은 단어와 같고, 비우면 단어로 돌아간다.
+- 저장한 발음이 있으면 화면 생성과 `tts:groups`·`tts:practice`가 글자 대신 그것을 보낸다(예: 신다 → 신따). 예문은 글자 그대로 읽는다. 음원의 `text`는 글자 그대로 두고 `settings.reading`에 쓴 발음을 남긴다.
+- 발음을 고쳐도 이미 있는 음성은 그대로 둔다. 바꿀 음성은 화면에서 ⟳로 표시해 다시 만든다.
+- 저장한 발음을 읽지 못하면 만들지 않고 멈춘다. 표가 아직 없으면 화면의 칸을 숨기고 예전처럼 글자를 보낸다.
+- 저장 표: `phoneme_sound_readings` (`supabase/migrations/20261221120000_phoneme_sound_readings.sql`). 음원 이름 하나에 한 줄이라, 같은 음성을 쓰는 칸은 발음도 함께 바뀐다.
+
 ### 평평한 낭독 톤 지시
 
 짧은 의사단어를 글자만 보내면 모델이 감탄사처럼 억양을 붙이는 일이 있습니다. 그래서 표본에 톤 지시 `neutral, monotone and flat, read aloud slowly and clearly`를 붙여 비교합니다. 지시는 문서 권고대로 읽을 글자와 따로(`speech_metadata.style`) 보내야 소리로 읽히지 않으므로, 지시가 있는 요청만 Interactions 엔드포인트(`/v1beta/interactions`)를 씁니다. 지시가 없는 요청은 기존 `generateContent`를 그대로 씁니다. 연습 음원(`tts:generate`, `tts:batch`)은 종류별로 나눕니다. 의사단어·단어는 평평한 낭독 지시를 붙이고, 예문은 지시 없이 문장에 어울리게 읽힙니다(`--no-style`이면 모두 지시 없이). 메타 파일(`*.meta.json`)의 `settings.stylePrompt`에 어떤 지시로 만들었는지 남습니다.
