@@ -412,6 +412,12 @@ describe("PC 음성 도구의 실제 발음", () => {
     expect(hasOutdatedReading("word-pair-신다--erinome", meta("신따"), readings)).toBe(false);
     expect(hasOutdatedReading("word-pair-신다--erinome", meta("신따"), new Map())).toBe(true);
     expect(hasOutdatedReading("word-1871-모자--erinome", null, readings)).toBe(false);
+    // 옛 이름(word-Stage1-) 파일도 지금 이름으로 저장한 발음과 견준다.
+    const moja = new Map([["word-1871-모자", "모ː자"]]);
+    expect(hasOutdatedReading("word-Stage1-1871-모자", null, moja)).toBe(true);
+    expect(hasOutdatedReading("word-Stage1-1871-모자", meta("모ː자"), moja)).toBe(false);
+    expect(hasOutdatedReading("word-Stage1-1871-모자", null, readings)).toBe(false);
+    expect(hasOutdatedReading("sentence-Stage1-1871-모자", null, moja)).toBe(false);
 
     const assets = (reading?: string) =>
       buildUploadAssetInputs({
