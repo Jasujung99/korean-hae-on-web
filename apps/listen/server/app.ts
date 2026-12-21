@@ -425,9 +425,7 @@ export function createListenApp(deps: ListenDeps) {
     if (!draft || draft.chars < 1) return c.json({ error: "empty" }, 400);
     if (draft.chars > REQUEST_MAX_CHARS || draft.text.length > 60_000) return c.json({ error: "too_long" }, 413);
     if (!limitWorks(invite.id)) return c.json({ error: "busy" }, 429);
-    // 글을 자르다 이모지가 반으로 나뉠 수 있다. 반쪽은 DB가 받지 않는다.
-    const parts = draft.parts.map((part) => ({ ...part, text: part.text.replace(LONE_SURROGATE, "") }));
-    const work = await repo.addWork(invite.id, invite.epoch, { ...draft, title: draft.title.replace(LONE_SURROGATE, ""), parts, recipe });
+    const work = await repo.addWork(invite.id, invite.epoch, { ...draft, recipe });
     return work ? c.json({ work }, 201) : c.json({ error: "too_many_works" }, 409);
   });
 
