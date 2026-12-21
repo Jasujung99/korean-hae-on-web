@@ -45,7 +45,7 @@ export function Dots({ total, done, current }: { total: number; done: number; cu
   );
 }
 
-function hasBatchim(text: string): boolean {
+export function hasBatchim(text: string): boolean {
   const code = text.charCodeAt(text.length - 1) - 0xac00;
   return code >= 0 && code <= 11171 && code % 28 !== 0;
 }

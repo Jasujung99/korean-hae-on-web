@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { MAX_READING_LENGTH, parseReading, readingUsed } from "./sound-reading.ts";
+
+describe("실제 발음 다듬기", () => {
+  const reading = (raw: unknown, word = "신다") => {
+    const parsed = parseReading(raw, word);
+    return parsed.ok ? parsed.reading : "거절";
+  };
+
+  it("단어와 같거나 비우면 글자 그대로 읽는 것으로 본다", () => {
+    expect(reading("신다")).toBeNull();
+    expect(reading("  신다 ")).toBeNull();
+    expect(reading("")).toBeNull();
+    expect(reading("[ ]")).toBeNull();
+    expect(reading("[신다]")).toBeNull();
+    // 자모가 풀린 글자(맥에서 붙여 넣은 글)도 같은 글자로 본다.
+    expect(reading("신다".normalize("NFD"))).toBeNull();
+    // 한글이 아닌 글자가 든 단어도 기본값 그대로면 저장된다.
+    expect(reading("1층", "1층")).toBeNull();
+  });
+
+  it("사전에서 복사한 발음의 대괄호는 빼고 쌍점은 긴소리표로 바꾼다", () => {
+    expect(reading("신따")).toBe("신따");
+    expect(reading("[신ː따]")).toBe("신ː따");
+    expect(reading("[ 신:따 ]")).toBe("신ː따");
+    expect(reading("신 :  따")).toBe("신 ː 따");
+    expect(reading("신따".normalize("NFD"))).toBe("신따");
+  });
+
+  it("음성 모델이 쉬거나 지시로 알아들을 수 있는 글자는 받지 않는다", () => {
+    for (const raw of ["신따, 신다", "신따/신다", "<long pause>", "신따.", "sinta", "ㅅㅣㄴ따", "ː신따", "가".repeat(MAX_READING_LENGTH + 1), null, 3]) {
+      expect(reading(raw)).toBe("거절");
+    }
+  });
+});
+
+it("음원에 남긴 실제 발음을 읽는다. 없거나 모양이 다르면 글자 그대로 만든 것으로 본다", () => {
+  expect(readingUsed({ method: "per_content_group", reading: "신따" })).toBe("신따");
+  for (const settings of [undefined, null, "신따", {}, { reading: "" }, { reading: 3 }]) expect(readingUsed(settings)).toBeNull();
+});

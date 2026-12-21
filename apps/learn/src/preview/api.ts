@@ -188,6 +188,8 @@ export const teacherApi = {
     id: string,
     patch: Partial<{
       word: string;
+      /** 실제 발음. 비우거나 단어와 같으면 단어 그대로 읽는다 */
+      reading: string;
       consonant: string;
       pos: string;
       gloss: string;
@@ -203,6 +205,9 @@ export const teacherApi = {
       `/api/teacher/content/items/${encodeURIComponent(id)}`,
       patch,
     ),
+  /** 단어표에 없는 소리(비교 낱말·Stage 0)의 실제 발음을 저장한다. 비우거나 글자와 같으면 글자 그대로 읽는다. */
+  saveSoundReading: (audioBase: string, reading: string) =>
+    postJson<{ audioBase: string; reading: string | null }>("/api/teacher/content/readings", { audioBase, reading }),
   itemVersions: (id: string) =>
     getJson<{ versions: ContentVersionRow[] }>(`/api/teacher/content/items/${encodeURIComponent(id)}/versions`),
   approveContentItem: (id: string) =>

@@ -702,3 +702,120 @@ describe("teacher navigation and read-only content ops screen", () => {
     expect(screen.queryByRole("button", { name: "버리기" })).not.toBeInTheDocument();
   });
 });
+
+describe("실제 발음 칸", () => {
+  function openContent(change: (view: TeacherContentView) => void = () => undefined, saveReply = () => new Response("{}", { status: 200 })) {
+    const view = makeContentView("j_ch_jj");
+    view.writable = true;
+    view.readingsReady = true;
+    const cell = view.stage0[0]!;
+    cell.audioBase = "pw-아자";
+    const shared = (stimulus: string) => ({ ...cell, id: `c-${stimulus}`, kind: "cell" as const, stimulus, word: stimulus, audioBase: `word-9-${stimulus}`, itemId: "item-1" });
+    view.stage0.push(shared("시간"), shared("바다"));
+    view.partners = [{ word: "신다", consonant: "ㅅ", usedBy: ["씻다"], audioBase: "word-pair-신다", reading: "신따", audio: cell.audio }];
+    change(view);
+    const saves: Array<{ method: string; path: string; body: Record<string, unknown> }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const { pathname } = new URL(String(input), "http://127.0.0.1:4174");
+        if (init?.method === "PATCH" || pathname === "/api/teacher/content/readings") {
+          saves.push({ method: String(init?.method), path: pathname, body: JSON.parse(String(init?.body)) as Record<string, unknown> });
+          return saveReply();
+        }
+        const data: Record<string, unknown> = {
+          "/api/teacher/learners": teacherView,
+          "/api/teacher/content/usage": usageView,
+          "/api/teacher/content": view,
+          "/api/teacher/content/replace-marks": { marks: [] },
+        };
+        return new Response(JSON.stringify(data[pathname] ?? { error: "not_found" }), { status: data[pathname] ? 200 : 404 });
+      }),
+    );
+    renderTeacher("/teach/content");
+    return saves;
+  }
+  const open = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
+  const reading = () => screen.getByLabelText<HTMLInputElement>("실제 발음");
+  const type = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } });
+
+  it("1~5단계: 처음에는 단어와 같고, 고친 발음을 단어와 함께 저장한다. 단어를 고치면 새 단어에서 다시 시작한다", async () => {
+    const saves = openContent();
+    await open("모자");
+    expect(reading()).toHaveValue("모자");
+    type(reading(), "모ː자");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await vi.waitFor(() => expect(screen.queryByRole("form", { name: "모자 편집" })).toBeNull());
+    expect(saves).toMatchObject([{ method: "PATCH", path: "/api/teacher/content/items/item-1", body: { word: "모자", reading: "모ː자" } }]);
+
+    await open("모자");
+    type(reading(), "모ː자");
+    type(screen.getByLabelText("단어"), "모기");
+    expect(reading()).toHaveValue("모기");
+    type(reading(), "모기, 모기");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("실제 발음은 한글로만 써 주세요.");
+    expect(saves).toHaveLength(1);
+  });
+
+  it("비교 낱말: 다르게 읽는 낱말만 옆에 보이고, 누르면 발음만 고치는 칸이 열린다", async () => {
+    const saves = openContent();
+    const table = await screen.findByRole("table", { name: "비교 낱말 목록" });
+    expect(table).toHaveTextContent("신다읽기 신따");
+    expect(screen.getByRole("table", { name: "Stage 0 의사단어와 첫 듣기 칸 목록" })).not.toHaveTextContent("읽기");
+
+    await open("신다");
+    expect(reading()).toHaveValue("신따");
+    expect(screen.queryByLabelText("단어")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "취소" }));
+    expect(screen.queryByLabelText("실제 발음")).toBeNull();
+
+    await open("신다");
+    type(reading(), "");
+    fireEvent.submit(screen.getByRole("form", { name: "신다 실제 발음" }));
+    await vi.waitFor(() => expect(screen.queryByLabelText("실제 발음")).toBeNull());
+    expect(saves).toEqual([{ method: "POST", path: "/api/teacher/content/readings", body: { audioBase: "word-pair-신다", reading: "" } }]);
+  });
+
+  it("0단계: 1~5단계와 음성을 함께 쓰는 칸은 알려 주고 그 단어에 저장한다", async () => {
+    const saves = openContent();
+    await open("아자");
+    expect(screen.queryByText(/같은 음성이에요/)).toBeNull();
+    type(reading(), "아ː자");
+    fireEvent.submit(screen.getByRole("form", { name: "아자 실제 발음" }));
+    await vi.waitFor(() => expect(screen.queryByLabelText("실제 발음")).toBeNull());
+
+    await open("바다");
+    expect(screen.getByText("1~5단계 '바다'와 같은 음성이에요. 고치면 함께 바뀌어요.")).toBeInTheDocument();
+    await open("시간");
+    expect(screen.getByText("1~5단계 '시간'과 같은 음성이에요. 고치면 함께 바뀌어요.")).toBeInTheDocument();
+    type(reading(), "시깐");
+    fireEvent.submit(screen.getByRole("form", { name: "시간 실제 발음" }));
+    await vi.waitFor(() => expect(saves).toHaveLength(2));
+    expect(saves).toEqual([
+      { method: "POST", path: "/api/teacher/content/readings", body: { audioBase: "pw-아자", reading: "아ː자" } },
+      { method: "PATCH", path: "/api/teacher/content/items/item-1", body: { reading: "시깐" } },
+    ]);
+  });
+
+  it("저장하지 못하면 칸을 닫지 않고 서버가 알려 준 까닭을 보여 준다", async () => {
+    openContent(undefined, () => new Response(JSON.stringify({ error: "readings_not_ready", message: "아직 준비되지 않았어요." }), { status: 503 }));
+    await open("신다");
+    fireEvent.submit(screen.getByRole("form", { name: "신다 실제 발음" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("아직 준비되지 않았어요.");
+    expect(reading()).toBeInTheDocument();
+  });
+
+  it("저장할 표가 아직 없으면 지금 화면 그대로다", async () => {
+    const saves = openContent((view) => {
+      view.readingsReady = false;
+    });
+    await open("모자");
+    expect(screen.queryByLabelText("실제 발음")).toBeNull();
+    expect(screen.queryByRole("button", { name: "신다" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "아자" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await vi.waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]!.body).not.toHaveProperty("reading");
+  });
+});

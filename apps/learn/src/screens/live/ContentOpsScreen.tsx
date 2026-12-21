@@ -3,6 +3,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { CONTENT_VOICES } from "../../../content/practice-voices.ts";
+import { READING_HINT, parseReading } from "../../../content/sound-reading.ts";
 import type {
   ContentAudioCell,
   ContentItemView,
@@ -17,6 +18,7 @@ import type {
 import { PreviewApiError, teacherApi } from "../../preview/api";
 import { usePractice } from "../../preview/PracticeContext";
 import { ScreenTitle } from "../../ui";
+import { hasBatchim } from "../canvas/parts";
 import { formatDay } from "./format";
 
 const CONTEXT_LABEL: Record<string, string> = {
@@ -35,6 +37,7 @@ const STATE_LABEL: Record<ContentAudioCell["state"], string> = {
 const FIELD_LABEL: Record<string, string> = {
   created: "추가",
   word: "단어",
+  reading: "실제 발음",
   consonant: "자음",
   stage: "단계",
   substage: "세부 단계",
@@ -328,6 +331,91 @@ function AudioVoiceRow({
   );
 }
 
+/** 누르면 아래에 상세 칸이 열리는 낱말. 글자와 다르게 읽는 소리는 옆에 작게 보인다. */
+function WordButton({ word, reading, open, onToggle }: { word: string; reading?: string; open: boolean; onToggle: () => void }) {
+  return (
+    <span className="co-word-label">
+      <button type="button" className="co-word-btn" aria-expanded={open} onClick={onToggle}>
+        {word}
+      </button>
+      {reading ? <small className="co-reading">읽기 {reading}</small> : null}
+    </span>
+  );
+}
+
+function saveErrorMessage(error: unknown): string {
+  return error instanceof PreviewApiError && error.serverMessage ? error.serverMessage : "저장하지 못했어요. 다시 시도해 주세요.";
+}
+
+/** 비교 낱말·Stage 0 소리의 상세 칸. 글자는 고치지 않고 실제 발음만 고친다. */
+function ReadingPanel({
+  word,
+  reading,
+  note,
+  colSpan,
+  save,
+  onSaved,
+  onCancel,
+}: {
+  word: string;
+  reading?: string;
+  note?: string;
+  colSpan: number;
+  save: (reading: string) => Promise<unknown>;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const [value, setValue] = useState(reading ?? word);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!parseReading(value, word).ok) {
+      setError(READING_HINT);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await save(value.trim());
+      onSaved();
+    } catch (failure) {
+      setError(saveErrorMessage(failure));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <tr className="co-edit-row">
+      <td colSpan={colSpan}>
+        <form className="co-edit-form" onSubmit={(event) => void submit(event)} noValidate aria-label={`${word} 실제 발음`}>
+          <div className="co-reading-line">
+            <label className="acct-field">
+              <span>실제 발음</span>
+              <input value={value} autoFocus onChange={(event) => setValue(event.target.value)} />
+            </label>
+            <div className="co-edit-actions">
+              <button type="submit" disabled={busy}>
+                {busy ? "저장하는 중…" : "저장"}
+              </button>
+              <button type="button" disabled={busy} onClick={onCancel}>
+                취소
+              </button>
+            </div>
+          </div>
+          {error ? (
+            <p className="acct-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          {note ? <p className="co-sub">{note}</p> : null}
+        </form>
+      </td>
+    </tr>
+  );
+}
+
 /** 단어 카드 "비교해 보세요." 줄의 상대 낱말 중 단어표에 없는 것. 단어 칸처럼 듣기·⟳ 교체·초안 검수를 한다. */
 function PartnerTable({
   rows,
@@ -337,10 +425,12 @@ function PartnerTable({
   ttsReady,
   generatingKey,
   reviewBusyId,
+  readingsReady,
   onPlay,
   onRequestGenerate,
   onApprove,
   onReject,
+  onChanged,
 }: {
   rows: ContentPartnerRow[];
   drafts: DraftAudioReviewRow[];
@@ -349,11 +439,14 @@ function PartnerTable({
   ttsReady: boolean;
   generatingKey: string | null;
   reviewBusyId: string | null;
+  readingsReady: boolean;
   onPlay: (url: string, label: string) => void;
   onRequestGenerate: (confirm: ConfirmGen) => void;
   onApprove: (assetId: string) => void;
   onReject: (assetId: string) => void;
+  onChanged: () => void;
 }) {
+  const [openWord, setOpenWord] = useState<string | null>(null);
   if (rows.length === 0) return null;
   const target = (row: ContentPartnerRow, voiceKey: string, voiceName: string): ConfirmGen => ({
     itemId: "",
@@ -392,25 +485,53 @@ function PartnerTable({
               {rows.map((row) => {
                 const prefix = `partner:${row.word}:`;
                 const generatingVoice = generatingKey?.startsWith(prefix) ? generatingKey.slice(prefix.length) : null;
+                const { audioBase } = row;
+                const open = openWord === row.word;
                 return (
-                  <tr key={row.word}>
-                    <th scope="row">{row.word}</th>
-                    <td>{row.consonant}</td>
-                    <td>{row.usedBy.join(", ")}</td>
-                    <td>
-                      <AudioVoiceRow
-                        kindLabel={`${row.word} 비교 낱말`}
-                        cells={row.audio}
-                        busy={busy}
-                        readOnly={readOnly}
-                        ttsReady={ttsReady}
-                        generatingVoice={generatingVoice}
-                        onPlay={onPlay}
-                        onRequestGenerate={(voiceKey, voiceName) => onRequestGenerate(target(row, voiceKey, voiceName))}
-                        replaceTarget={(voiceKey, voiceName) => target(row, voiceKey, voiceName)}
+                  <Fragment key={row.word}>
+                    <tr>
+                      <th scope="row">
+                        {readingsReady && audioBase ? (
+                          <WordButton
+                            word={row.word}
+                            reading={row.reading}
+                            open={open}
+                            onToggle={() => setOpenWord(open ? null : row.word)}
+                          />
+                        ) : (
+                          row.word
+                        )}
+                      </th>
+                      <td>{row.consonant}</td>
+                      <td>{row.usedBy.join(", ")}</td>
+                      <td>
+                        <AudioVoiceRow
+                          kindLabel={`${row.word} 비교 낱말`}
+                          cells={row.audio}
+                          busy={busy}
+                          readOnly={readOnly}
+                          ttsReady={ttsReady}
+                          generatingVoice={generatingVoice}
+                          onPlay={onPlay}
+                          onRequestGenerate={(voiceKey, voiceName) => onRequestGenerate(target(row, voiceKey, voiceName))}
+                          replaceTarget={(voiceKey, voiceName) => target(row, voiceKey, voiceName)}
+                        />
+                      </td>
+                    </tr>
+                    {open && audioBase ? (
+                      <ReadingPanel
+                        word={row.word}
+                        reading={row.reading}
+                        colSpan={4}
+                        save={(reading) => teacherApi.saveSoundReading(audioBase, reading)}
+                        onSaved={() => {
+                          setOpenWord(null);
+                          onChanged();
+                        }}
+                        onCancel={() => setOpenWord(null)}
                       />
-                    </td>
-                  </tr>
+                    ) : null}
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -446,10 +567,12 @@ function StageZeroTable({
   generatingKey,
   genError,
   reviewBusyId,
+  readingsReady,
   onPlay,
   onRequestGenerate,
   onApprove,
   onReject,
+  onChanged,
 }: {
   rows: ContentStageZeroRow[];
   drafts: DraftAudioReviewRow[];
@@ -459,11 +582,14 @@ function StageZeroTable({
   generatingKey: string | null;
   genError: { itemId: string; message: string } | null;
   reviewBusyId: string | null;
+  readingsReady: boolean;
   onPlay: (url: string, label: string) => void;
   onRequestGenerate: (confirm: ConfirmGen) => void;
   onApprove: (assetId: string) => void;
   onReject: (assetId: string) => void;
+  onChanged: () => void;
 }) {
+  const [openId, setOpenId] = useState<string | null>(null);
   // 단어표 낱말의 음원을 쓰는 칸은 그 단어 칸과 같은 표시를 쓴다. 나머지는 음원 이름으로 가리킨다.
   const target = (row: ContentStageZeroRow, voiceKey: string, voiceName: string): ConfirmGen => ({
     itemId: row.itemId ?? "",
@@ -500,29 +626,67 @@ function StageZeroTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <th scope="row">{row.stimulus}</th>
-                <td>
-                  {row.kind === "pseudoword" ? "의사단어" : "첫 듣기"} · {CONTEXT_LABEL[row.context] ?? row.context}
-                </td>
-                <td>{row.consonant}</td>
-                <td>{row.word ? row.word : <span className="tc-none">-</span>}</td>
-                <td>
-                  <AudioVoiceRow
-                    kindLabel={row.stimulus}
-                    cells={row.audio}
-                    busy={busy}
-                    readOnly={readOnly || !(row.itemId || row.audioBase)}
-                    ttsReady={ttsReady}
-                    generatingVoice={generatingVoiceOf(row)}
-                    onPlay={onPlay}
-                    onRequestGenerate={(voiceKey, voiceName) => onRequestGenerate(target(row, voiceKey, voiceName))}
-                    replaceTarget={(voiceKey, voiceName) => target(row, voiceKey, voiceName)}
-                  />
-                </td>
-              </tr>
-            ))}
+            {rows.map((row) => {
+              const { audioBase, itemId } = row;
+              const open = openId === row.id;
+              return (
+                <Fragment key={row.id}>
+                  <tr>
+                    <th scope="row">
+                      {readingsReady && audioBase ? (
+                        <WordButton
+                          word={row.stimulus}
+                          reading={row.reading}
+                          open={open}
+                          onToggle={() => setOpenId(open ? null : row.id)}
+                        />
+                      ) : (
+                        row.stimulus
+                      )}
+                    </th>
+                    <td>
+                      {row.kind === "pseudoword" ? "의사단어" : "첫 듣기"} · {CONTEXT_LABEL[row.context] ?? row.context}
+                    </td>
+                    <td>{row.consonant}</td>
+                    <td>{row.word ? row.word : <span className="tc-none">-</span>}</td>
+                    <td>
+                      <AudioVoiceRow
+                        kindLabel={row.stimulus}
+                        cells={row.audio}
+                        busy={busy}
+                        readOnly={readOnly || !(itemId || audioBase)}
+                        ttsReady={ttsReady}
+                        generatingVoice={generatingVoiceOf(row)}
+                        onPlay={onPlay}
+                        onRequestGenerate={(voiceKey, voiceName) => onRequestGenerate(target(row, voiceKey, voiceName))}
+                        replaceTarget={(voiceKey, voiceName) => target(row, voiceKey, voiceName)}
+                      />
+                    </td>
+                  </tr>
+                  {open && audioBase ? (
+                    <ReadingPanel
+                      word={row.stimulus}
+                      reading={row.reading}
+                      note={
+                        itemId
+                          ? `1~5단계 '${row.stimulus}'${hasBatchim(row.stimulus) ? "과" : "와"} 같은 음성이에요. 고치면 함께 바뀌어요.`
+                          : undefined
+                      }
+                      colSpan={5}
+                      // 단어표 낱말의 음원을 쓰는 칸은 그 단어를 고쳐서 수정 기록을 남긴다.
+                      save={(reading) =>
+                        itemId ? teacherApi.updateContentItem(itemId, { reading }) : teacherApi.saveSoundReading(audioBase, reading)
+                      }
+                      onSaved={() => {
+                        setOpenId(null);
+                        onChanged();
+                      }}
+                      onCancel={() => setOpenId(null)}
+                    />
+                  ) : null}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -531,7 +695,7 @@ function StageZeroTable({
           {failed}
         </p>
       ) : null}
-      {/* 소리 목록은 고치지 않고, 음원만 듣기·⟳ 교체·초안 검수를 한다. */}
+      {/* 소리 목록은 고치지 않고, 실제 발음 고치기와 음원 듣기·⟳ 교체·초안 검수를 한다. */}
       <DraftReviewList
         drafts={drafts}
         busy={busy}
@@ -556,16 +720,19 @@ function InlineEditPanel({
   item,
   choices,
   focusField,
+  readingsReady,
   onSaved,
   onCancel,
 }: {
   item: ContentItemView;
   choices: readonly string[];
   focusField: "word" | "example";
+  readingsReady: boolean;
   onSaved: () => void;
   onCancel: () => void;
 }) {
   const [word, setWord] = useState(item.word);
+  const [reading, setReading] = useState(item.reading ?? item.word);
   const [consonant, setConsonant] = useState(item.consonant);
   const [pos, setPos] = useState(item.pos);
   const [gloss, setGloss] = useState(item.gloss);
@@ -588,6 +755,10 @@ function InlineEditPanel({
       setError("단어를 비울 수 없어요.");
       return;
     }
+    if (readingsReady && !parseReading(reading, word).ok) {
+      setError(READING_HINT);
+      return;
+    }
     const extraList = extras.map((text) => text.trim()).filter(Boolean);
     if (extraList.length > 0 && !example.trim()) {
       setError("예문 1을 먼저 써 주세요.");
@@ -602,6 +773,7 @@ function InlineEditPanel({
     try {
       await teacherApi.updateContentItem(item.id, {
         word: word.trim(),
+        ...(readingsReady ? { reading: reading.trim() } : {}),
         consonant,
         pos: pos.trim(),
         gloss: gloss.trim(),
@@ -613,8 +785,8 @@ function InlineEditPanel({
         reason: reason.trim(),
       });
       onSaved();
-    } catch {
-      setError("저장하지 못했어요. 다시 시도해 주세요.");
+    } catch (failure) {
+      setError(saveErrorMessage(failure));
     } finally {
       setBusy(false);
     }
@@ -657,9 +829,19 @@ function InlineEditPanel({
               <input
                 value={word}
                 autoFocus={focusField === "word"}
-                onChange={(event) => setWord(event.target.value)}
+                onChange={(event) => {
+                  setWord(event.target.value);
+                  // 단어를 고치면 예전 단어의 발음은 맞지 않는다. 새 단어 그대로에서 다시 시작한다.
+                  setReading(event.target.value);
+                }}
               />
             </label>
+            {readingsReady ? (
+              <label className="acct-field">
+                <span>실제 발음</span>
+                <input value={reading} onChange={(event) => setReading(event.target.value)} />
+              </label>
+            ) : null}
             <label className="acct-field">
               <span>자음</span>
               <select value={consonant} onChange={(event) => setConsonant(event.target.value)}>
@@ -678,7 +860,7 @@ function InlineEditPanel({
               <span>쉬운 뜻</span>
               <input value={gloss} onChange={(event) => setGloss(event.target.value)} />
             </label>
-            <label className="acct-field">
+            <label className={readingsReady ? "acct-field co-span-3" : "acct-field"}>
               <span>장면</span>
               <input value={scene} onChange={(event) => setScene(event.target.value)} />
             </label>
@@ -951,6 +1133,7 @@ function ContentRow({
   focusField,
   historyOpen,
   choices,
+  readingsReady,
   generatingKey,
   confirmGen,
   genError,
@@ -971,6 +1154,7 @@ function ContentRow({
   focusField: "word" | "example";
   historyOpen: boolean;
   choices: readonly string[];
+  readingsReady: boolean;
   generatingKey: string | null;
   confirmGen: ConfirmGen | null;
   genError: { itemId: string; message: string } | null;
@@ -1005,14 +1189,12 @@ function ContentRow({
             {readOnly ? (
               <strong>{item.word}</strong>
             ) : (
-              <button
-                type="button"
-                className="co-word-btn"
-                aria-expanded={editing}
-                onClick={() => (editing ? onCancelEdit() : onStartEdit("word"))}
-              >
-                {item.word}
-              </button>
+              <WordButton
+                word={item.word}
+                reading={item.reading}
+                open={editing}
+                onToggle={() => (editing ? onCancelEdit() : onStartEdit("word"))}
+              />
             )}
             <span className="co-meta-line">
               <span>{item.consonant}</span>
@@ -1258,7 +1440,14 @@ function ContentRow({
         </tr>
       ) : null}
       {editing ? (
-        <InlineEditPanel item={item} choices={choices} focusField={focusField} onSaved={onSaved} onCancel={onCancelEdit} />
+        <InlineEditPanel
+          item={item}
+          choices={choices}
+          focusField={focusField}
+          readingsReady={readingsReady}
+          onSaved={onSaved}
+          onCancel={onCancelEdit}
+        />
       ) : null}
       {historyOpen ? <HistoryPanel item={item} /> : null}
     </>
@@ -1420,6 +1609,7 @@ function StageAccordion({
   busy,
   readOnly,
   ttsReady,
+  readingsReady,
   editingId,
   focusField,
   historyId,
@@ -1447,6 +1637,7 @@ function StageAccordion({
   busy: boolean;
   readOnly: boolean;
   ttsReady: boolean;
+  readingsReady: boolean;
   editingId: string | null;
   focusField: "word" | "example";
   historyId: string | null;
@@ -1508,6 +1699,7 @@ function StageAccordion({
                       focusField={focusField}
                       historyOpen={historyId === item.id}
                       choices={choices}
+                      readingsReady={readingsReady}
                       generatingKey={generatingKey}
                       confirmGen={confirmGen}
                       genError={genError}
@@ -1816,6 +2008,7 @@ export function ContentOpsScreen() {
   const busy = practice.playing !== null;
   const existingWords = new Set(view?.stages.flatMap((s) => s.items.map((item) => item.word)) ?? []);
   const displayedStages = view?.stages ?? [];
+  const readingsReady = Boolean(view?.writable && view.readingsReady);
   return (
     <ReplaceContext.Provider value={replaceApi}>
     <div className="tc-page co-page">
@@ -1913,6 +2106,7 @@ export function ContentOpsScreen() {
             generatingKey={generatingKey}
             genError={genError}
             reviewBusyId={reviewBusyId}
+            readingsReady={readingsReady}
             onPlay={playUrl}
             onRequestGenerate={(confirm) => {
               setGenError(null);
@@ -1920,6 +2114,7 @@ export function ContentOpsScreen() {
             }}
             onApprove={(assetId) => void approveDraft(assetId)}
             onReject={(assetId) => void rejectDraft(assetId)}
+            onChanged={load}
           />
 
           <PartnerTable
@@ -1930,6 +2125,7 @@ export function ContentOpsScreen() {
             ttsReady={view.ttsReady}
             generatingKey={generatingKey}
             reviewBusyId={reviewBusyId}
+            readingsReady={readingsReady}
             onPlay={playUrl}
             onRequestGenerate={(confirm) => {
               setGenError(null);
@@ -1937,6 +2133,7 @@ export function ContentOpsScreen() {
             }}
             onApprove={(assetId) => void approveDraft(assetId)}
             onReject={(assetId) => void rejectDraft(assetId)}
+            onChanged={load}
           />
 
           {displayedStages.map((stage) => (
@@ -1950,6 +2147,7 @@ export function ContentOpsScreen() {
               busy={busy}
               readOnly={!view.writable}
               ttsReady={view.ttsReady}
+              readingsReady={readingsReady}
               editingId={editing?.id ?? null}
               focusField={editing?.focus ?? "word"}
               historyId={historyId}

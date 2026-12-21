@@ -27,6 +27,7 @@ import {
   type NewStageZeroInput,
   type ReplaceMarkRow,
   type ReplaceMarkTarget,
+  type SoundReadingRow,
   type StageZeroRow,
   type TtsUsageRow,
 } from "./repo.ts";
@@ -43,6 +44,7 @@ export function createMemoryContentRepo(options: { now?: () => Date } = {}): Con
   const proposals: ContentProposalRow[] = [];
   const replaceMarks: ReplaceMarkRow[] = [];
   const dictReviews: DictReviewRow[] = [];
+  const soundReadings = new Map<string, SoundReadingRow>();
   const copyReview = (row: DictReviewRow): DictReviewRow => structuredClone(row);
   const sameMark = (row: ReplaceMarkTarget, target: ReplaceMarkTarget) =>
     row.itemId === target.itemId &&
@@ -122,7 +124,7 @@ export function createMemoryContentRepo(options: { now?: () => Date } = {}): Con
         id: crypto.randomUUID(),
         itemId: id,
         version: prevMax + 1,
-        snapshot: itemSnapshotRecord(next),
+        snapshot: { ...itemSnapshotRecord(next), ...versionInfo.extraSnapshot },
         changedFields: [...versionInfo.changedFields],
         reason: versionInfo.reason,
         editedBy: versionInfo.editedBy,
@@ -407,6 +409,15 @@ export function createMemoryContentRepo(options: { now?: () => Date } = {}): Con
       if (at < 0) return 0;
       dictReviews.splice(at, 1);
       return 1;
+    },
+    async listSoundReadings() {
+      return [...soundReadings.values()].map((row) => ({ ...row }));
+    },
+    async saveSoundReading(input) {
+      soundReadings.set(input.audioBase, { ...input, updatedAt: iso() });
+    },
+    async deleteSoundReading(audioBase) {
+      return soundReadings.delete(audioBase) ? 1 : 0;
     },
   };
 }

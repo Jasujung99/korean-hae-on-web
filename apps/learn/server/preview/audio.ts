@@ -3,6 +3,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { readingUsed } from "../../content/sound-reading.ts";
 import { wavDurationMs } from "../../content/tts/wav-info.ts";
 
 export { wavDurationMs };
@@ -17,6 +18,8 @@ export type AudioMeta = {
   text?: string;
   /** 톤 지시. null이면 지시 없이 만든 것 */
   stylePrompt?: string | null;
+  /** 글자 대신 읽힌 실제 발음. 글자 그대로 만들었으면 없다 */
+  reading?: string;
 };
 
 export type AudioFileInfo = { bytes: number; durationMs: number | null };
@@ -66,6 +69,7 @@ export function createRawAudio(rawDir: string, knownIds: string[], salt: string 
       try {
         const meta = JSON.parse(readFileSync(join(rawDir, `${audioId}.meta.json`), "utf8")) as Partial<AudioMeta>;
         const raw = meta as Partial<AudioMeta> & { settings?: { stylePrompt?: string | null } };
+        const reading = readingUsed(raw.settings);
         return {
           voice: meta.voice ?? "",
           model: meta.model ?? "",
@@ -75,6 +79,7 @@ export function createRawAudio(rawDir: string, knownIds: string[], salt: string 
           kind: meta.kind,
           text: meta.text,
           stylePrompt: raw.settings?.stylePrompt ?? null,
+          ...(reading ? { reading } : {}),
         };
       } catch {
         return null;

@@ -9,6 +9,7 @@ import { createLearnApp } from "../app.ts";
 import { memoryTeacherAuth } from "../accounts/auth.ts";
 import { createMemoryRepo } from "../accounts/memory-repo.ts";
 import { DEVICE_COOKIE, TEACHER_COOKIE } from "../accounts/routes.ts";
+import { DbError } from "../accounts/supabase-repo.ts";
 import { cookieFrom, TEST_ORIGIN, type TestApp } from "../accounts/test-kit.ts";
 import type { LearnConfig } from "../config.ts";
 import { createFixtureAudio } from "../preview/audio.ts";
@@ -585,5 +586,152 @@ describe("inline single-item TTS generation, preview, draft review, and quota (s
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("실제 발음", () => {
+  async function readingKit() {
+    const sample = fakeWavBase64();
+    const sent: string[] = [];
+    const kit = await createTtsTestKit({
+      fetcher: async (_url, init) => {
+        const body = JSON.parse(String(init?.body)) as { input: [{ content: Array<{ text: string }> }] };
+        sent.push(body.input[0].content.map((part) => part.text).join("|"));
+        return interactionWavResponse(sample.base64);
+      },
+    });
+    const load = async (group: string) =>
+      (await (await kit.teacher.request(`/api/teacher/content?group=${group}`)).json()) as TeacherContentView;
+    const post = (path: string, body: unknown) => kit.sendJson(kit.teacher, "POST", `/api/teacher/content/${path}`, body);
+    const itemOf = (view: TeacherContentView, word: string) =>
+      view.stages.flatMap((stage) => stage.items).find((item) => item.word === word)!;
+    return { ...kit, sent, load, post, itemOf };
+  }
+
+  it("비교 낱말: 저장한 발음을 보내고 음원의 글자는 낱말 그대로 남긴다. 비우면 낱말로 돌아간다", async () => {
+    const kit = await readingKit();
+    const sinda = async () => (await kit.load("s_ss")).partners?.find((row) => row.word === "신다");
+    expect(await kit.load("s_ss")).toMatchObject({ readingsReady: true });
+    expect((await sinda())?.audioBase).toBe("word-pair-신다");
+    expect((await sinda())?.reading).toBeUndefined();
+
+    const saved = await kit.post("readings", { audioBase: "word-pair-신다", reading: "[신:따]" });
+    expect([saved.status, await saved.json()]).toEqual([200, { audioBase: "word-pair-신다", reading: "신ː따" }]);
+    await kit.post("readings", { audioBase: "word-pair-신다", reading: "신따" });
+    expect((await sinda())?.reading).toBe("신따");
+    // 지금 있는 음성은 그대로 두고, 새로 만들 때만 쓴다.
+    expect(kit.sent).toEqual([]);
+
+    const made = await kit.post("partners/audio", { word: "신다", voice: "erinome" });
+    expect(made.status).toBe(201);
+    expect(kit.sent).toEqual(["신따."]);
+    const id = ((await made.json()) as { asset: { id: string } }).asset.id;
+    expect(await kit.contentRepo.getAudioAsset(id)).toMatchObject({
+      audioId: "word-pair-신다--erinome",
+      text: "신다",
+      settings: { method: SINGLE_TTS_METHOD, reading: "신따" },
+    });
+
+    expect(await (await kit.post("readings", { audioBase: "word-pair-신다", reading: "" })).json()).toEqual({ audioBase: "word-pair-신다", reading: null });
+    expect(await kit.contentRepo.listSoundReadings()).toEqual([]);
+    const plain = await kit.post("partners/audio", { word: "신다", voice: "erinome" });
+    expect(kit.sent[1]).toBe("신다.");
+    expect(((await plain.json()) as { asset: { settings: unknown } }).asset.settings).not.toHaveProperty("reading");
+  });
+
+  it("쓸 수 없는 글자, 지금 쓰지 않는 소리, 로그인하지 않은 요청은 저장하지 않는다", async () => {
+    const kit = await readingKit();
+    const bad = await kit.post("readings", { audioBase: "word-pair-신다", reading: "신따, 신다" });
+    expect([bad.status, await bad.json()]).toEqual([400, { error: "invalid_reading", message: "실제 발음은 한글로만 써 주세요. 긴소리는 ː로 적어요." }]);
+    expect((await kit.post("readings", { audioBase: "word-pair-없는말", reading: "업는말" })).status).toBe(404);
+    expect((await kit.post("readings", { audioBase: "pw-없음", reading: "업음" })).status).toBe(404);
+    expect((await kit.post("readings", { audioBase: "word-pair-신다" })).status).toBe(400);
+    expect((await kit.sendJson(kit.anon, "POST", "/api/teacher/content/readings", { audioBase: "word-pair-신다", reading: "신따" })).status).toBe(401);
+    // 단어표 낱말은 단어 편집으로만 고친다(수정 기록이 남게).
+    const table = kit.itemOf(await kit.load("j_ch_jj"), "모자").wordAudio.erinome!.audioId.split("--")[0];
+    expect((await kit.post("readings", { audioBase: table, reading: "모쟈" })).status).toBe(404);
+    expect(await kit.contentRepo.listSoundReadings()).toEqual([]);
+  });
+
+  it("0단계 소리(의사단어)도 저장한 발음으로 만든다", async () => {
+    const kit = await readingKit();
+    expect((await kit.post("readings", { audioBase: "pw-아짜", reading: "아ː짜" })).status).toBe(200);
+    expect((await kit.load("j_ch_jj")).stage0.find((row) => row.stimulus === "아짜")?.reading).toBe("아ː짜");
+    await kit.post("stage0/audio", { audioBase: "pw-아짜", voice: "charon" });
+    expect(kit.sent).toEqual(["아ː짜."]);
+  });
+
+  it("1~5단계: 이유와 함께 수정 기록에 남고, 같은 음성을 쓰는 0단계 칸도 함께 바뀐다. 예문은 글자 그대로 읽는다", async () => {
+    const kit = await readingKit();
+    const before = await kit.load("s_ss");
+    const sigan = kit.itemOf(before, "시간");
+    const patch = (body: unknown) => kit.sendJson(kit.teacher, "PATCH", `/api/teacher/content/items/${sigan.id}`, body);
+
+    // 단어 그대로 저장하면 바뀐 것이 없다.
+    expect(await (await patch({ word: "시간", reading: "시간" })).json()).toMatchObject({ version: null, changedFields: [] });
+    const saved = (await (await patch({ word: "시간", reading: "시깐", reason: "표준 발음" })).json()) as { changedFields: string[]; staleMarked: number };
+    expect(saved).toMatchObject({ changedFields: ["reading"], staleMarked: 0 });
+    const versions = await kit.contentRepo.listItemVersions(sigan.id);
+    expect(versions.find((row) => row.changedFields.includes("reading"))).toMatchObject({ reason: "표준 발음", editedBy: "teacher-1", snapshot: { word: "시간", reading: "시깐" } });
+    expect((await patch({ reading: "시깐" })).status).toBe(200);
+    expect(await kit.contentRepo.listItemVersions(sigan.id)).toHaveLength(versions.length);
+
+    const after = await kit.load("s_ss");
+    expect(kit.itemOf(after, "시간").reading).toBe("시깐");
+    expect(after.stage0.find((row) => row.itemId === sigan.id)?.reading).toBe("시깐");
+    // 학습자에게 내보낼 내용은 바뀌지 않는다.
+    expect(after.release.unpublishedApprovedCount).toBe(before.release.unpublishedApprovedCount);
+
+    await kit.post(`items/${sigan.id}/audio`, { kind: "word", voice: "sulafat" });
+    await patch({ example: "시간이 없어요." });
+    await kit.post(`items/${sigan.id}/audio`, { kind: "sentence", voice: "sulafat" });
+    expect(kit.sent).toEqual(["시깐.", "시간이 없어요."]);
+
+    expect((await patch({ reading: "시간!" })).status).toBe(400);
+    expect(kit.itemOf(await kit.load("s_ss"), "시간").reading).toBe("시깐");
+  });
+
+  it("두 자음 묶음에 함께 있는 단어는 발음도 함께 쓰고, 한쪽 단어를 고치면 그쪽만 새 글자에서 다시 시작한다", async () => {
+    const kit = await readingKit();
+    const cleaning = kit.itemOf(await kit.load("s_ss"), "청소");
+    const patch = (body: unknown) => kit.sendJson(kit.teacher, "PATCH", `/api/teacher/content/items/${cleaning.id}`, body);
+    await patch({ reading: "청쏘" });
+    expect(kit.itemOf(await kit.load("j_ch_jj"), "청소").reading).toBe("청쏘");
+
+    expect(await (await patch({ word: "청소기", reading: "청소기" })).json()).toMatchObject({ changedFields: ["word"] });
+    expect(kit.itemOf(await kit.load("s_ss"), "청소기").reading).toBeUndefined();
+    expect(kit.itemOf(await kit.load("j_ch_jj"), "청소").reading).toBe("청쏘");
+    // 단어와 발음을 한 번에 고치면 새 단어의 발음으로 저장한다.
+    await patch({ word: "청소부", reading: "청쏘부" });
+    expect(kit.itemOf(await kit.load("s_ss"), "청소부").reading).toBe("청쏘부");
+  });
+
+  it("저장할 표가 아직 없으면 칸을 숨기고 지금처럼 글자를 보낸다", async () => {
+    const kit = await readingKit();
+    kit.contentRepo.listSoundReadings = async () => {
+      throw new DbError(404, "PGRST205");
+    };
+    expect((await kit.load("s_ss")).readingsReady).toBe(false);
+    expect((await kit.post("partners/audio", { word: "신다", voice: "erinome" })).status).toBe(201);
+    expect(kit.sent).toEqual(["신다."]);
+    expect((await kit.post("readings", { audioBase: "word-pair-신다", reading: "신따" })).status).toBe(503);
+  });
+
+  it("저장한 발음을 읽지 못하면 글자 그대로 만들지 않고 멈춘다(한도도 쓰지 않는다)", async () => {
+    const kit = await readingKit();
+    const moja = kit.itemOf(await kit.load("j_ch_jj"), "모자");
+    kit.contentRepo.listSoundReadings = async () => {
+      throw new DbError(500, "unknown");
+    };
+    for (const [path, body] of [
+      ["partners/audio", { word: "신다", voice: "erinome" }],
+      ["stage0/audio", { audioBase: "pw-아짜", voice: "erinome" }],
+      [`items/${moja.id}/audio`, { kind: "word", voice: "erinome" }],
+    ] as const) {
+      const res = await kit.post(path, body);
+      expect([path, res.status, ((await res.json()) as { error: string }).error]).toEqual([path, 503, "reading_load_failed"]);
+    }
+    expect(kit.sent).toEqual([]);
+    expect((await kit.contentRepo.ttsUsageSummary(ttsQuotaDay(kit.now()))).total).toBe(0);
   });
 });

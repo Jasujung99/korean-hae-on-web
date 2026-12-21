@@ -8,6 +8,7 @@ import type { GroupId } from "../course-order.ts";
 import { seededShuffle } from "../practice.ts";
 import { voicedAudioId, type PracticeVoiceKey } from "../practice-voices.ts";
 import { partnerAudioBase, untabledPartnerWords } from "../partner-audio.ts";
+import type { SoundReadings } from "../sound-reading.ts";
 import {
   snapshotFromReferenceJson,
   snapshotPseudowords,
@@ -29,7 +30,13 @@ export const WORDS_PER_GROUP = 25;
 export const SENTENCES_PER_GROUP = 10;
 export const TURNS_SUFFIX = "--turns";
 
-export type BatchItem = { id: string; text: string; unitKind: "pseudoword" | "word" | "sentence" };
+export type BatchItem = {
+  id: string;
+  text: string;
+  /** 글자 대신 보낼 실제 발음(content/sound-reading.ts). 예문에는 쓰지 않는다. */
+  reading?: string | null;
+  unitKind: "pseudoword" | "word" | "sentence";
+};
 
 export type BatchGroup = {
   groupId: string;
@@ -53,7 +60,7 @@ export function turnsAudioId(voicedId: string): string {
 export function groupContents(group: BatchGroup): GroupContent[] {
   const annotate = (text: string): GroupContent =>
     group.style ? { type: "text", text, annotations: [{ type: "speech_metadata", style: group.style }] } : { type: "text", text };
-  const spoken = group.items.map((item) => (item.unitKind === "sentence" ? item.text : `${item.text}.`));
+  const spoken = group.items.map((item) => (item.unitKind === "sentence" ? item.text : `${item.reading || item.text}.`));
   const all = group.fillers ? [GROUP_FILLER, ...spoken, GROUP_FILLER] : spoken;
   if (group.method === "per_content_group") return all.map(annotate);
   return [annotate(all.join(" <long pause> "))];
@@ -70,11 +77,23 @@ function chunk<T>(list: T[], size: number): T[][] {
   return out;
 }
 
-/** 이미 만든 음원이면 참. 글자(text)가 지금 표와 다르면 다시 만들도록 거짓을 돌려준다. */
-export type DoneCheck = (id: string, text: string) => boolean;
+/** 이미 만든 음원이면 참. 글자(text)나 실제 발음(reading)이 지금 표와 다르면 다시 만들도록 거짓을 돌려준다. */
+export type DoneCheck = (id: string, text: string, reading?: string | null) => boolean;
+
+/** PC에 있는 묶음 파일이 지금 글자와 실제 발음 그대로 만든 것이면 참 */
+export function isCurrentGroupedFile(
+  file: { method: string; text: string; reading: string | null } | null,
+  text: string,
+  reading?: string | null,
+): boolean {
+  return Boolean(
+    file && GROUPED_METHODS.includes(file.method) && file.text === text.trim() && file.reading === (reading || null),
+  );
+}
 
 /**
- * 건너뛸 음원 판정. 로컬 묶음 파일(meta 글자 일치) 또는 DB의 draft·approved·stale 아님 자산(글자 일치)이 있으면 건너뛴다.
+ * 건너뛸 음원 판정. 로컬 묶음 파일(meta 글자·실제 발음 일치) 또는 DB의 draft·approved·stale 아님 자산(글자 일치)이 있으면 건너뛴다.
+ * DB 자산은 실제 발음이 바뀌어도 건너뛴다. 이미 있는 음성을 바꿀지는 교사가 화면에서 듣고 정한다.
  * replace면 아무것도 건너뛰지 않는다.
  */
 export function makeDoneCheck(input: {
@@ -83,7 +102,7 @@ export function makeDoneCheck(input: {
   replace: boolean;
 }): DoneCheck {
   if (input.replace) return () => false;
-  return (id, text) => input.doneLocal(id, text) || Boolean(input.dbActive.get(id)?.has(text.trim()));
+  return (id, text, reading) => input.doneLocal(id, text, reading) || Boolean(input.dbActive.get(id)?.has(text.trim()));
 }
 
 /** 묶음 계획에 쓰는 낱말(묶음과 상관없이 같은 모양) */
@@ -114,7 +133,7 @@ function sourceFor(
 }
 
 /**
- * 목소리 하나, 자음 묶음 하나의 묶음 계획. done(id, text)이 참인 음원(이미 묶음 방식으로 만든 것)은 빼고 묶는다.
+ * 목소리 하나, 자음 묶음 하나의 묶음 계획. done(id, text, reading)이 참인 음원(이미 묶음 방식으로 만든 것)은 빼고 묶는다.
  * taken에 든 id도 뺀다(같은 단어가 두 자음 묶음에 나올 때 한 번만 만들려고). 계획에 넣은 id는 taken에 더한다.
  * 의사단어·첫소리는 하나라도 없으면 묶음 전체를 다시 만든다(한 묶음 안의 소리 조건을 맞추려고).
  */
@@ -127,35 +146,43 @@ export function batchPlan(
   /** 묶음 크기를 바꿀 때(예: 점검에 걸린 묶음을 작게 다시 만들 때) */
   sizes: { words?: number; sentences?: number } = {},
   snapshot: ContentSnapshot = snapshotFromReferenceJson(),
+  readings: SoundReadings = new Map(),
 ): BatchGroup[] {
   const groups: BatchGroup[] = [];
   const source = sourceFor(groupId, snapshot);
   const tag = groupId === "j_ch_jj" ? voiceKey : `${voiceKey}-${groupId}`;
   const seed = (name: string) => `${tag}:${name}`;
-  const skip = (id: string, text: string) => done(id, text) || taken.has(id);
+  const skip = (item: BatchItem) => done(item.id, item.text, item.reading) || taken.has(item.id);
+  /** 단어·의사단어 하나. 저장한 실제 발음이 있으면 함께 담는다. */
+  const sound = (base: string, text: string, unitKind: BatchItem["unitKind"]): BatchItem => ({
+    id: voicedAudioId(base, voiceKey),
+    text,
+    reading: readings.get(base) ?? null,
+    unitKind,
+  });
   const take = (items: BatchItem[]) => {
     for (const item of items) taken.add(item.id);
     return items;
   };
 
   if (kinds.includes("pseudo")) {
-    const items: BatchItem[] = source.pseudo.map((text) => ({ id: voicedAudioId(syllableAudioBase(text), voiceKey), text, unitKind: "pseudoword" }));
-    if (items.some((item) => !skip(item.id, item.text))) {
+    const items = source.pseudo.map((text) => sound(syllableAudioBase(text), text, "pseudoword"));
+    if (items.some((item) => !skip(item))) {
       groups.push({ groupId: `pseudo-${tag}`, kind: "pseudo", method: "pause_group", style: FLAT_READING_STYLE, fillers: true, minGapMs: 300, items: take(seededShuffle(items, seed("pseudo"))) });
     }
   }
   if (kinds.includes("stage0") && source.stage0Syllables.length > 0) {
-    const items: BatchItem[] = source.stage0Syllables.map((text) => ({ id: voicedAudioId(syllableAudioBase(text), voiceKey), text, unitKind: "pseudoword" }));
-    if (items.some((item) => !skip(item.id, item.text))) {
+    const items = source.stage0Syllables.map((text) => sound(syllableAudioBase(text), text, "pseudoword"));
+    if (items.some((item) => !skip(item))) {
       groups.push({ groupId: `stage0-${tag}`, kind: "stage0", method: "pause_group", style: FLAT_READING_STYLE, fillers: true, minGapMs: 300, items: take(seededShuffle(items, seed("stage0"))) });
     }
   }
   if (kinds.includes("words")) {
     const items: BatchItem[] = [];
     const add = (word: { id: string; entryId: number | null; word: string }) => {
-      const id = voicedAudioId(snapshotWordAudioBase(word), voiceKey);
-      if (skip(id, word.word) || items.some((item) => item.id === id)) return;
-      items.push({ id, text: word.word, unitKind: "word" });
+      const item = sound(snapshotWordAudioBase(word), word.word, "word");
+      if (skip(item) || items.some((other) => other.id === item.id)) return;
+      items.push(item);
     };
     for (const word of source.words) add(word);
     // 첫 듣기 점검(Stage 0)의 낱말이 단계 목록에 없으면 함께 만든다.
@@ -168,9 +195,9 @@ export function batchPlan(
     const items: BatchItem[] = [];
     for (const partner of untabledPartnerWords(snapshot.items)) {
       if (partner.groupId !== groupId) continue;
-      const id = voicedAudioId(partnerAudioBase(partner.word), voiceKey);
-      if (skip(id, partner.word) || items.some((item) => item.id === id)) continue;
-      items.push({ id, text: partner.word, unitKind: "word" });
+      const item = sound(partnerAudioBase(partner.word), partner.word, "word");
+      if (skip(item) || items.some((other) => other.id === item.id)) continue;
+      items.push(item);
     }
     chunk(seededShuffle(items, seed("partners")), sizes.words ?? WORDS_PER_GROUP).forEach((part, index) =>
       groups.push({ groupId: `partners-${tag}-${index + 1}`, kind: "partners", method: "per_content_group", style: FLAT_READING_STYLE, fillers: false, minGapMs: 300, items: take(part) }),
@@ -183,9 +210,9 @@ export function batchPlan(
       // 예문 1~5번 모두(2~5번은 글자 해시 id)
       for (const slot of exampleSlots(word)) {
         const voiced = voicedAudioId(slot.audioBase, voiceKey);
-        const id = kind === "turns" ? turnsAudioId(voiced) : voiced;
-        if (skip(id, slot.text) || items.some((item) => item.id === id)) continue;
-        items.push({ id, text: slot.text, unitKind: "sentence" });
+        const item: BatchItem = { id: kind === "turns" ? turnsAudioId(voiced) : voiced, text: slot.text, unitKind: "sentence" };
+        if (skip(item) || items.some((other) => other.id === item.id)) continue;
+        items.push(item);
       }
     }
     chunk(seededShuffle(items, seed(kind)), sizes.sentences ?? SENTENCES_PER_GROUP).forEach((part, index) =>

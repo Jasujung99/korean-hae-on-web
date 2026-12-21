@@ -184,6 +184,17 @@ export type DictReviewRow = {
 
 export type NewDictReviewInput = Omit<DictReviewRow, "decidedAt">;
 
+/** 음성 모델에 글자 대신 보낼 실제 발음(content/sound-reading.ts). 글자 그대로 읽는 소리는 행이 없다. */
+export type SoundReadingRow = {
+  /** 목소리를 뺀 음원 이름(word-1871-모자, word-pair-신다, pw-아자) */
+  audioBase: string;
+  /** 저장할 때의 글자(표를 볼 때 참고용) */
+  word: string;
+  reading: string;
+  updatedBy: string | null;
+  updatedAt: string;
+};
+
 export type ContentProposalKind = "fill" | "cleanup";
 export type ContentProposalStatus = "pending" | "applied" | "dismissed";
 export type ContentProposalFields = Partial<
@@ -226,7 +237,13 @@ export type ContentRepo = {
   updateItem(
     id: string,
     patch: ContentItemPatch,
-    versionInfo: { changedFields: string[]; reason: string | null; editedBy: string | null },
+    versionInfo: {
+      changedFields: string[];
+      reason: string | null;
+      editedBy: string | null;
+      /** 단어 행 밖에 있지만 판 기록에 함께 남길 값(실제 발음) */
+      extraSnapshot?: Record<string, unknown>;
+    },
   ): Promise<{ item: ContentItemRow; version: ContentItemVersionRow } | null>;
   listItemVersions(itemId: string): Promise<ContentItemVersionRow[]>;
 
@@ -283,6 +300,11 @@ export type ContentRepo = {
   /** 같은 낱말의 승인이 있으면 새 내용으로 바꾼다 */
   saveDictReview(input: NewDictReviewInput): Promise<DictReviewRow>;
   deleteDictReview(itemId: string): Promise<number>;
+
+  listSoundReadings(): Promise<SoundReadingRow[]>;
+  /** 같은 음원의 발음이 있으면 새 것으로 바꾼다 */
+  saveSoundReading(input: Omit<SoundReadingRow, "updatedAt">): Promise<void>;
+  deleteSoundReading(audioBase: string): Promise<number>;
 };
 
 export function itemSnapshotRecord(item: ContentItemRow): Record<string, unknown> {

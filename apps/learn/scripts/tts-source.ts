@@ -2,7 +2,9 @@
 // 기본은 운영 DB 작업 표(숨김 제외, draft·approved). 예전 기준 JSON은 `--source json`으로만 쓴다.
 // DB 연결이 없거나 실패하면 JSON으로 조용히 넘어가지 않고 멈춘다(생성 대상이 어긋나지 않게).
 import { snapshotFromReferenceJson, workingSnapshot, type ContentSnapshot, type ReleaseCandidateItem } from "../content/snapshot.ts";
+import type { SoundReadings } from "../content/sound-reading.ts";
 import type { AudioAssetRow, ContentItemRow, ContentRepo } from "../server/content/repo.ts";
+import { loadSoundReadings } from "../server/content/sound-readings.ts";
 import { resolveContentRepo } from "./tts-usage-log.ts";
 
 export type TtsSourceKind = "db" | "json";
@@ -14,6 +16,8 @@ export type TtsSource = {
   items: ContentItemRow[];
   /** DB 음원 자산. JSON이면 빈 배열 */
   assets: AudioAssetRow[];
+  /** 저장한 실제 발음(글자 대신 읽힐 글자). JSON이거나 표가 아직 없으면 빈 표 */
+  readings: SoundReadings;
   repo: ContentRepo | null;
 };
 
@@ -31,7 +35,7 @@ export async function loadTtsSource(
   repo: ContentRepo | null = kind === "db" ? resolveContentRepo() : null,
 ): Promise<TtsSource> {
   if (kind === "json") {
-    return { kind, snapshot: snapshotFromReferenceJson(), items: [], assets: [], repo: null };
+    return { kind, snapshot: snapshotFromReferenceJson(), items: [], assets: [], readings: new Map(), repo: null };
   }
   if (!repo) {
     throw new TtsSourceError(
@@ -41,8 +45,14 @@ export async function loadTtsSource(
   let items: ContentItemRow[];
   let assets: AudioAssetRow[];
   let stage0;
+  let readings: SoundReadings | null;
   try {
-    [items, stage0, assets] = await Promise.all([repo.listItems({ includeHidden: false }), repo.listStageZero(), repo.listAudioAssets()]);
+    [items, stage0, assets, readings] = await Promise.all([
+      repo.listItems({ includeHidden: false }),
+      repo.listStageZero(),
+      repo.listAudioAssets(),
+      loadSoundReadings(repo),
+    ]);
   } catch {
     throw new TtsSourceError("Could not read the content DB. Stopping so the target list does not drift from the DB.");
   }
@@ -50,7 +60,7 @@ export async function loadTtsSource(
     throw new TtsSourceError("The content DB has no words. Stopping; run npm run content:seed first or use --source json.");
   }
   const snapshot = workingSnapshot(items as ReleaseCandidateItem[], stage0);
-  return { kind, snapshot, items, assets, repo };
+  return { kind, snapshot, items, assets, readings: readings ?? new Map(), repo };
 }
 
 /** draft·approved이고 stale이 아닌 음원 자산의 audio_id → 글자들 */

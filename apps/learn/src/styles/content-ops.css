@@ -356,6 +356,33 @@
   gap: var(--space-2);
 }
 
+/* 실제 발음: 낱말 옆 작은 글씨(읽기 신따)와 비교 낱말·Stage 0의 한 줄 상세 칸 */
+.co-word-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+}
+
+.co-reading {
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.co-reading-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.co-reading-line .acct-field {
+  flex: 1 1 180px;
+  max-width: 240px;
+}
+
 .co-history-box {
   padding: var(--space-3) var(--space-4);
   border-left: 2px solid var(--olive);

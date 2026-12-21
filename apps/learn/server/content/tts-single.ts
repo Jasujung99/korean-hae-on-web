@@ -21,6 +21,8 @@ export type SingleTtsSettings = {
   requestStyle: "interactions";
   method: typeof SINGLE_TTS_METHOD;
   stylePrompt: string | null;
+  /** 글자 대신 보낸 실제 발음. 글자 그대로 보냈으면 없다. */
+  reading?: string;
 };
 
 export type SingleTtsRequestBody = {
@@ -41,6 +43,8 @@ export function singleTtsStyle(kind: SingleTtsKind): string | null {
 
 export function buildSingleTtsRequestBody(input: {
   text: string;
+  /** 단어만: 글자 대신 보낼 실제 발음 */
+  reading?: string | null;
   kind: SingleTtsKind;
   voiceKey: PracticeVoiceKey;
   model?: string;
@@ -53,7 +57,7 @@ export function buildSingleTtsRequestBody(input: {
     style,
     fillers: false,
     minGapMs: input.kind === "word" ? 300 : 600,
-    items: [{ id: "single", text: input.text, unitKind: input.kind === "word" ? "word" : "sentence" }],
+    items: [{ id: "single", text: input.text, reading: input.reading, unitKind: input.kind === "word" ? "word" : "sentence" }],
   };
   return {
     model: input.model ?? FLASH_TTS_MODEL,
@@ -83,6 +87,8 @@ export type SingleTtsResult =
 
 export async function generateSingleTts(input: {
   text: string;
+  /** 단어만: 글자 대신 보낼 실제 발음 */
+  reading?: string | null;
   kind: SingleTtsKind;
   voiceKey: PracticeVoiceKey;
   apiKey: string;
@@ -91,6 +97,7 @@ export async function generateSingleTts(input: {
   const stylePrompt = singleTtsStyle(input.kind);
   const body = buildSingleTtsRequestBody({
     text: input.text,
+    reading: input.reading,
     kind: input.kind,
     voiceKey: input.voiceKey,
   });
@@ -189,6 +196,7 @@ export async function generateSingleTts(input: {
       requestStyle: "interactions",
       method: SINGLE_TTS_METHOD,
       stylePrompt,
+      ...(input.reading ? { reading: input.reading } : {}),
     },
   };
 }

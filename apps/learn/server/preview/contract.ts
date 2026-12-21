@@ -527,6 +527,8 @@ export type ContentItemView = {
   sortOrder: number;
   source: "roadmap_seed" | "teacher";
   status: "draft" | "approved" | "hidden";
+  /** 음성을 만들 때 단어 대신 읽는 글자(예: 신따). 단어 그대로 읽으면 없다 */
+  reading?: string;
   wordAudio: Record<string, ContentAudioCell>;
   exampleAudio: Record<string, ContentAudioCell> | null;
   turnsAudio: Record<string, ContentTurnsCell> | null;
@@ -545,6 +547,8 @@ export type ContentStageZeroRow = {
   context: string;
   /** 목소리를 뺀 음원 이름(예: pw-아자). 단어표에 없는 소리를 만들거나 교체 표시할 때 쓴다 */
   audioBase?: string;
+  /** 음성을 만들 때 소리 대신 읽는 글자. 글자 그대로 읽으면 없다 */
+  reading?: string;
   /** 단어표 낱말의 음원을 그대로 쓰는 칸이면 그 단어. 표시와 만들기도 그 단어 칸과 함께 쓴다 */
   itemId?: string | null;
   audio: Record<string, ContentAudioCell>;
@@ -585,6 +589,10 @@ export type ContentPartnerRow = {
   consonant: string;
   /** 이 낱말을 비교 상대로 쓰는 카드 낱말 */
   usedBy: string[];
+  /** 목소리를 뺀 음원 이름(word-pair-신다) */
+  audioBase?: string;
+  /** 음성을 만들 때 낱말 대신 읽는 글자(예: 신따). 낱말 그대로 읽으면 없다 */
+  reading?: string;
   audio: Record<string, ContentAudioCell>;
 };
 
@@ -752,4 +760,6 @@ export type TeacherContentView = {
   release: ContentReleaseStatusView;
   ttsReady: boolean;
   writable: boolean;
+  /** 실제 발음을 저장할 표가 있는지. 없으면 화면에서 '실제 발음' 칸을 숨긴다 */
+  readingsReady?: boolean;
 };
