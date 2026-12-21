@@ -104,7 +104,9 @@ export function summarizeGroupAudio(
  * 올리면(특히 --approve) 화면에서 발음을 고쳐 다시 만든 음성이 옛 소리로 돌아간다.
  */
 export function hasOutdatedReading(audioId: string, meta: AudioMeta | null, readings: SoundReadings): boolean {
-  return (meta?.reading ?? null) !== (readings.get(audioBaseOf(audioId)) ?? null);
+  // 옛 이름 파일(word-Stage1-1871-모자)도 지금 이름(word-1871-모자)으로 저장한 발음을 찾는다.
+  const base = audioBaseOf(audioId).replace(/^word-Stage1-/, "word-");
+  return (meta?.reading ?? null) !== (readings.get(base) ?? null);
 }
 
 export function buildUploadAssetInputs(input: {
