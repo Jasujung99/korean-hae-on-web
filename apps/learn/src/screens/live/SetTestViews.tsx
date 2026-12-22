@@ -395,35 +395,61 @@ function AnswerSpace({ question }: { question: SetQuestion }) {
   return null;
 }
 
-export function SetPaper({ test }: { test: SetTest }) {
-  const special = test.sets.flatMap((set) => set.questions).filter((question) => question.points !== test.pointsEach);
+/** 시험지에 넣을 부분. 듣기와 읽기·쓰기를 따로 나눠 출력할 수 있다. */
+export type PaperPart = "all" | "listening" | "paper";
+export const SET_PAPER_PARTS: { id: PaperPart; label: string }[] = [
+  { id: "all", label: "모두" },
+  { id: "listening", label: "듣기만" },
+  { id: "paper", label: "읽기·쓰기만" },
+];
+/** 듣기와 읽기·쓰기가 함께 있는 시험만 나눠 출력할 수 있다. */
+export const hasBothParts = (test: SetTest) => test.sets.some((set) => set.listening) && test.sets.some((set) => !set.listening);
+
+export function SetPaper({ test, part = "all" }: { test: SetTest; part?: PaperPart }) {
+  const shows = (set: TestSet | undefined) => Boolean(set) && (part === "all" || set!.listening === (part === "listening"));
+  const shown = test.sets.flatMap((set, index) => (shows(set) ? [{ set, index }] : []));
+  const questions = shown.flatMap(({ set }) => set.questions);
+  const total = questions.reduce((sum, question) => sum + question.points, 0);
+  const special = questions.filter((question) => question.points !== test.pointsEach);
+  /** 앞 묶음이 이 시험지에 없으면 지시문을 다시 적는다. */
+  const continued = (index: number) => test.sets[index]!.continued && shows(test.sets[index - 1]);
   /** 이 지시문이 이어지는 마지막 묶음 */
   const endOf = (index: number) => {
     let end = index;
-    while (test.sets[end + 1]?.continued) end += 1;
+    while (test.sets[end + 1]?.continued && shows(test.sets[end + 1])) end += 1;
     return test.sets[end]!;
   };
+  const partName = part === "listening" ? "듣기" : part === "paper" ? "읽기·쓰기" : "";
+  const first = questions[0]?.no;
+  const last = questions.at(-1)?.no;
   return (
     <article className="lt-paper ts-paper" aria-label="시험지">
       <header>
-        <h2>{test.title}</h2>
+        <h2>
+          {test.title}
+          {partName ? ` · ${partName}` : ""}
+        </h2>
         <p className="lt-paper-fields">
           <span>이름</span>
           <span>날짜</span>
-          <span className="lt-paper-score">점수 &emsp;&emsp; / {test.totalPoints}</span>
+          <span className="lt-paper-score">점수 &emsp;&emsp; / {total}</span>
         </p>
         <p className="ts-guide">
-          모두 {test.questionCount}문항이고 한 문항에 {test.pointsEach}점이에요.
+          {partName
+            ? `${partName} ${questions.length}문항(${first}~${last}번)이고 한 문항에 ${test.pointsEach}점이에요.`
+            : `모두 ${test.questionCount}문항이고 한 문항에 ${test.pointsEach}점이에요.`}
           {special.length > 0 ? ` 다만 ${special.map((question) => `${question.no}번은 ${question.points}점`).join(", ")}이에요.` : ""}
-          {test.minutes ? ` 시험 시간은 ${test.minutes}분이에요.` : ""}
+          {test.minutes && !partName ? ` 시험 시간은 ${test.minutes}분이에요.` : ""}
         </p>
       </header>
-      {test.sets.map((set, index) => (
+      {shown.map(({ set, index }) => (
         <section key={index}>
-          {set.listening !== test.sets[index - 1]?.listening ? <h3 className="ts-part">{set.listening ? "듣기" : "읽기·쓰기"}</h3> : null}
-          {set.continued && !set.passage ? null : (
+          {set.listening !== test.sets[index - 1]?.listening || !shows(test.sets[index - 1]) ? (
+            <h3 className="ts-part">{set.listening ? "듣기" : "읽기·쓰기"}</h3>
+          ) : null}
+          {continued(index) && !set.passage ? null : (
             <div className="ts-first">
-              {set.continued ? null : (
+              {continued(index) ? null : (
                 <h3>
                   [{rangeOf(set, endOf(index))}] {set.instruction}
                   {set.audio ? ` (${PLAYS[set.audio.plays] ?? set.audio.plays} 번 들려줍니다.)` : ""}

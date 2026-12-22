@@ -8,7 +8,7 @@ import type { ListeningTestView } from "../../../server/content/listening-tests.
 import { PreviewApiError, teacherApi } from "../../preview/api";
 import { ScreenTitle } from "../../ui";
 import { PlayIcon } from "../PlayIcon";
-import { SetAnswerSheet, SetPaper, SetPlayView } from "./SetTestViews";
+import { hasBothParts, SET_PAPER_PARTS, SetAnswerSheet, SetPaper, SetPlayView, type PaperPart } from "./SetTestViews";
 import { useClipPlayer } from "./useClipPlayer";
 
 const BLANK_MARKS = ["①", "②", "③", "④"];
@@ -342,6 +342,7 @@ function TestScreen({ id }: { id: string }) {
   const [params, setParams] = useSearchParams();
   const [english, setEnglish] = useState(true);
   const [notes, setNotes] = useState(false);
+  const [part, setPart] = useState<PaperPart>("all");
   const tab: Tab = TABS.find((row) => row.id === params.get("view"))?.id ?? "play";
   const setTab = (next: Tab) => setParams(next === "play" ? {} : { view: next }, { replace: true });
 
@@ -408,7 +409,19 @@ function TestScreen({ id }: { id: string }) {
         <>
           <div className="lt-print-bar">
             {tab === "paper" ? (
-              <p className="tc-label">A4 세로로 출력하세요. 정답과 해설은 나오지 않아요.</p>
+              <div className="lt-print-paper">
+                {test.kind === "sets" && hasBothParts(test) ? (
+                  <div className="lt-print-options" role="radiogroup" aria-label="출력할 부분">
+                    {SET_PAPER_PARTS.map((row) => (
+                      <label key={row.id}>
+                        <input type="radio" name="lt-paper-part" checked={part === row.id} onChange={() => setPart(row.id)} />
+                        {row.label}
+                      </label>
+                    ))}
+                  </div>
+                ) : null}
+                <p className="tc-label">A4 세로로 출력하세요. 정답과 해설은 나오지 않아요.</p>
+              </div>
             ) : (
               <div className="lt-print-options" role="group" aria-label="함께 출력할 내용">
                 <label>
@@ -427,7 +440,7 @@ function TestScreen({ id }: { id: string }) {
           </div>
           {test.kind === "sets" ? (
             tab === "paper" ? (
-              <SetPaper test={test} />
+              <SetPaper test={test} part={part} />
             ) : (
               <SetAnswerSheet test={test} english={english} notes={notes} />
             )
