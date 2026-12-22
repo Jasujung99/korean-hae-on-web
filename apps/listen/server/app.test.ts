@@ -252,6 +252,19 @@ describe("sample", () => {
     expect(me.used).toBe(countChars(SAMPLE_TEXT));
   });
 
+  it("only looks for a stored sample when asked to, without making or charging", async () => {
+    const { send, calls } = setup();
+    await send("/api/claim", { token: TOKEN });
+    const ask = () => send("/api/sample", { recipe: DEFAULT_RECIPE, stored: true });
+    expect((await ask()).status).toBe(204);
+    expect((await send("/api/sample", { recipe: DEFAULT_RECIPE, text: "내 글.", stored: true })).status).toBe(204);
+    expect(calls()).toBe(0);
+    expect(((await (await send("/api/me")).json()) as { used: number }).used).toBe(0);
+    await send("/api/sample", { recipe: DEFAULT_RECIPE });
+    expect((await ask()).headers.get("x-listen-cached")).toBe("1");
+    expect(calls()).toBe(1);
+  });
+
   it("never caches samples made from the listener's own text", async () => {
     const { send, calls } = setup();
     await send("/api/claim", { token: TOKEN });

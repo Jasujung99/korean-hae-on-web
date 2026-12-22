@@ -89,10 +89,11 @@ describe("recipes", () => {
     expect(parseRecipe("x")).toBeNull();
   });
 
-  it("describes what changed the way the screens say it", () => {
+  it("keeps naming the finer steps and warmth saved before they left the screen", () => {
     const recipe = { g: 0, a: 1, s: 1, adj: [-1, 1, 0, 1] as [number, number, number, number] };
     expect(adjustWords(recipe)).toEqual(["조금 낮게", "조금 따뜻하게", "쉼 조금 넉넉히"]);
     expect(describeRecipe(recipe)).toBe("다정한 이야기 · 여성 · 30–40대 · 조금 낮게 · 조금 따뜻하게 · 쉼 조금 넉넉히");
+    expect(adjustWords({ ...recipe, adj: [-2, 0, 2, 2] })).toEqual(["낮게", "또박또박", "쉼 넉넉히"]);
   });
 });
 
