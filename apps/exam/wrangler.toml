@@ -1,0 +1,4 @@
+# Cloudflare Pages 프로젝트 설정 (해온 공개 시험 haeon-exam.pages.dev)
+name = "haeon-exam"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"

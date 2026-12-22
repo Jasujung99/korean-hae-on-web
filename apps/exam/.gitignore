@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.wrangler/
+# 문제, 정답, 음성. 공개 저장소에 올리지 않는다.
+private/

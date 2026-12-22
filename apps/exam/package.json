@@ -1,0 +1,17 @@
+{
+  "name": "@haeon/exam",
+  "private": true,
+  "version": "0.1.0",
+  "description": "해온 공개 시험. 로그인 없이 화면에서 바로 응시한다.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "track": "node scripts/make-track.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "dev": "npm run build && wrangler pages dev dist --port 4178",
+    "deploy:cloud": "npm run build && wrangler pages deploy --branch main"
+  },
+  "dependencies": { "preact": "^10.27.0" },
+  "devDependencies": { "esbuild": "^0.28.2", "wrangler": "^4.164.0" }
+}
