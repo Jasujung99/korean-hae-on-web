@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "build:cloud": "npm run build && node --experimental-strip-types scripts/build-cloud.ts",
+    "samples": "node --experimental-strip-types scripts/make-samples.ts",
     "deploy:cloud": "wrangler pages deploy --branch main"
   },
   "dependencies": {

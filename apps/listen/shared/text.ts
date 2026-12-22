@@ -15,8 +15,8 @@ export const FIRST_PART_TARGET = 300;
 export const CHARS_PER_MINUTE = 240;
 /** '내 글로 들어 보기'에 쓰는 첫 문장 길이 상한 */
 export const OWN_SAMPLE_MAX = 200;
-/** 맛보기 문장: 현진건, 「운수 좋은 날」(1924)의 첫 문장. 저작권이 끝난 글이다. */
-export const SAMPLE_TEXT = "새침하게 흐린 품이 눈이 올 듯하더니 눈은 아니 오고 얼다가 만 비가 추적추적 내리는 날이었다.";
+/** 맛보기 문장: 현진건, 「운수 좋은 날」(1924, 저작권이 끝난 글)의 첫 문장을 짧게 줄여 고쳤다. 쉼이 들리게 두 문장으로 둔다. */
+export const SAMPLE_TEXT = "새침하게 흐린 날이었다. 눈은 오지 않고, 비가 내렸다.";
 
 export function countChars(text: string): number {
   let count = 0;
