@@ -17,7 +17,7 @@ import { AGES, describeRecipe, GENDERS, STYLES, type Recipe } from "../shared/vo
 const BUCKET = "haeon-listen-audio";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const folder = join(root, ".preview-data");
-/** 요청 사이 간격. 1분 한도에 걸리지 않게 */
+/** 요청을 시작하는 간격. 1분 한도(10회)에 걸리지 않게 */
 const GAP_MS = 7_000;
 
 const recipes: Recipe[] = GENDERS.flatMap((_, g) => AGES.flatMap((_, a) => STYLES.map((_, s): Recipe => ({ g, a, s, adj: [0, 0, 0, 0] }))));
@@ -25,10 +25,6 @@ const rows = await Promise.all(recipes.map(async (recipe) => ({ key: await sampl
 const fileOf = (key: string) => join(folder, key);
 
 const wranglerBin = join(dirname(createRequire(import.meta.url).resolve("wrangler/package.json")), "bin", "wrangler.js");
-function wrangler(...params: string[]): { ok: boolean; output: string } {
-  const run = spawnSync(process.execPath, [wranglerBin, ...params, "--remote"], { cwd: root, encoding: "utf8" });
-  return { ok: run.status === 0, output: `${run.stdout}${run.stderr}` };
-}
 
 const args = process.argv.slice(2);
 const at = args.indexOf("--make");
@@ -53,8 +49,10 @@ if (count > 0) {
       throw error;
     }
   });
-  for (const [index, row] of missing.slice(0, count).entries()) {
-    if (index > 0) await new Promise((done) => setTimeout(done, GAP_MS));
+  let nextStart = 0;
+  for (const row of missing.slice(0, count)) {
+    await new Promise((done) => setTimeout(done, Math.max(0, nextStart - Date.now())));
+    nextStart = Date.now() + GAP_MS;
     const result = await tts(SAMPLE_TEXT, recipes[rows.indexOf(row)]!);
     const wav = result.ok ? await wavFromResponse(result.response) : null;
     if (!wav) {
@@ -73,13 +71,15 @@ if (count > 0) {
 }
 
 if (args.includes("--upload")) {
-  for (const row of rows.filter((item) => existsSync(fileOf(item.key)))) {
-    const put = wrangler("r2", "object", "put", `${BUCKET}/${row.key}`, "--file", fileOf(row.key), "--content-type", "audio/wav");
-    if (!put.ok) {
-      console.error(`upload failed at ${row.name}\n${put.output}`);
-      process.exitCode = 1;
-      break;
-    }
-    console.log(`uploaded ${row.name}`);
+  const ready = rows.filter((row) => existsSync(fileOf(row.key)));
+  if (ready.length === 0) throw new Error("nothing to upload. run --make first");
+  const listPath = join(folder, "samples-upload.json");
+  writeFileSync(listPath, JSON.stringify(ready.map((row) => ({ key: row.key, file: fileOf(row.key) }))));
+  // --force는 대화 없이 실행할 때 뜨는 카탈로그 확인만 건너뛴다. 같은 이름이면 덮어쓴다.
+  const run = spawnSync(process.execPath, [wranglerBin, "r2", "bulk", "put", BUCKET, "--filename", listPath, "--content-type", "audio/wav", "--remote", "--force"], { cwd: root, encoding: "utf8" });
+  if (run.status === 0) console.log(`uploaded ${ready.length}`);
+  else {
+    console.error(`upload failed. run again to continue.\n${run.stdout}${run.stderr}`);
+    process.exitCode = 1;
   }
 }
