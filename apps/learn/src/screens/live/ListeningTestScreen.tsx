@@ -408,32 +408,32 @@ function TestScreen({ id }: { id: string }) {
       ) : (
         <>
           <div className="lt-print-bar">
-            {tab === "paper" ? (
-              <div className="lt-print-paper">
-                {test.kind === "sets" && hasBothParts(test) ? (
-                  <div className="lt-print-options" role="radiogroup" aria-label="출력할 부분">
-                    {SET_PAPER_PARTS.map((row) => (
-                      <label key={row.id}>
-                        <input type="radio" name="lt-paper-part" checked={part === row.id} onChange={() => setPart(row.id)} />
-                        {row.label}
-                      </label>
-                    ))}
-                  </div>
-                ) : null}
+            <div className="lt-print-paper">
+              {test.kind === "sets" && hasBothParts(test) ? (
+                <div className="lt-print-options" role="radiogroup" aria-label="출력할 부분">
+                  {SET_PAPER_PARTS.map((row) => (
+                    <label key={row.id}>
+                      <input type="radio" name="lt-paper-part" checked={part === row.id} onChange={() => setPart(row.id)} />
+                      {row.label}
+                    </label>
+                  ))}
+                </div>
+              ) : null}
+              {tab === "paper" ? (
                 <p className="tc-label">A4 세로로 출력하세요. 정답과 해설은 나오지 않아요.</p>
-              </div>
-            ) : (
-              <div className="lt-print-options" role="group" aria-label="함께 출력할 내용">
-                <label>
-                  <input type="checkbox" checked={english} onChange={(event) => setEnglish(event.target.checked)} />
-                  영어 번역과 해설
-                </label>
-                <label>
-                  <input type="checkbox" checked={notes} onChange={(event) => setNotes(event.target.checked)} />
-                  선생님용 설명
-                </label>
-              </div>
-            )}
+              ) : (
+                <div className="lt-print-options" role="group" aria-label="함께 출력할 내용">
+                  <label>
+                    <input type="checkbox" checked={english} onChange={(event) => setEnglish(event.target.checked)} />
+                    영어 번역과 해설
+                  </label>
+                  <label>
+                    <input type="checkbox" checked={notes} onChange={(event) => setNotes(event.target.checked)} />
+                    선생님용 설명
+                  </label>
+                </div>
+              )}
+            </div>
             <button type="button" className="primary" onClick={() => window.print()}>
               출력하기
             </button>
@@ -442,7 +442,7 @@ function TestScreen({ id }: { id: string }) {
             tab === "paper" ? (
               <SetPaper test={test} part={part} />
             ) : (
-              <SetAnswerSheet test={test} english={english} notes={notes} />
+              <SetAnswerSheet test={test} english={english} notes={notes} part={part} />
             )
           ) : tab === "paper" ? (
             <Paper test={test} />

@@ -404,9 +404,11 @@ export const SET_PAPER_PARTS: { id: PaperPart; label: string }[] = [
 ];
 /** 듣기와 읽기·쓰기가 함께 있는 시험만 나눠 출력할 수 있다. */
 export const hasBothParts = (test: SetTest) => test.sets.some((set) => set.listening) && test.sets.some((set) => !set.listening);
+const partShows = (part: PaperPart, set: TestSet | undefined) => Boolean(set) && (part === "all" || set!.listening === (part === "listening"));
+const partName = (part: PaperPart) => (part === "listening" ? "듣기" : part === "paper" ? "읽기·쓰기" : "");
 
 export function SetPaper({ test, part = "all" }: { test: SetTest; part?: PaperPart }) {
-  const shows = (set: TestSet | undefined) => Boolean(set) && (part === "all" || set!.listening === (part === "listening"));
+  const shows = (set: TestSet | undefined) => partShows(part, set);
   const shown = test.sets.flatMap((set, index) => (shows(set) ? [{ set, index }] : []));
   const questions = shown.flatMap(({ set }) => set.questions);
   const total = questions.reduce((sum, question) => sum + question.points, 0);
@@ -419,7 +421,7 @@ export function SetPaper({ test, part = "all" }: { test: SetTest; part?: PaperPa
     while (test.sets[end + 1]?.continued && shows(test.sets[end + 1])) end += 1;
     return test.sets[end]!;
   };
-  const partName = part === "listening" ? "듣기" : part === "paper" ? "읽기·쓰기" : "";
+  const name = partName(part);
   const first = questions[0]?.no;
   const last = questions.at(-1)?.no;
   return (
@@ -427,7 +429,7 @@ export function SetPaper({ test, part = "all" }: { test: SetTest; part?: PaperPa
       <header>
         <h2>
           {test.title}
-          {partName ? ` · ${partName}` : ""}
+          {name ? ` · ${name}` : ""}
         </h2>
         <p className="lt-paper-fields">
           <span>이름</span>
@@ -435,11 +437,11 @@ export function SetPaper({ test, part = "all" }: { test: SetTest; part?: PaperPa
           <span className="lt-paper-score">점수 &emsp;&emsp; / {total}</span>
         </p>
         <p className="ts-guide">
-          {partName
-            ? `${partName} ${questions.length}문항(${first}~${last}번)이고 한 문항에 ${test.pointsEach}점이에요.`
+          {name
+            ? `${name} ${questions.length}문항(${first}~${last}번)이고 한 문항에 ${test.pointsEach}점이에요.`
             : `모두 ${test.questionCount}문항이고 한 문항에 ${test.pointsEach}점이에요.`}
           {special.length > 0 ? ` 다만 ${special.map((question) => `${question.no}번은 ${question.points}점`).join(", ")}이에요.` : ""}
-          {test.minutes && !partName ? ` 시험 시간은 ${test.minutes}분이에요.` : ""}
+          {test.minutes && !name ? ` 시험 시간은 ${test.minutes}분이에요.` : ""}
         </p>
       </header>
       {shown.map(({ set, index }) => (
@@ -476,7 +478,9 @@ export function SetPaper({ test, part = "all" }: { test: SetTest; part?: PaperPa
   );
 }
 
-export function SetAnswerSheet({ test, english, notes }: { test: SetTest; english: boolean; notes: boolean }) {
+export function SetAnswerSheet({ test, english, notes, part = "all" }: { test: SetTest; english: boolean; notes: boolean; part?: PaperPart }) {
+  const sets = test.sets.flatMap((set, index) => (partShows(part, set) ? [{ set, index }] : []));
+  const name = partName(part);
   const short = (question: SetQuestion) => {
     if (question.format === "write") return "예시 답안";
     return question.format === "choice" ? CIRCLED[Number(question.answers[0]) - 1] : answerText(question);
@@ -484,11 +488,14 @@ export function SetAnswerSheet({ test, english, notes }: { test: SetTest; englis
   return (
     <article className="lt-paper lt-key ts-paper" aria-label="정답·해설지">
       <header>
-        <h2>{test.title} 정답과 해설</h2>
+        <h2>
+          {test.title}
+          {name ? ` · ${name}` : ""} 정답과 해설
+        </h2>
       </header>
       <ol className="lt-key-list" aria-label="정답 모음">
-        {test.sets
-          .flatMap((set) => set.questions)
+        {sets
+          .flatMap(({ set }) => set.questions)
           .map((question) => (
             <li key={question.no}>
               <b>{question.no}</b>
@@ -496,7 +503,7 @@ export function SetAnswerSheet({ test, english, notes }: { test: SetTest; englis
             </li>
           ))}
       </ol>
-      {test.sets.map((set, index) => (
+      {sets.map(({ set, index }) => (
         <section key={index}>
           {set.audio ? (
             <div className="ts-first">

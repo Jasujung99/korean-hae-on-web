@@ -188,6 +188,22 @@ it("prints the reading part of a set test on its own", async () => {
   expect(listening).not.toContain("읽으세요.");
 });
 
+it("prints the answers of one part on their own", async () => {
+  vi.mocked(teacherApi.listeningTest).mockResolvedValue({ test: sets, audio: {} });
+  open("/teach/test/jcj-test-02?view=answers");
+  const whole = (await screen.findByRole("article", { name: "정답·해설지" })).textContent ?? "";
+  expect(whole).toContain("비밀 대본이에요.");
+  fireEvent.click(within(screen.getByRole("radiogroup", { name: "출력할 부분" })).getByLabelText("읽기·쓰기만"));
+  const reading = screen.getByRole("article", { name: "정답·해설지" }).textContent ?? "";
+  expect(reading).toContain("듣기 시험 2 · 읽기·쓰기 정답과 해설");
+  expect(reading).not.toContain("비밀 대본이에요.");
+  expect(reading).not.toContain("포도");
+  expect(reading).toContain("하늘");
+  expect(within(screen.getByRole("list", { name: "정답 모음" })).getAllByRole("listitem")).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "시험지" }));
+  expect(screen.getByRole("article", { name: "시험지" }).textContent).toContain("듣기 시험 2 · 읽기·쓰기");
+});
+
 it("offers no part choice when a test has only one part", async () => {
   const line = { plays: 1, lines: [{ speaker: "여자", text: "비가 와요.", en: "" }], cast };
   const test = parseTest({
