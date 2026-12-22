@@ -269,6 +269,11 @@
   border-bottom: 1px solid #000;
 }
 
+.lt-print-paper {
+  display: grid;
+  gap: var(--space-1);
+}
+
 /* ---- 정답·해설지 ---- */
 .lt-print-options {
   display: flex;

@@ -168,6 +168,40 @@ it("scores a dictation word by word, and prints a shared instruction once", asyn
   expect(paper.split("쓰세요.").length).toBe(2);
 });
 
+it("prints the reading part of a set test on its own", async () => {
+  vi.mocked(teacherApi.listeningTest).mockResolvedValue({ test: sets, audio: {} });
+  open("/teach/test/jcj-test-02?view=paper");
+  const paper = await screen.findByRole("article", { name: "시험지" });
+  expect(paper.textContent).toContain("고르세요.");
+  fireEvent.click(within(screen.getByRole("radiogroup", { name: "출력할 부분" })).getByLabelText("읽기·쓰기만"));
+  const reading = screen.getByRole("article", { name: "시험지" }).textContent ?? "";
+  expect(reading).not.toContain("고르세요.");
+  expect(reading).not.toContain("들으세요.");
+  expect(reading).toContain("듣기 시험 2 · 읽기·쓰기");
+  expect(reading).toContain("[2~3] 읽으세요.");
+  expect(reading).toContain("읽기·쓰기 2문항(2~3번)");
+  expect(reading).toContain("/ 8");
+  expect(reading).not.toContain("시험 시간");
+  fireEvent.click(screen.getByLabelText("듣기만"));
+  const listening = screen.getByRole("article", { name: "시험지" }).textContent ?? "";
+  expect(listening).toContain("고르세요.");
+  expect(listening).not.toContain("읽으세요.");
+});
+
+it("offers no part choice when a test has only one part", async () => {
+  const line = { plays: 1, lines: [{ speaker: "여자", text: "비가 와요.", en: "" }], cast };
+  const test = parseTest({
+    id: "jcj-test-09",
+    title: "듣기만",
+    pointsEach: 4,
+    sets: [{ section: "listening", instruction: "쓰세요.", audio: line, questions: [{ no: 1, format: "short", prompt: "{}", choices: [], answer: ["비가"], accept: [[]], explanation: why }] }],
+  });
+  vi.mocked(teacherApi.listeningTest).mockResolvedValue({ test, audio: {} });
+  open("/teach/test/jcj-test-09?view=paper");
+  await screen.findByRole("article", { name: "시험지" });
+  expect(screen.queryByRole("radiogroup", { name: "출력할 부분" })).toBeNull();
+});
+
 it("keeps answers and the script off the set test paper", async () => {
   vi.mocked(teacherApi.listeningTest).mockResolvedValue({ test: sets, audio: {} });
   open("/teach/test/jcj-test-02?view=paper");
