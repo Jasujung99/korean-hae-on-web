@@ -1,8 +1,10 @@
 // 목소리 고르기(시안 '다듬은 안' HomeVoice·MVoice). PC는 가운데 창, 휴대폰은 아래에서 올라오는 시트(고르기 → 바꿔 듣기 → 저장).
-// 단추를 누르면 바로 맛보기를 들려준다. '더 ○○하게'는 누를 때마다 서버가 바꾼 대로 새로 만든다(이번 달 한도에서 빠진다).
+// 단추는 고르기만 한다. 만들어 둔 맛보기가 있으면 바로 들려주고, 없으면 '만들어 듣기'를 눌러야 만든다(오늘 횟수가 빠진다).
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { firstSentence } from "../../shared/text.ts";
 import {
+  ADJUST_SHOWN,
+  ADJUST_STEPS,
   ADJUSTMENTS,
   AGES,
   baseOf,
@@ -17,9 +19,9 @@ import {
   type SavedVoice,
 } from "../../shared/voices.ts";
 import type { Voice } from "../App.tsx";
-import { limitText, type LimitCode } from "../limits.ts";
+import { type LimitCode } from "../limits.ts";
 import { sampleKeyOf, type SamplePlayer } from "../sample.ts";
-import { SampleError } from "./HomeScreen.tsx";
+import { MakeSample, SampleError } from "./HomeScreen.tsx";
 import { BackIcon, CloseIcon, PauseIcon, PlayIcon, Spinner } from "./icons.tsx";
 
 function useNarrow(): boolean {
@@ -42,6 +44,8 @@ export function VoicePicker(props: {
   saved: SavedVoice[];
   /** 새 맛보기를 만들 수 없는 까닭. 만들 수 있으면 null */
   block: LimitCode | null;
+  /** 오늘 남은 횟수 */
+  leftToday: number;
   ownText: string;
   sample: SamplePlayer;
   onClose: () => void;
@@ -74,6 +78,7 @@ export function VoicePicker(props: {
   const active = snap.key === targetKey;
   const busy = active && snap.busy;
   const playing = active && !snap.busy && snap.playing;
+  const missing = active && snap.missing;
   const savedRow = mine ? saved.find((row) => row.id === mine) ?? null : null;
   const name = savedRow ? savedRow.name : "새로 고른 목소리";
   const meta = describeRecipe(recipe);
@@ -102,7 +107,7 @@ export function VoicePicker(props: {
     setCmp(nextCmp);
     const target = nextCmp === "before" ? baseOf(next) : next;
     const line = nextOwn && sentence ? sentence : null;
-    // 단추를 연달아 누르면 마지막 조합만 받는다(한도·하루 요청 수 아끼기).
+    // 만들어 둔 소리만 찾는다. 단추를 연달아 누르면 마지막 조합만 찾는다.
     if (options.soon) sample.playSoon(target, line);
     else void sample.play(target, line);
   };
@@ -123,9 +128,15 @@ export function VoicePicker(props: {
     change({ ...recipe, [key]: value });
   };
 
-  const adjust = (index: number, delta: number) => {
-    const value = (recipe.adj[index] ?? 0) + delta;
-    if (value < -2 || value > 2) return;
+  /** 내 글로 듣기는 늘 새로 만든다. 이 페이지에서 이미 받은 것만 바로 튼다. */
+  const hearOwn = () => {
+    setOwn(true);
+    setCmp("after");
+    void sample.make(recipe, sentence);
+  };
+
+  const adjust = (index: number, value: number) => {
+    if (recipe.adj[index] === value) return;
     const adj = recipe.adj.slice() as Adjust;
     adj[index] = value;
     change({ ...recipe, adj });
@@ -179,16 +190,19 @@ export function VoicePicker(props: {
   const use = () => props.onUse({ recipe, savedId: savedRow?.id ?? null }, true);
 
   const status = busy
-    ? adjusted || own
-      ? "바꾼 대로 새로 만들고 있어요. 몇 초면 돼요."
-      : "맛보기를 불러오고 있어요."
-    : cmp === "before"
-      ? "바꾸기 전 소리를 들려주고 있어요."
+    ? snap.making
+      ? "새로 만들고 있어요. 몇 초면 돼요."
+      : "만들어 둔 소리를 찾고 있어요."
+    : !active
+      ? "듣기를 누르면 맛보기를 들려줘요."
       : own
-        ? "들을 글의 첫 문장으로 들려주고 있어요."
-        : adjusted
-          ? "바꾼 대로 만든 맛보기예요."
-          : "미리 만든 맛보기예요. 바로 들려요.";
+        ? "들을 글의 첫 문장이에요."
+        : cmp === "before"
+          ? "바꾸기 전 소리예요."
+          : "만들어 둔 소리예요. 다시 들어도 횟수는 안 빠져요.";
+  const makeSample = missing ? (
+    <MakeSample block={props.block} leftToday={props.leftToday} onMake={() => void sample.make(targetRecipe, targetText)} />
+  ) : null;
 
   const pill = (on: boolean) => (on ? "ls-pill is-on" : "ls-pill");
 
@@ -196,7 +210,8 @@ export function VoicePicker(props: {
     <button
       type="button"
       className={size === "big" ? "ls-play" : "ls-play is-small"}
-      aria-label={busy ? "만드는 중" : playing ? "멈추기" : "듣기"}
+      disabled={missing}
+      aria-label={busy ? "준비하는 중" : playing ? "멈추기" : "듣기"}
       onClick={() => {
         if (!busy) sample.toggle(targetRecipe, targetText);
       }}
@@ -273,11 +288,12 @@ export function VoicePicker(props: {
         </span>
         <span className="ls-hint">{active && snap.duration > 0 ? `${clock(snap.position)} / ${clock(snap.duration)}` : "0:00"}</span>
       </div>
+      {makeSample}
       <div className="ls-sample-status">
-        <span role="status">{status}</span>
-        {sentence ? (
-          <button type="button" className="ls-link" onClick={() => hear(recipe, { own: true })}>
-            내 글로 들어 보기
+        <span role="status">{missing || (active && snap.error) ? "" : status}</span>
+        {sentence && !busy ? (
+          <button type="button" className="ls-link" disabled={props.block !== null && !sample.has(recipe, sentence)} onClick={hearOwn}>
+            {sample.has(recipe, sentence) ? "내 글로 듣기" : "내 글로 듣기 (1번 빠짐)"}
           </button>
         ) : null}
       </div>
@@ -306,25 +322,20 @@ export function VoicePicker(props: {
           처음대로
         </button>
       </div>
-      <p className="ls-hint ls-pc">누를 때마다 바꾼 대로 새로 만들어 들려줘요. 몇 초 걸려요.</p>
-      {ADJUSTMENTS.map((row, index) => {
-        const value = recipe.adj[index] ?? 0;
-        const word = row.words[value + 2] ?? "그대로";
+      <p className="ls-hint">고르기만 해서는 횟수가 안 빠져요.</p>
+      {ADJUST_SHOWN.map((index) => {
+        const row = ADJUSTMENTS[index];
         return (
           <div key={row.name} className="ls-adjust-row" role="group" aria-label={row.name}>
-            <span className="ls-adjust-name ls-pc">{row.name}</span>
-            <button type="button" className="ls-step" aria-disabled={value <= -2} onClick={() => adjust(index, -1)}>
-              {narrow && index === 3 ? `쉼 ${row.down.replace("더 ", "")}` : row.down}
-            </button>
-            <span className={value ? "ls-adjust-value is-on" : "ls-adjust-value"}>{value || !narrow ? word : `${row.name} 그대로`}</span>
-            <button type="button" className="ls-step" aria-disabled={value >= 2} onClick={() => adjust(index, 1)}>
-              {narrow && index === 3 ? `쉼 ${row.up.replace("더 ", "")}` : row.up}
-            </button>
+            <span className="ls-adjust-name">{row.name}</span>
+            {ADJUST_STEPS.map((value) => (
+              <button key={value} type="button" className={pill(recipe.adj[index] === value)} aria-pressed={recipe.adj[index] === value} onClick={() => adjust(index, value)}>
+                {row.words[value + 2]}
+              </button>
+            ))}
           </div>
         );
       })}
-      <p className="ls-hint ls-mo">누를 때마다 새로 만들어 들려줘요. 몇 초 걸려요.</p>
-      {props.block ? <p className="ls-hint">{limitText(props.block)?.title} 바꾼 맛보기는 새로 만들 수 없어요.</p> : null}
     </div>
   );
 
@@ -385,9 +396,9 @@ export function VoicePicker(props: {
               <>
                 {chooseSection}
                 <div className="ls-group">
-                  <p className="ls-hint">들어 보고 '더 낮게', '더 따뜻하게'처럼 조금씩 바꿀 수 있어요.</p>
+                  <p className="ls-hint">들어 보고 높이·발음·쉼을 바꿀 수 있어요.</p>
                   <button type="button" className="ls-pill is-strong" onClick={() => setStep("adjust")}>
-                    조금씩 바꿔 듣기
+                    높이·발음·쉼 바꾸기
                   </button>
                 </div>
               </>
@@ -405,9 +416,10 @@ export function VoicePicker(props: {
                   {playButton("small")}
                   <span className="ls-voice-text">
                     <span className="ls-mini-name">{savedRow ? savedRow.name : meta}</span>
-                    <span className="ls-hint">{busy ? "만드는 중 · 몇 초면 돼요" : adjusted ? "바꾼 대로 만든 맛보기" : "미리 만든 맛보기 · 바로 들려요"}</span>
+                    {missing || (active && snap.error) ? null : <span className="ls-hint">{status}</span>}
                   </span>
                 </div>
+                {makeSample}
                 {active && snap.error ? <SampleError code={snap.error} /> : null}
                 <button type="button" className="ls-listen" onClick={use}>
                   {useLabel}
@@ -440,7 +452,7 @@ export function VoicePicker(props: {
             <h2 id="picker-title" className="ls-modal-title">
               목소리 고르기
             </h2>
-            <p className="ls-hint">누르면 바로 들려요. 들어 보며 고르고, 조금씩 바꿔 봐요.</p>
+            <p className="ls-hint">만들어 둔 소리는 바로 들려요. 없으면 '만들어 듣기'를 누를 때만 만들어요.</p>
           </div>
           <button type="button" className="ls-icon-btn" aria-label="닫기" onClick={props.onClose}>
             <CloseIcon />

@@ -305,6 +305,7 @@ export function App() {
           initial={voice}
           saved={saved}
           block={blockOf(me)}
+          leftToday={me.remainingToday}
           ownText={text}
           sample={sample}
           onClose={() => {

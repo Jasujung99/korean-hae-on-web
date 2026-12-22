@@ -338,6 +338,8 @@ export function createListenApp(deps: ListenDeps) {
         });
       }
     }
+    // 만들어 둔 소리만 찾는 요청(단추로 고르기만 할 때). 없으면 만들지 않고 알려 준다.
+    if (body?.stored === true) return c.body(null, 204);
     if (!limitGenerate(invite.id)) return c.json({ error: "busy" }, 429);
     const taken = await hold(c, invite, countChars(text));
     if (!taken.ok) return taken.response;

@@ -3,7 +3,7 @@ import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { countChars, cutToChars, minutesFor, REQUEST_MAX_CHARS, splitParts } from "../../shared/text.ts";
 import { DEFAULT_RECIPE, describeRecipe, recipeKey, type SavedVoice } from "../../shared/voices.ts";
 import type { ApiErrorCode, MeView } from "../api.ts";
-import { blockOf, limitText } from "../limits.ts";
+import { blockOf, limitText, type LimitCode } from "../limits.ts";
 import type { Voice } from "../App.tsx";
 import { sampleKeyOf, type SamplePlayer } from "../sample.ts";
 import { Header } from "./Header.tsx";
@@ -43,6 +43,7 @@ export function HomeScreen(props: {
   const mine = snap.key === sampleKeyOf(voice.recipe, null);
   const busy = mine && snap.busy;
   const playing = mine && !snap.busy && snap.playing;
+  const missing = mine && snap.missing;
 
   const paste = async () => {
     setPasteNote(null);
@@ -119,7 +120,8 @@ export function HomeScreen(props: {
             <button
               type="button"
               className="ls-play is-small"
-              aria-label={`${props.voiceName} 맛보기 ${busy ? "만드는 중" : playing ? "멈추기" : "듣기"}`}
+              disabled={missing}
+              aria-label={`${props.voiceName} 맛보기 ${busy ? "준비하는 중" : playing ? "멈추기" : "듣기"}`}
               onClick={() => sample.toggle(voice.recipe, null)}
             >
               {busy ? <Spinner /> : playing ? <PauseIcon /> : <PlayIcon />}
@@ -135,6 +137,7 @@ export function HomeScreen(props: {
             </button>
           </div>
           {mine && snap.error ? <SampleError code={snap.error} /> : null}
+          {missing ? <MakeSample block={blockOf(me)} leftToday={me.remainingToday} onMake={() => void sample.make(voice.recipe, null)} /> : null}
 
           {me.voices.length > 0 ? (
             <div className="ls-mine">
@@ -215,6 +218,25 @@ export function HomeScreen(props: {
           </div>
         </aside>
       </main>
+    </div>
+  );
+}
+
+/** 아직 만들지 않은 맛보기: 횟수가 빠진다고 알리고, 이 단추를 누를 때만 만든다. */
+export function MakeSample(props: { block: LimitCode | null; leftToday: number; onMake: () => void }) {
+  const limit = limitText(props.block);
+  return (
+    <div className="ls-make" role="status">
+      <p className="ls-hint">
+        {limit
+          ? `아직 만들지 않은 소리예요. ${limit.title} 새 소리는 만들 수 없어요.`
+          : `아직 만들지 않은 소리예요. 만들면 오늘 남은 ${number(props.leftToday)}번에서 1번 빠져요.`}
+      </p>
+      {limit ? null : (
+        <button type="button" className="ls-btn is-outline" onClick={props.onMake}>
+          만들어 듣기
+        </button>
+      )}
     </div>
   );
 }

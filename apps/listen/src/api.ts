@@ -128,6 +128,11 @@ export const api = {
     const response = await post("/api/sample", text ? { recipe, text } : { recipe }, signal);
     return { blob: await response.blob(), left: leftOf(response) };
   },
+  /** 만들어 둔 맛보기 문장 소리. 없으면 null(새로 만들지 않아 횟수를 쓰지 않는다) */
+  async storedSample(recipe: Recipe, signal?: AbortSignal): Promise<Blob | null> {
+    const response = await post("/api/sample", { recipe, stored: true }, signal);
+    return response.status === 204 ? null : response.blob();
+  },
   /** 글을 작업 내역에 저장하고 번호를 받는다. */
   async createWork(text: string, recipe: Recipe): Promise<string> {
     return ((await (await post("/api/works", { text, recipe })).json()) as { work: { id: string } }).work.id;
