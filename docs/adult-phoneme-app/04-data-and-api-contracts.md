@@ -10,7 +10,7 @@
 |---|---|
 | `phoneme_learners` | 고정 UUID, 별칭, 반/그룹 ID, 선택 모어·주사용 언어, 상태, 생성일. 초대 토큰과 분리 |
 | `phoneme_teacher_assignments` | Supabase `auth.users.id`와 학습자/반 배정. 성인 역할·배정으로 조회 범위를 정함 |
-| `phoneme_invitations` | learner ID, token hash, 발급 교사, 만료·소비·폐기 시각, claim 멱등 키 참조 |
+| `phoneme_invitations` | learner ID, token hash, 발급 교사, 만료(비어 있으면 끊을 때까지)·처음 연 시각·폐기 시각, 처음 연 claim 멱등 키 참조 |
 | `phoneme_device_sessions` | learner ID, opaque token hash, 만료·폐기·마지막 사용. 원문 토큰은 저장하지 않음 |
 | `phoneme_source_entries` | 원본 커밋·해시·inventory/entry/lexeme 키와 읽기 전용 원본 스냅샷 |
 | `phoneme_lexeme_versions` | 의미 ID, 성인용 뜻·예문, 출처·이용 조건, 수정 사유, 검수 상태·이력 |
@@ -25,12 +25,12 @@
 
 ## 필수 유일성과 동시성
 
-- 초대 token hash는 유일하다. 만료·폐기·미소비 조건을 확인한 상태 갱신과 기기 세션 생성은 한 트랜잭션이다.
-- 성공 claim 응답을 잃고 같은 멱등 키로 재시도한 경우 기존 결과를 안전하게 복구한다. 이미 소비된 링크가 다른 기기를 새로 연결하게 해서는 안 된다. 짧은 claim 재시도 창과 기기 요청 비밀값 등 구체 방식은 구현 ADR에서 고정한다.
+- 초대 token hash는 유일하다. 만료·폐기 조건 확인과 기기 세션 생성은 한 트랜잭션이다. 끊을 때는 초대를 먼저 폐기하고 기기를 끊어, 그사이 들어온 연결도 함께 끊는다.
+- 성공 claim 응답을 잃고 같은 멱등 키로 재시도한 경우 기존 결과를 안전하게 복구한다. 멱등 키가 다르면 다른 기기로 보고 새 세션을 만든다(2026-12-23부터 링크는 일회용이 아니다).
 - 동일 학습자/클라이언트 이벤트 ID는 한 번만 저장한다. 같은 멱등 키로 다른 내용을 보내면 충돌 오류다.
 - 첫 제출은 learner+학습 회기+문항 제시 ID 기준으로 하나다. 같은 문항 판이 복습에서 다시 나올 수 있으므로 `item_version_id`만으로 유일성을 정하지 않는다.
 - 별칭은 로그인 키나 유일 식별자로 쓰지 않는다. 동일 별칭의 서로 다른 학습자를 허용하되 교사 목록에서 구별한다.
-- 교사의 재발급은 이전 미사용 초대를 폐기하고 같은 learner ID에 새 초대를 만든다. 응답을 이동하거나 새 learner를 만들지 않는다.
+- 교사의 재발급은 같은 learner ID에 새 초대를 만들고 이전 초대와 기기 세션을 모두 끊는다. 응답을 이동하거나 새 learner를 만들지 않는다.
 
 ## API 구분
 
@@ -45,9 +45,8 @@ Supabase Auth 인증과 성인 교사 역할·배정을 서버에서 검사한�
 | `POST /api/teacher/learners` | 별칭·반으로 학습자 등록. 담당 교사 배정을 같은 작업에서 생성 |
 | `GET /api/teacher/learners` | 담당 학습자 요약. 초대 상태·최근 학습·관찰 신호 |
 | `POST /api/teacher/learners/:id/invitations` | 최초 발급/재발급. 토큰 원문은 이 응답에서만 반환 |
-| `POST /api/teacher/invitations/:id/revoke` | 초대 폐기 |
+| `POST /api/teacher/learners/:id/sori/revoke` | 소리 앱 끊기. 초대와 기기 세션을 모두 폐기, 이력 유지 |
 | `GET /api/teacher/learners/:id/observation` | 허용 기간·과제·위치·모음 맥락의 관찰 기록 |
-| `POST /api/teacher/device-sessions/:id/revoke` | 지정 기기 해제. 이력 유지 |
 
 서버가 RLS를 우회하는 키를 쓰는 경우에도 요청별 권한 검사와 쿼리 범위 제한을 반드시 수행한다. 클라이언트가 보내는 teacher ID를 권한의 근거로 사용하지 않는다.
 
@@ -55,10 +54,10 @@ Supabase Auth 인증과 성인 교사 역할·배정을 서버에서 검사한�
 
 | 메서드·경로 | 역할 |
 |---|---|
-| `POST /api/invitations/inspect` | 토큰 유효성·최소 별칭 확인. 상태를 소비하지 않는 읽기 작업. 요청 본문 로그에서 토큰 제외 |
-| `POST /api/invitations/claim` | 명시적 시작 버튼. token+멱등 키를 검증해 한 번 소비하고 HttpOnly 기기 쿠키 발급 |
+| `POST /api/invitations/inspect` | 토큰 유효성·최소 별칭 확인. 이 브라우저가 이미 연결됐는지도 알려 준다. 상태를 바꾸지 않는 읽기 작업. 요청 본문 로그에서 토큰 제외 |
+| `POST /api/invitations/claim` | 명시적 시작 버튼. token+멱등 키를 검증해 새 기기 세션을 만들고 HttpOnly 기기 쿠키 발급 |
 
-브라우저 페이지 GET·헤더 미리보기·inspect는 소비 조건이 아니다. inspect/claim은 속도 제한과 크기 제한을 두고, 무효/만료/소비/폐기는 학습자에게 불필요한 개인정보 없이 안내한다.
+브라우저 페이지 GET·헤더 미리보기·inspect는 기기를 연결하지 않는다. inspect/claim은 속도 제한과 크기 제한을 두고, 무효/만료/폐기는 학습자에게 불필요한 개인정보 없이 안내한다.
 
 ### 학습자 API
 

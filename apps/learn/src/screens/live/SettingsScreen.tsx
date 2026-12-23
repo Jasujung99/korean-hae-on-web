@@ -38,7 +38,7 @@ export function SettingsScreen() {
   };
 
   const leave = async () => {
-    if (!window.confirm("이 기기에서 나갈까요? 학습 기록은 그대로 남고, 다시 들어오려면 선생님에게 새 링크를 받아야 해요.")) return;
+    if (!window.confirm("이 기기에서 나갈까요? 학습 기록은 그대로 남고, 받은 링크로 다시 들어올 수 있어요. 함께 쓰는 컴퓨터라면 브라우저 방문 기록도 지워 주세요.")) return;
     setLeaving(true);
     try {
       await flushEvents();
@@ -147,7 +147,7 @@ export function SettingsScreen() {
           <div className="set-row set-leave">
             <div>
               <p className="set-row-label">이 기기에서 나가기</p>
-              <p className="small">기록은 지워지지 않아요. 다시 들어오려면 새 링크가 필요해요.</p>
+              <p className="small">기록은 지워지지 않아요. 받은 링크로 다시 들어올 수 있어요. 함께 쓰는 컴퓨터라면 브라우저 방문 기록도 지워 주세요.</p>
             </div>
             <button type="button" className="set-leave-btn" aria-label="이 기기에서 나가기" disabled={leaving} onClick={() => void leave()}>
               {leaving ? "나가는 중…" : "나가기"}

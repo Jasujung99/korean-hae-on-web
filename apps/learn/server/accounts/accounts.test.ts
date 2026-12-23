@@ -21,13 +21,13 @@ async function json<T>(response: Response | Promise<Response>): Promise<T> {
 }
 
 describe("personal invitations", () => {
-  it("does not consume an invitation when it is inspected", async () => {
+  it("does not connect anything when an invitation is inspected", async () => {
     const k = await kit();
     const id = await k.addLearner("알렉세이");
     const token = await k.invite(id);
     for (let round = 0; round < 3; round += 1) {
       const view = await json<{ status: string; nickname: string }>(k.postJson(k.client(null), "/api/invitations/inspect", { token }));
-      expect(view).toMatchObject({ status: "ok", nickname: "알렉세이" });
+      expect(view).toMatchObject({ status: "ok", nickname: "알렉세이", connected: false });
     }
     const list = await json<{ learners: Array<{ invite: { status: string }; devices: number }> }>(k.teacher.request("/api/teacher/learners"));
     expect(list.learners[0]).toMatchObject({ invite: { status: "open" }, devices: 0 });
@@ -35,7 +35,7 @@ describe("personal invitations", () => {
     expect((await k.client(null).request(`/api/join?token=${token}`)).status).toBe(404);
   });
 
-  it("connects one device once, and replays the same answer when the same click is retried", async () => {
+  it("connects several devices with one link, and replays the same answer when the same click is retried", async () => {
     const k = await kit();
     const id = await k.addLearner("마리아");
     const token = await k.invite(id);
@@ -52,30 +52,107 @@ describe("personal invitations", () => {
     expect(retry.cookie).toBe(first.cookie);
 
     const second = await k.claim(token, crypto.randomUUID());
-    expect(second.response.status).toBe(410);
-    expect(await second.response.json()).toMatchObject({ status: "used" });
-    expect(second.cookie).toBeNull();
+    expect(second.response.status).toBe(200);
+    expect(second.cookie).not.toBe(first.cookie);
+    expect((await first.app.request("/api/me")).status).toBe(200);
+    expect(await json(second.app.request("/api/me"))).toMatchObject({ learner: { id } });
 
-    const inspect = await json<{ status: string; nickname: string | null }>(k.postJson(k.client(null), "/api/invitations/inspect", { token }));
-    expect(inspect).toEqual({ status: "used", nickname: null, dictLanguages: null });
+    // 이미 연결된 기기에서는 연결됐다고, 새 기기에서는 아니라고 알려 준다.
+    const inspect = (app: TestApp) => json(k.postJson(app, "/api/invitations/inspect", { token }));
+    expect(await inspect(second.app)).toEqual({ status: "ok", nickname: "마리아", dictLanguages: ["ru"], connected: true });
+    expect(await inspect(k.client(null))).toMatchObject({ status: "ok", connected: false });
+    const other = await k.addConnectedLearner("다른 사람");
+    expect(await inspect(other.app)).toMatchObject({ status: "ok", nickname: "마리아", connected: false });
   });
 
-  it("lets only one of two simultaneous claims connect", async () => {
+  it("does not pile up connections when one browser opens the same link again", async () => {
     const k = await kit();
-    const token = await k.invite(await k.addLearner("동시"));
-    const results = await Promise.all([k.claim(token, crypto.randomUUID()), k.claim(token, crypto.randomUUID())]);
-    expect(results.map((row) => row.response.status).sort()).toEqual([200, 410]);
+    const id = await k.addLearner("다시 열기");
+    const token = await k.invite(id);
+    const first = await k.claim(token);
+    const again = await k.claim(token, crypto.randomUUID(), first.app);
+    expect((await first.app.request("/api/me")).status).toBe(401);
+    expect((await again.app.request("/api/me")).status).toBe(200);
+    const list = await json<{ learners: Array<{ devices: number }> }>(k.teacher.request("/api/teacher/learners"));
+    expect(list.learners[0]?.devices).toBe(1);
   });
 
-  it("rejects expired, revoked, and unknown invitations", async () => {
+  it("keeps a device for 180 days, after which the same link connects it again", async () => {
+    let clock = Date.parse("2026-12-23T00:00:00.000Z");
+    const day = 24 * 60 * 60_000;
+    const k = await kit(() => new Date(clock));
+    const token = await k.invite(await k.addLearner("오래"));
+    const device = await k.claim(token);
+    expect(device.response.headers.get("set-cookie")).toMatch(/Max-Age=15552000/);
+    clock += 179 * day;
+    expect((await device.app.request("/api/me")).status).toBe(200);
+    clock += 2 * day;
+    expect((await device.app.request("/api/me")).status).toBe(401);
+    expect((await k.claim(token)).response.status).toBe(200);
+  });
+
+  it("counts only devices used in the last 30 days", async () => {
+    let clock = Date.parse("2026-12-23T00:00:00.000Z");
+    const day = 24 * 60 * 60_000;
+    const k = await kit(() => new Date(clock));
+    const token = await k.invite(await k.addLearner("기기 수"));
+    const used = await k.claim(token);
+    await k.claim(token);
+    const devices = async () => {
+      const teacher = await k.loginAs("teacher@example.test", "correct horse");
+      return (await json<{ learners: Array<{ devices: number }> }>(teacher.request("/api/teacher/learners"))).learners[0]?.devices;
+    };
+    expect(await devices()).toBe(2);
+    clock += 20 * day;
+    expect((await used.app.request("/api/me")).status).toBe(200);
+    clock += 20 * day;
+    expect(await devices()).toBe(1);
+  });
+
+  it("does not bring an old 72-hour link back to life", async () => {
+    const k = await kit();
+    const id = await k.addLearner("옛 링크");
+    const token = await k.invite(id);
+    const [row] = await k.repo.invitations([id]);
+    row!.consumedAt = "2026-11-18T01:00:00.000Z";
+    row!.expiresAt = "2026-11-21T00:00:00.000Z";
+    const late = await k.claim(token);
+    expect(late.response.status).toBe(410);
+    expect(await late.response.json()).toMatchObject({ status: "expired" });
+    expect(await json(k.postJson(k.client(null), "/api/invitations/inspect", { token }))).toEqual({
+      status: "expired",
+      nickname: null,
+      dictLanguages: null,
+      connected: false,
+    });
+  });
+
+  it("keeps a used 72-hour link single-use even before its 72 hours pass", async () => {
+    const k = await kit();
+    const id = await k.addLearner("사흘 안");
+    const token = await k.invite(id);
+    const [row] = await k.repo.invitations([id]);
+    row!.expiresAt = new Date(Date.now() + 60 * 60_000).toISOString();
+    const key = crypto.randomUUID();
+    const first = await k.claim(token, key);
+    expect(first.response.status).toBe(200);
+    // 같은 누름의 재시도는 되고, 다른 기기는 안 된다. 이미 연결된 기기는 그대로다.
+    expect((await k.claim(token, key)).cookie).toBe(first.cookie);
+    expect(await (await k.claim(token)).response.json()).toMatchObject({ status: "expired" });
+    expect(await json(k.postJson(k.client(null), "/api/invitations/inspect", { token }))).toMatchObject({ status: "expired" });
+    expect((await first.app.request("/api/me")).status).toBe(200);
+    const list = await json<{ learners: unknown[] }>(k.teacher.request("/api/teacher/learners"));
+    expect(list.learners[0]).toMatchObject({ devices: 1, invite: { status: "expired" } });
+  });
+
+  it("keeps a link open for months, and rejects revoked and unknown invitations", async () => {
     let clock = Date.parse("2026-11-18T00:00:00.000Z");
     const k = await kit(() => new Date(clock));
     const id = await k.addLearner("기간");
     const old = await k.invite(id);
-    clock += 73 * 60 * 60_000;
-    expect((await k.claim(old)).response.status).toBe(410);
-    expect(await json(k.postJson(k.client(null), "/api/invitations/inspect", { token: old }))).toMatchObject({ status: "expired" });
-    // 교사 세션(12시간)도 끝났다.
+    clock += 300 * 24 * 60 * 60_000;
+    expect((await k.claim(old)).response.status).toBe(200);
+    // 교사 세션(12시간)은 끝났다.
     expect((await k.teacher.request("/api/teacher/learners")).status).toBe(401);
     const teacher = await k.loginAs("teacher@example.test", "correct horse");
     const issue = async () => {
@@ -94,20 +171,35 @@ describe("personal invitations", () => {
     expect((await k.postJson(k.client(null), "/api/invitations/claim", { token: "x", claimKey: "short" })).status).toBe(400);
   });
 
-  it("keeps the same learner and history when the teacher issues a new link for a new device", async () => {
+  it("cuts the old link and its devices when the teacher issues a new link, and keeps the history", async () => {
     const k = await kit();
     const id = await k.addLearner("이어하기");
-    const phone = await k.claim(await k.invite(id));
+    const oldLink = await k.invite(id);
+    const phone = await k.claim(oldLink);
     const started = await json<{ session: SessionView }>(k.postJson(phone.app, "/api/learn/sessions", { itemKind: "pseudo" }));
 
     const laptop = await k.claim(await k.invite(id));
     const current = await json<{ session: SessionView | null }>(laptop.app.request("/api/learn/sessions/current"));
     expect(current.session?.sessionId).toBe(started.session.sessionId);
-    expect((await phone.app.request("/api/me")).status).toBe(200);
+    // 이미 연 예전 링크로도, 예전 기기로도 다시 들어올 수 없다.
+    expect((await phone.app.request("/api/me")).status).toBe(401);
+    expect(await (await k.claim(oldLink)).response.json()).toMatchObject({ status: "revoked" });
 
-    const list = await json<{ learners: Array<{ id: string; devices: number }> }>(k.teacher.request("/api/teacher/learners"));
+    const list = await json<{ learners: Array<{ id: string; devices: number; invite: { status: string } }> }>(k.teacher.request("/api/teacher/learners"));
     expect(list.learners).toHaveLength(1);
-    expect(list.learners[0]).toMatchObject({ id, devices: 2 });
+    expect(list.learners[0]).toMatchObject({ id, devices: 1, invite: { status: "used" } });
+  });
+
+  it("keeps the working link and devices when a new link cannot be saved", async () => {
+    const k = await kit();
+    const a = await k.addConnectedLearner("실패");
+    const create = k.repo.createInvitation;
+    k.repo.createInvitation = async () => {
+      throw new Error("db down");
+    };
+    expect((await k.postJson(k.teacher, `/api/teacher/learners/${a.id}/invitations`, {})).status).toBe(500);
+    k.repo.createInvitation = create;
+    expect((await a.app.request("/api/me")).status).toBe(200);
   });
 
   it("asks for the dictionary language at the first visit and keeps settings on the learner", async () => {
@@ -120,7 +212,7 @@ describe("personal invitations", () => {
     expect(await json(app.request("/api/me"))).toMatchObject({ settings: { dictLanguages: ["en"], style: "canvas" } });
 
     expect(await json(k.postJson(app, "/api/me/settings", { style: "proto" }))).toMatchObject({ settings: { style: "proto" } });
-    const other = await k.claim(await k.invite(id));
+    const other = await k.claim(token);
     expect(await json(other.app.request("/api/me"))).toMatchObject({ settings: { dictLanguages: ["en"], style: "proto" } });
     expect((await k.postJson(app, "/api/me/settings", { dictLanguages: ["vi"] })).status).toBe(400);
   });
@@ -144,7 +236,7 @@ describe("dictionary languages (1~2)", () => {
     expect(list.learners[0]).toMatchObject({ id, dictLanguages: ["en", "es"], summary: { languages: "모어 미기록 · 사전 English · Español" } });
     const token = await k.invite(id);
     const inspect = await json(k.postJson(k.client(null), "/api/invitations/inspect", { token }));
-    expect(inspect).toEqual({ status: "ok", nickname: "두 언어", dictLanguages: ["en", "es"] });
+    expect(inspect).toEqual({ status: "ok", nickname: "두 언어", dictLanguages: ["en", "es"], connected: false });
     const claimed = await k.postJson(k.client(null), "/api/invitations/claim", { token, claimKey: crypto.randomUUID(), dictLanguages: ["en", "es"] });
     const app = k.client(`${DEVICE_COOKIE}=${cookieFrom(claimed, DEVICE_COOKIE)}`);
     expect(await json(app.request("/api/me"))).toMatchObject({ settings: { dictLanguages: ["en", "es"] } });
@@ -173,9 +265,9 @@ describe("dictionary languages (1~2)", () => {
       const claim = await k.postJson(k.client(null), "/api/invitations/claim", { token, claimKey: crypto.randomUUID(), dictLanguages: bad });
       expect(claim.status).toBe(400);
     }
-    // 틀린 값으로는 초대가 소비되지 않고, 학습자도 늘지 않는다.
-    expect(await json(k.postJson(k.client(null), "/api/invitations/inspect", { token }))).toMatchObject({ status: "ok" });
-    const list = await json<{ learners: Array<{ dictLanguages: string[] }> }>(k.teacher.request("/api/teacher/learners"));
+    // 틀린 값으로는 기기가 연결되지 않고, 학습자도 늘지 않는다.
+    const list = await json<{ learners: Array<{ id: string; devices: number; dictLanguages: string[] }> }>(k.teacher.request("/api/teacher/learners"));
+    expect(list.learners.find((row) => row.id === id)?.devices).toBe(0);
     expect(list.learners.map((row) => row.dictLanguages)).toEqual([["ru"], ["ru"]]);
   });
 
@@ -249,7 +341,7 @@ describe("device sessions", () => {
     expect((await k.repo.events(a.id)).length).toBe(1);
   });
 
-  it("ends a device session when the learner leaves or the teacher disconnects devices", async () => {
+  it("ends a device session when the learner leaves or the teacher cuts the sori app", async () => {
     const k = await kit();
     const a = await k.addConnectedLearner("나가기");
     const left = await k.postJson(a.app, "/api/me/leave", {});
@@ -257,10 +349,24 @@ describe("device sessions", () => {
     expect(left.headers.get("set-cookie")).toMatch(new RegExp(`${DEVICE_COOKIE}=;`));
     expect((await a.app.request("/api/me")).status).toBe(401);
 
-    const b = await k.addConnectedLearner("해제");
-    const revoked = await json<{ revoked: number }>(k.postJson(k.teacher, `/api/teacher/learners/${b.id}/devices/revoke`, {}));
-    expect(revoked.revoked).toBe(1);
-    expect((await b.app.request("/api/learn/sessions/current")).status).toBe(401);
+    const id = await k.addLearner("해제");
+    const token = await k.invite(id);
+    const [phone, laptop] = [await k.claim(token), await k.claim(token)];
+    // 같은 사람의 해온 듣기 링크와 그 세대는 그대로여야 한다.
+    const listen = await json<{ id: string }>(k.postJson(k.teacher, "/api/teacher/listen-invites", { learnerId: id }));
+    const epoch = k.listen.epochOf(listen.id);
+    const cut = await json(k.postJson(k.teacher, `/api/teacher/learners/${id}/sori/revoke`, {}));
+    expect(cut).toEqual({ revokedInvitations: 1, revokedDevices: 2 });
+    for (const device of [phone, laptop]) expect((await device.app.request("/api/learn/sessions/current")).status).toBe(401);
+    expect(await (await k.claim(token)).response.json()).toMatchObject({ status: "revoked" });
+    const list = await json<{ learners: Array<{ id: string; devices: number; invite: { status: string } }> }>(k.teacher.request("/api/teacher/learners"));
+    expect(list.learners.find((row) => row.id === id)).toMatchObject({ devices: 0, invite: { status: "revoked" } });
+
+    // 새 링크로 다시 연결해도 듣기 링크는 건드리지 않는다.
+    expect((await k.claim(await k.invite(id))).response.status).toBe(200);
+    const invites = await json<{ invites: Array<{ id: string; status: string }> }>(k.teacher.request("/api/teacher/listen-invites"));
+    expect(invites.invites).toEqual([expect.objectContaining({ id: listen.id, status: "active" })]);
+    expect(k.listen.epochOf(listen.id)).toBe(epoch);
   });
 
   it("connects one learner per browser and ends the previous connection when another invite is used", async () => {
@@ -284,6 +390,48 @@ describe("device sessions", () => {
   });
 });
 
+describe("invitations in the Supabase repo", () => {
+  const learnerId = "00000000-0000-4000-8000-000000000001";
+  const recorded = (answer: unknown[] = []) => {
+    const calls: Array<{ method: string; url: string; body: Record<string, unknown> | null }> = [];
+    const fetcher = (async (url: string, init: RequestInit = {}) => {
+      const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
+      calls.push({ method: init.method ?? "GET", url: decodeURIComponent(String(url)), body });
+      return new Response(JSON.stringify(answer), { status: 200 });
+    }) as unknown as typeof fetch;
+    return { calls, repo: createSupabaseRepo({ url: "http://db.test", secretKey: "k" }, fetcher) };
+  };
+
+  it("makes a new link and cuts the sori app in one database call each, so half of it can never happen", async () => {
+    const issue = recorded();
+    await issue.repo.createInvitation(learnerId, "t", "hash");
+    expect(issue.calls).toEqual([
+      { method: "POST", url: "http://db.test/rest/v1/rpc/phoneme_issue_invitation", body: { p_learner_id: learnerId, p_teacher_id: "t", p_token_hash: "hash" } },
+    ]);
+    const cut = recorded([{ revoked_invitations: 1, revoked_devices: 2 }]);
+    expect(await cut.repo.cutSori(learnerId)).toEqual({ revokedInvitations: 1, revokedDevices: 2 });
+    expect(cut.calls).toEqual([{ method: "POST", url: "http://db.test/rest/v1/rpc/phoneme_cut_sori", body: { p_learner_id: learnerId } }]);
+  });
+
+  it("maps a claim to the database function and back", async () => {
+    const { calls, repo } = recorded([{ status: "claimed", learner_id: learnerId, device_session_id: "d" }]);
+    const input = { tokenHash: "a", claimKeyHash: "b", sessionHash: "c", sessionExpiresAt: "2027-06-21T00:00:00.000Z", deviceLabel: "iOS · Safari" };
+    expect(await repo.claim(input)).toEqual({ status: "claimed", learnerId });
+    expect(calls[0]).toMatchObject({
+      url: "http://db.test/rest/v1/rpc/phoneme_claim_invitation",
+      body: { p_token_hash: "a", p_claim_key_hash: "b", p_session_hash: "c", p_session_expires: input.sessionExpiresAt, p_device_label: "iOS · Safari" },
+    });
+  });
+
+  it("counts a device by when it was last used, or connected if it was never reopened", async () => {
+    const { calls, repo } = recorded();
+    await repo.recentDeviceCounts([learnerId], "2026-11-23T00:00:00.000Z");
+    expect(calls[0]!.url).toContain(
+      "or=(last_seen_at.gt.2026-11-23T00:00:00.000Z,and(last_seen_at.is.null,created_at.gt.2026-11-23T00:00:00.000Z))",
+    );
+  });
+});
+
 describe("teacher access", () => {
   it("lets in only teachers with the right password", async () => {
     const k = await kit();
@@ -302,13 +450,14 @@ describe("teacher access", () => {
     expect((await k.postJson(a.app, `/api/teacher/learners/${a.id}/invitations`, {})).status).toBe(401);
     const other: TestApp = await k.otherTeacher();
     expect((await k.postJson(other, `/api/teacher/learners/${a.id}/invitations`, {})).status).toBe(404);
-    expect((await k.postJson(other, `/api/teacher/learners/${a.id}/devices/revoke`, {})).status).toBe(404);
+    expect((await k.postJson(other, `/api/teacher/learners/${a.id}/sori/revoke`, {})).status).toBe(404);
+    expect((await a.app.request("/api/me")).status).toBe(200);
   });
 
   it("returns the invitation link once and never lists the raw token", async () => {
     const k = await kit();
     const id = await k.addLearner("링크");
-    const issued = await json<{ url: string; expiresAt: string }>(k.postJson(k.teacher, `/api/teacher/learners/${id}/invitations`, {}));
+    const issued = await json<{ url: string }>(k.postJson(k.teacher, `/api/teacher/learners/${id}/invitations`, {}));
     expect(issued.url).toMatch(/^http:\/\/127\.0\.0\.1:4174\/join#token=[A-Za-z0-9_-]{40,}$/);
     const token = new URL(issued.url).hash.replace("#token=", "");
     const list = await (await k.teacher.request("/api/teacher/learners")).text();
@@ -336,10 +485,12 @@ describe("learner lifecycle", () => {
 
   it("archives a learner: open links stop working, connected devices are blocked, and records stay", async () => {
     const k = await kit();
-    const a = await k.addConnectedLearner("종료");
+    const id = await k.addLearner("종료");
+    // 이미 연 링크도 종료하면 막혀야 한다.
+    const opened = await k.invite(id);
+    const a = { id, app: (await k.claim(opened)).app };
     await k.postJson(a.app, "/api/learn/sessions", { itemKind: "pseudo" });
     expect((await k.repo.events(a.id)).length).toBe(1);
-    const pending = await k.invite(a.id);
 
     const archived = await k.postJson(k.teacher, `/api/teacher/learners/${a.id}/archive`, {});
     expect(archived.status).toBe(200);
@@ -351,10 +502,13 @@ describe("learner lifecycle", () => {
     expect((await a.app.request("/api/learn/sessions/current")).status).toBe(401);
     expect((await k.postJson(a.app, "/api/learn/sessions", { itemKind: "pseudo" })).status).toBe(401);
 
-    const late = await k.claim(pending);
+    const late = await k.claim(opened);
     expect(late.response.status).toBe(410);
     expect(late.cookie).toBeNull();
-    expect(await json(k.postJson(k.client(null), "/api/invitations/inspect", { token: pending }))).toMatchObject({ status: "revoked" });
+    expect(await json(k.postJson(k.client(null), "/api/invitations/inspect", { token: opened }))).toMatchObject({ status: "revoked" });
+    await k.postJson(k.teacher, `/api/teacher/learners/${a.id}/reopen`, {});
+    expect((await k.claim(opened)).response.status).toBe(410);
+    await k.postJson(k.teacher, `/api/teacher/learners/${a.id}/archive`, {});
 
     expect((await k.repo.events(a.id)).length).toBe(1);
     const row = (await rows(k)).find((item) => item.id === a.id);

@@ -346,11 +346,14 @@ export type MeView = {
 };
 
 export type InviteInspectView = {
-  status: "ok" | "invalid" | "used" | "revoked" | "expired";
+  status: "ok" | "invalid" | "revoked" | "expired";
   nickname: string | null;
   dictLanguages: DictLanguage[] | null;
+  /** 이 브라우저가 이미 이 학습자로 연결돼 있는지. 그러면 시작 단추 없이 연습으로 간다. */
+  connected: boolean;
 };
 
+/** open = 아직 안 연 링크, used = 한 번 이상 연 링크(둘 다 끊을 때까지 쓴다). expired는 72시간짜리 옛 링크에만 있다. */
 export type InviteStatus = "none" | "open" | "expired" | "used" | "revoked";
 
 export type TeacherLearnerRow = {
@@ -366,6 +369,7 @@ export type TeacherLearnerRow = {
   /** 소리 앱을 쓰는 사람인지. false면 해온 듣기만 쓰는 사람(소리 앱 초대·기기·학습 기록이 없다). */
   usesSori: boolean;
   invite: { status: InviteStatus; expiresAt: string | null; createdAt: string | null };
+  /** 최근 30일 안에 쓴 기기 수 */
   devices: number;
   summary: LearnerSummary;
 };
@@ -375,7 +379,7 @@ export type TeacherNoteView = { id: string; body: string; createdAt: string; upd
 
 export type TeacherView = { teacher: { displayName: string }; inviteOrigin: string; learners: TeacherLearnerRow[] };
 
-export type InviteIssued = { url: string; expiresAt: string };
+export type InviteIssued = { url: string };
 
 export type ListenView = {
   frames: Array<{ lead: string; sounds: Array<{ key: string; text: string; audioRef: string | null }> }>;

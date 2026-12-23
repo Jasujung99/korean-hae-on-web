@@ -34,8 +34,8 @@ old-site, old-design-system, 루트 index.html을 현재 디자인 기준으로 
 design-preview 폴더는 학습 구성용 참조이며 디자인 서식의 기준이 아니야.
 
 학습자는 개인 초대로 첫 연결한 뒤 같은 공통 주소에서 이어가.
-이력은 고정 learner ID에 저장해. 초대는 일회용이며 명시적 시작 POST로만 소비해.
-메신저 미리보기 GET/inspect로 소비하지 마. 새 기기는 같은 learner에 재발급해.
+이력은 고정 learner ID에 저장해. 초대 링크는 끊을 때까지 여러 기기에서 쓰고, 명시적 시작 POST로만 기기를 연결해.
+메신저 미리보기 GET/inspect로 연결하지 마. 재발급하면 이전 링크와 기기를 모두 끊어.
 기기 세션은 서버에서 검증하고 HttpOnly 쿠키를 사용해.
 learn.haeonkorean.com은 제안 주소이므로 아직 DNS나 운영 주소를 바꾸지 마.
 
