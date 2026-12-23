@@ -305,6 +305,25 @@ describe("stage 1 shells", () => {
     expect(within(rows[4]!).getByRole("link")).toHaveAttribute("href", "/dictionary?stage=5");
   });
 
+  it("tells the learner when the teacher cuts the connection in the middle of a question", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValue(new Error("no sound here"));
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    const routes: Record<string, unknown> = {
+      "GET /api/me": { ...me, settings: { ...me.settings, style: "canvas" } },
+      "GET /api/learn/sessions/current": { session: previewSession },
+      "POST /api/learn/answers": unauthorized,
+    };
+    stubPreviewApi(routes);
+    renderAt("/practice", true);
+    fireEvent.click(await screen.findByRole("button", { name: "들려주기" }));
+    const piece = within(screen.getByRole("group", { name: "소리 조각 고르기" })).getAllByRole("button")[1]!;
+    await vi.waitFor(() => expect(piece).toBeEnabled());
+    routes["GET /api/me"] = unauthorized;
+    fireEvent.click(piece);
+    expect(await screen.findByRole("heading", { level: 2, name: "연결된 연습이 없어요." })).toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
   it("shows a device that is not connected the invitation guide instead of the quiz", async () => {
     stubPreviewApi({ "GET /api/me": unauthorized });
     renderAt("/practice", true);
@@ -415,6 +434,8 @@ describe("stage 1 shells", () => {
     expect(within(dict2).getAllByRole("button").map((button) => button.textContent)).toEqual(["없음", "English", "Español", "Français"]);
     expect(within(dict2).getByRole("button", { name: "없음" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "이 기기에서 나가기" })).toBeInTheDocument();
+    // 새 링크를 달라고 하면 다른 기기까지 끊기므로, 받은 링크로 다시 오라고 안내한다.
+    expect(screen.getByText(/받은 링크로 다시 들어올 수 있어요/)).toBeInTheDocument();
     expect(screen.queryByText(/브라우저 음성/)).not.toBeInTheDocument();
   });
 
@@ -1057,7 +1078,7 @@ describe("stage 1 shells", () => {
         ...teacherView,
         learners: [
           { ...row, invite: { status: "expired", expiresAt: "2026-12-20T00:00:00.000Z", createdAt: null }, devices: 2 },
-          { ...row, id: "learner-5", nickname: "끊은 사람", invite: { status: "revoked", expiresAt: null, createdAt: null }, devices: 0 },
+          { ...row, id: "learner-5", nickname: "끊은 사람", invite: { status: "revoked", expiresAt: null, createdAt: null }, devices: 0, summary: { ...row.summary, id: "learner-5" } },
         ],
       },
       "GET /api/teacher/listen-invites": noListen,

@@ -60,7 +60,7 @@ export type InvitationRow = {
   id: string;
   learnerId: string;
   createdAt: string;
-  /** 비어 있으면 끊을 때까지 쓰는 초대. 2026-12-23 전에 만든 초대에만 72시간 만료가 있다. */
+  /** 비어 있으면 끊을 때까지 쓰는 초대. 2026-12-23 전에 만든 초대에만 72시간 만료가 있고, 그런 초대는 한 번만 쓴다. */
   expiresAt: string | null;
   /** 처음 연 때. 그 뒤에도 다른 기기에서 계속 열 수 있다. */
   consumedAt: string | null;
@@ -104,11 +104,11 @@ export type AccountsRepo = {
   /** 같은 학습자의 메모만 고친다. 없으면 null. */
   updateNote(learnerId: string, noteId: string, body: string): Promise<LearnerNoteRow | null>;
 
-  /** 끊을 때까지 여러 기기에서 여는 초대를 만들고, 같은 학습자의 이전 초대를 모두(이미 연 것도) 폐기한다. */
-  createInvitation(learnerId: string, teacherId: string, tokenHash: string): Promise<InvitationRow>;
+  /** 끊을 때까지 여러 기기에서 여는 초대를 만들고, 같은 학습자의 이전 초대(이미 연 것도)와 기기를 모두 끊는다. 실패하면 아무것도 바뀌지 않는다. */
+  createInvitation(learnerId: string, teacherId: string, tokenHash: string): Promise<void>;
   invitations(learnerIds: string[]): Promise<InvitationRow[]>;
-  /** 이미 연 초대도 폐기한다. 그러지 않으면 끊은 뒤에도 같은 링크로 다시 들어올 수 있다. */
-  revokeInvitations(learnerId: string, exceptId?: string): Promise<number>;
+  /** 초대(이미 연 것도)와 기기를 한 번에 끊는다. 기기만 끊으면 살아 있는 링크로 다시 들어올 수 있다. */
+  cutSori(learnerId: string): Promise<{ revokedInvitations: number; revokedDevices: number }>;
   invitationByHash(tokenHash: string): Promise<InvitationRow | null>;
   claim(input: ClaimInput): Promise<{ status: ClaimStatus; learnerId: string | null }>;
 

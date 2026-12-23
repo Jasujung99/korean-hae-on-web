@@ -240,16 +240,11 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
       return rows[0] ? noteFrom(rows[0]) : null;
     },
     async createInvitation(learnerId, teacherId, tokenHash) {
-      // 새 초대를 먼저 넣는다. 넣다가 실패하면 지금 쓰는 링크는 그대로 남는다.
-      const rows = await call(
-        "POST",
-        "phoneme_invitations",
-        { learner_id: learnerId, created_by: teacherId, token_hash: tokenHash, expires_at: null },
-        "return=representation",
-      );
-      const created = invitationFrom(rows[0] as Row);
-      await this.revokeInvitations(learnerId, created.id);
-      return created;
+      await call("POST", "rpc/phoneme_issue_invitation", {
+        p_learner_id: learnerId,
+        p_teacher_id: teacherId,
+        p_token_hash: tokenHash,
+      });
     },
     async invitations(learnerIds) {
       if (learnerIds.length === 0) return [];
@@ -259,14 +254,9 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
       );
       return rows.map(invitationFrom);
     },
-    async revokeInvitations(learnerId, exceptId) {
-      const rows = await call(
-        "PATCH",
-        `phoneme_invitations?learner_id=eq.${learnerId}&revoked_at=is.null${exceptId ? `&id=neq.${exceptId}` : ""}`,
-        { revoked_at: nowIso() },
-        "return=representation",
-      );
-      return rows.length;
+    async cutSori(learnerId) {
+      const [row] = await call("POST", "rpc/phoneme_cut_sori", { p_learner_id: learnerId });
+      return { revokedInvitations: Number(row?.revoked_invitations ?? 0), revokedDevices: Number(row?.revoked_devices ?? 0) };
     },
     async invitationByHash(tokenHash) {
       const rows = await call(

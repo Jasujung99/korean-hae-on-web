@@ -127,6 +127,24 @@ describe("personal invitations", () => {
     });
   });
 
+  it("keeps a used 72-hour link single-use even before its 72 hours pass", async () => {
+    const k = await kit();
+    const id = await k.addLearner("사흘 안");
+    const token = await k.invite(id);
+    const [row] = await k.repo.invitations([id]);
+    row!.expiresAt = new Date(Date.now() + 60 * 60_000).toISOString();
+    const key = crypto.randomUUID();
+    const first = await k.claim(token, key);
+    expect(first.response.status).toBe(200);
+    // 같은 누름의 재시도는 되고, 다른 기기는 안 된다. 이미 연결된 기기는 그대로다.
+    expect((await k.claim(token, key)).cookie).toBe(first.cookie);
+    expect(await (await k.claim(token)).response.json()).toMatchObject({ status: "expired" });
+    expect(await json(k.postJson(k.client(null), "/api/invitations/inspect", { token }))).toMatchObject({ status: "expired" });
+    expect((await first.app.request("/api/me")).status).toBe(200);
+    const list = await json<{ learners: unknown[] }>(k.teacher.request("/api/teacher/learners"));
+    expect(list.learners[0]).toMatchObject({ devices: 1, invite: { status: "expired" } });
+  });
+
   it("keeps a link open for months, and rejects revoked and unknown invitations", async () => {
     let clock = Date.parse("2026-11-18T00:00:00.000Z");
     const k = await kit(() => new Date(clock));
@@ -374,27 +392,35 @@ describe("device sessions", () => {
 
 describe("invitations in the Supabase repo", () => {
   const learnerId = "00000000-0000-4000-8000-000000000001";
-  const recorded = () => {
+  const recorded = (answer: unknown[] = []) => {
     const calls: Array<{ method: string; url: string; body: Record<string, unknown> | null }> = [];
     const fetcher = (async (url: string, init: RequestInit = {}) => {
       const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
       calls.push({ method: init.method ?? "GET", url: decodeURIComponent(String(url)), body });
-      const rows = init.method === "POST" ? [{ id: "invite-new", created_at: "2026-12-23T00:00:00Z", ...body }] : [];
-      return new Response(JSON.stringify(rows), { status: 200 });
+      return new Response(JSON.stringify(answer), { status: 200 });
     }) as unknown as typeof fetch;
     return { calls, repo: createSupabaseRepo({ url: "http://db.test", secretKey: "k" }, fetcher) };
   };
 
-  it("saves the new link without an end date first, then cuts every other link of that learner", async () => {
-    const { calls, repo } = recorded();
-    expect(await repo.createInvitation(learnerId, "t", "hash")).toMatchObject({ id: "invite-new", expiresAt: null });
-    expect(calls.map((call) => call.method)).toEqual(["POST", "PATCH"]);
-    expect(calls[0]!.body).toMatchObject({ learner_id: learnerId, token_hash: "hash", expires_at: null });
-    expect(calls[1]!.url).toContain(`learner_id=eq.${learnerId}&revoked_at=is.null&id=neq.invite-new`);
-    // 이미 연 링크도 끊어야 하므로 consumed_at으로 거르지 않는다.
-    expect(calls[1]!.url).not.toContain("consumed_at");
-    await repo.revokeInvitations(learnerId);
-    expect(calls[2]!.url).toMatch(/revoked_at=is\.null$/);
+  it("makes a new link and cuts the sori app in one database call each, so half of it can never happen", async () => {
+    const issue = recorded();
+    await issue.repo.createInvitation(learnerId, "t", "hash");
+    expect(issue.calls).toEqual([
+      { method: "POST", url: "http://db.test/rest/v1/rpc/phoneme_issue_invitation", body: { p_learner_id: learnerId, p_teacher_id: "t", p_token_hash: "hash" } },
+    ]);
+    const cut = recorded([{ revoked_invitations: 1, revoked_devices: 2 }]);
+    expect(await cut.repo.cutSori(learnerId)).toEqual({ revokedInvitations: 1, revokedDevices: 2 });
+    expect(cut.calls).toEqual([{ method: "POST", url: "http://db.test/rest/v1/rpc/phoneme_cut_sori", body: { p_learner_id: learnerId } }]);
+  });
+
+  it("maps a claim to the database function and back", async () => {
+    const { calls, repo } = recorded([{ status: "claimed", learner_id: learnerId, device_session_id: "d" }]);
+    const input = { tokenHash: "a", claimKeyHash: "b", sessionHash: "c", sessionExpiresAt: "2027-06-21T00:00:00.000Z", deviceLabel: "iOS · Safari" };
+    expect(await repo.claim(input)).toEqual({ status: "claimed", learnerId });
+    expect(calls[0]).toMatchObject({
+      url: "http://db.test/rest/v1/rpc/phoneme_claim_invitation",
+      body: { p_token_hash: "a", p_claim_key_hash: "b", p_session_hash: "c", p_session_expires: input.sessionExpiresAt, p_device_label: "iOS · Safari" },
+    });
   });
 
   it("counts a device by when it was last used, or connected if it was never reopened", async () => {

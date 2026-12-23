@@ -46,6 +46,14 @@ export class PreviewApiError extends Error {
   }
 }
 
+const lostListeners = new Set<() => void>();
+
+/** 서버가 이 기기의 연결이 끊겼다고 답하면(401 not_connected) 알려 준다. 교사 로그인이 끝난 것과는 다르다. */
+export function onConnectionLost(listener: () => void): () => void {
+  lostListeners.add(listener);
+  return () => void lostListeners.delete(listener);
+}
+
 async function fail(response: Response): Promise<never> {
   let code: string | null = null;
   let serverMessage: string | null = null;
@@ -56,6 +64,7 @@ async function fail(response: Response): Promise<never> {
   } catch {
     // 본문이 없으면 상태 코드만 쓴다.
   }
+  if (response.status === 401 && code === "not_connected") for (const listener of [...lostListeners]) listener();
   throw new PreviewApiError(response.status, code, serverMessage);
 }
 

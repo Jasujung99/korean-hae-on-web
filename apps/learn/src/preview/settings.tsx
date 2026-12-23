@@ -2,7 +2,7 @@
 // 설정은 서버의 학습자 id에 저장하므로 기기를 바꿔도 이어진다. 브라우저 저장소는 쓰지 않는다.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { LearnerSettings, MeView } from "../../server/preview/contract.ts";
-import { accountApi, PreviewApiError } from "./api";
+import { accountApi, onConnectionLost, PreviewApiError } from "./api";
 
 export type LearnerStatus = "loading" | "connected" | "not_connected" | "error";
 
@@ -63,6 +63,12 @@ export function PreviewSettingsProvider({ enabled, children }: { enabled: boolea
       cancelled = true;
     };
   }, [enabled, round]);
+
+  // 쓰는 중에 선생님이 끊었으면 바로 '연결 전' 화면을 보여 준다. 늦게 온 옛 응답일 수도 있어 연결을 다시 확인해서 정한다.
+  useEffect(() => {
+    if (!enabled || status !== "connected") return;
+    return onConnectionLost(() => setRound((value) => value + 1));
+  }, [enabled, status]);
 
   const adopt = useCallback((view: MeView | null) => {
     setMe(view);

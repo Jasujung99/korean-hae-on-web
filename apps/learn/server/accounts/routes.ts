@@ -1,6 +1,6 @@
 // 개인 초대·기기 세션·교사 API. 문서: docs/adult-phoneme-app/02-invitation-and-device-session.md
 // - 초대 링크는 끊을 때까지 여러 기기에서 연다. 여는 것(GET)이나 확인(inspect)만으로는 연결하지 않고, '이 기기에서 시작하기'(claim)로만 연결한다.
-// - 새 링크·끊기·종료는 이미 연 초대까지 폐기한 다음 기기를 끊는다. 이 순서라야 그사이 들어온 연결도 함께 끊긴다.
+// - 새 링크·끊기·종료는 이미 연 초대와 기기를 저장소에서 한 번에 끊는다(phoneme_issue_invitation·phoneme_cut_sori).
 // - 학습자는 HttpOnly 기기 쿠키로, 교사는 HttpOnly 교사 쿠키로 서버가 정한다. 화면이 보낸 id를 권한 근거로 쓰지 않는다.
 // - 토큰 원문은 저장하거나 기록하지 않는다. 초대 원문은 발급 응답에서 한 번만 돌려준다.
 import { Hono, type Context, type MiddlewareHandler } from "hono";
@@ -83,7 +83,8 @@ type TeacherVars = { Variables: { teacherId: string } };
 function inviteStatus(row: InvitationRow | undefined, now: Date): InviteStatus {
   if (!row) return "none";
   if (row.revokedAt) return "revoked";
-  if (row.expiresAt && Date.parse(row.expiresAt) <= now.getTime()) return "expired";
+  // 만료가 있는 옛 초대는 한 번만 쓴다.
+  if (row.expiresAt && (row.consumedAt || Date.parse(row.expiresAt) <= now.getTime())) return "expired";
   return row.consumedAt ? "used" : "open";
 }
 
@@ -266,15 +267,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
   async function issueInvitation(c: Context<TeacherVars>, learner: LearnerRow): Promise<InviteIssued> {
     const token = randomToken();
     await repo.createInvitation(learner.id, c.get("teacherId"), hash("invite", token));
-    await repo.revokeLearnerDevices(learner.id);
     return { url: `${inviteOrigin(c)}/join#token=${token}` };
-  }
-
-  /** 소리 앱 링크와 기기 연결을 모두 끊는다. 학습 기록은 남는다. */
-  async function cutSori(learnerId: string): Promise<{ revokedInvitations: number; revokedDevices: number }> {
-    const revokedInvitations = await repo.revokeInvitations(learnerId);
-    const revokedDevices = await repo.revokeLearnerDevices(learnerId);
-    return { revokedInvitations, revokedDevices };
   }
 
   /** 이 사람의 해온 듣기 링크를 끊는다. 듣기 저장소가 없거나 열린 링크가 없으면 false */
@@ -625,7 +618,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
   teacher.post("/learners/:id/sori/revoke", async (c) => {
     const learner = await ownLearner(c.get("teacherId"), c.req.param("id"));
     if (!learner) return c.json({ error: "not_found" }, 404);
-    return c.json(await cutSori(learner.id));
+    return c.json(await repo.cutSori(learner.id));
   });
 
   // 종료: 상태를 바꾸고, 소리 앱 링크와 기기 연결을 모두 끊는다. 학습 기록은 남긴다.
@@ -637,7 +630,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
     const cutListen = (await readJson(c))?.listen === true;
     await repo.setLearnerStatus(learner.id, "archived");
     const [cut, revokedListen] = await Promise.all([
-      cutSori(learner.id),
+      repo.cutSori(learner.id),
       cutListen ? revokeListenOf(teacherId, learner.id) : Promise.resolve(false),
     ]);
     return c.json({ status: "archived", ...cut, revokedListen });

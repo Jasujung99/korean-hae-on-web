@@ -104,6 +104,7 @@ export function createMemoryRepo(options: { now?: () => Date; teachers?: Array<{
       return { ...row };
     },
     async createInvitation(learnerId, _teacherId, tokenHash) {
+      await repo.cutSori(learnerId);
       const row: Invitation = {
         id: randomUUID(),
         learnerId,
@@ -116,21 +117,19 @@ export function createMemoryRepo(options: { now?: () => Date; teachers?: Array<{
         deviceSessionId: null,
       };
       invitations.push(row);
-      await repo.revokeInvitations(learnerId, row.id);
-      return row;
     },
     async invitations(learnerIds) {
       return invitations.filter((row) => learnerIds.includes(row.learnerId));
     },
-    async revokeInvitations(learnerId, exceptId) {
-      let count = 0;
+    async cutSori(learnerId) {
+      let revokedInvitations = 0;
       for (const row of invitations) {
-        if (row.learnerId === learnerId && row.id !== exceptId && !row.revokedAt) {
+        if (row.learnerId === learnerId && !row.revokedAt) {
           row.revokedAt = iso();
-          count += 1;
+          revokedInvitations += 1;
         }
       }
-      return count;
+      return { revokedInvitations, revokedDevices: await repo.revokeLearnerDevices(learnerId) };
     },
     async invitationByHash(tokenHash) {
       return invitations.find((row) => row.tokenHash === tokenHash) ?? null;
@@ -146,6 +145,7 @@ export function createMemoryRepo(options: { now?: () => Date; teachers?: Array<{
           ? { status: "replayed", learnerId: row.learnerId }
           : { status: "revoked", learnerId: null };
       }
+      if (row.expiresAt && row.consumedAt) return { status: "expired", learnerId: null };
       const device: Device = {
         id: randomUUID(),
         ownerId: row.learnerId,

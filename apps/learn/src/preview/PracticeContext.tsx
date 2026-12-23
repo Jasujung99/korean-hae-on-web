@@ -253,7 +253,7 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
       });
       setResults((prev) => ({ ...prev, [itemId]: result }));
     } catch {
-      // 연결이 끊기면 버튼을 다시 눌러 보낼 수 있다. 같은 문항의 첫 응답은 서버가 한 번만 센다.
+      // 인터넷이 잠깐 끊기면 버튼을 다시 눌러 보낼 수 있다. 선생님이 끊은 경우는 settings가 '연결 전' 화면으로 바꾼다. 같은 문항의 첫 응답은 서버가 한 번만 센다.
     } finally {
       setSubmitting(false);
     }
