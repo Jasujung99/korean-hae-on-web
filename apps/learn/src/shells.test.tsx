@@ -331,7 +331,7 @@ describe("stage 1 shells", () => {
     expect(notes).toEqual([
       "앞으로 계속 쓸 브라우저(Chrome, Safari 등)에서 열어 주세요.",
       "메신저 안에서 열렸다면, 브라우저로 옮겨서 열어 주세요.",
-      "이 링크는 한 번만 쓸 수 있어요.",
+      "휴대폰과 컴퓨터에서 모두 이 링크로 열 수 있어요.",
     ]);
     expect(document.querySelectorAll(".join-notes svg[aria-hidden='true']")).toHaveLength(3);
     const calls = (globalThis.fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((call) => String(call[0]));
@@ -362,7 +362,32 @@ describe("stage 1 shells", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("시도가 너무 많았어요. 10분 뒤에 다시 해 주세요.");
   });
 
-  it("connects with the teacher's dictionary language when the picker is hidden", async () => {
+  it("goes straight to practice on a device that is already connected to the same learner", async () => {
+    window.history.replaceState(null, "", "/join#token=invite-token-value-0123456789");
+    stubPreviewApi({
+      "GET /api/me": me,
+      "POST /api/invitations/inspect": { status: "ok", nickname: "알렉세이", dictLanguages: ["ru"], connected: true },
+    });
+    renderAt("/join", true);
+    await vi.waitFor(() => expect(screen.queryByText("링크를 확인하고 있어요…")).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "이 기기에서 시작하기" })).not.toBeInTheDocument();
+    expect(screen.queryByText("개인 초대")).not.toBeInTheDocument();
+    const calls = (globalThis.fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((call) => String(call[0]));
+    expect(calls.some((url) => url.includes("/api/invitations/claim"))).toBe(false);
+  });
+
+  it("still asks on a device that is connected to another learner", async () => {
+    window.history.replaceState(null, "", "/join#token=invite-token-value-0123456789");
+    stubPreviewApi({
+      "GET /api/me": { ...me, learner: { id: "learner-2", nickname: "마리아" } },
+      "POST /api/invitations/inspect": { status: "ok", nickname: "알렉세이", dictLanguages: ["ru"], connected: false },
+    });
+    renderAt("/join", true);
+    expect(await screen.findByRole("heading", { level: 2, name: "알렉세이 님" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "이 기기에서 시작하기" })).toBeEnabled();
+  });
+
+  it("does not send a dictionary language when connecting, so a stale page cannot overwrite the setting", async () => {
     window.history.replaceState(null, "", "/join#token=invite-token-value-0123456789");
     stubPreviewApi({
       "GET /api/me": unauthorized,
@@ -374,7 +399,7 @@ describe("stage 1 shells", () => {
     const fetchMock = globalThis.fetch as unknown as { mock: { calls: Array<[unknown, RequestInit | undefined]> } };
     await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/invitations/claim"))).toBe(true));
     const claim = fetchMock.mock.calls.find(([url]) => String(url).includes("/api/invitations/claim"))!;
-    expect(JSON.parse(String(claim[1]?.body))).toMatchObject({ dictLanguages: ["en", "es"] });
+    expect(Object.keys(JSON.parse(String(claim[1]?.body)) as object).sort()).toEqual(["claimKey", "token"]);
   });
 
   it("lets the learner pick the screen style and dictionary language in settings", async () => {
@@ -647,7 +672,7 @@ describe("stage 1 shells", () => {
     const active = screen.getByRole("list", { name: "진행 중인 사람" });
 
     const alexei = within(active).getByRole("article", { name: "알렉세이" });
-    expect(alexei).toHaveTextContent(/연결됨 · 기기 1대/);
+    expect(alexei).toHaveTextContent(/연결됨 · 최근 30일 기기 1대/);
     expect(await within(alexei).findByText("3,240 / 60,000자")).toBeInTheDocument();
     expect(within(alexei).getByRole("link", { name: "기록 보기" })).toHaveAttribute("href", "/teach/detail?learner=learner-1");
 
@@ -738,7 +763,7 @@ describe("stage 1 shells", () => {
       "GET /api/teacher/learners": teacherView,
       "GET /api/teacher/listen-invites": noListen,
       "POST /api/teacher/learners": { id: "learner-9" },
-      "POST /api/teacher/learners/learner-9/invitations": { url: "http://127.0.0.1:4174/join#token=SORI", expiresAt: "2026-12-22T06:00:00.000Z" },
+      "POST /api/teacher/learners/learner-9/invitations": { url: "http://127.0.0.1:4174/join#token=SORI" },
       "POST /api/teacher/listen-invites": { id: "listen-9", url: "https://listen.example.test/#k=LISTEN" },
     });
     renderAt("/teach", true);
@@ -752,7 +777,10 @@ describe("stage 1 shells", () => {
     expect(within(panel).getByRole("textbox", { name: "소리 앱 링크" })).toHaveValue("http://127.0.0.1:4174/join#token=SORI");
     expect(within(panel).getByRole("textbox", { name: "해온 듣기 링크" })).toHaveValue("https://listen.example.test/#k=LISTEN");
     const notice = panel.querySelector("pre")?.textContent ?? "";
-    expect(notice).toContain("1. 소리 앱 연습\nhttp://127.0.0.1:4174/join#token=SORI\n");
+    expect(panel).toHaveTextContent("소리 앱 끊기 전까지 여러 기기에서 열 수 있어요");
+    expect(notice).toContain(
+      "1. 소리 앱 연습\nhttp://127.0.0.1:4174/join#token=SORI\n휴대폰과 컴퓨터에서 모두 열 수 있어요. 내 이름으로 기록이 쌓이니 다른 사람에게는 보내지 마세요.",
+    );
     expect(notice).toContain("2. 해온 듣기\nhttps://listen.example.test/#k=LISTEN\n");
   });
 
@@ -761,7 +789,7 @@ describe("stage 1 shells", () => {
       "GET /api/me": unauthorized,
       "GET /api/teacher/learners": lifecycleView,
       "GET /api/teacher/listen-invites": listenView,
-      "POST /api/teacher/learners/learner-4/sori": { url: "http://127.0.0.1:4174/join#token=OPEN", expiresAt: "2026-12-22T06:00:00.000Z" },
+      "POST /api/teacher/learners/learner-4/sori": { url: "http://127.0.0.1:4174/join#token=OPEN" },
     });
     renderAt("/teach", true);
     fireEvent.click(await screen.findByRole("button", { name: "먼지 소리 앱 열기" }));
@@ -790,7 +818,7 @@ describe("stage 1 shells", () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     const menu = screen.getByRole("menu", { name: "알렉세이 관리" });
-    expect(names(menu)).toEqual(["소리 앱 새 링크", "기기 연결 끊기", "듣기 새 링크", "듣기 끊기", "정보 고치기", "종료"]);
+    expect(names(menu)).toEqual(["소리 앱 새 링크", "소리 앱 끊기", "듣기 새 링크", "듣기 끊기", "정보 고치기", "종료"]);
     // 앱마다 칸막이로 나누고, 되돌리기 어려운 일은 맨 아래 칸막이 밑에 묶인다.
     expect(within(menu).getAllByRole("separator")).toHaveLength(3);
     expect(within(menu).getByText("되돌리기 어려운 일")).toBeInTheDocument();
@@ -802,7 +830,7 @@ describe("stage 1 shells", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "시험 마리아 관리" }));
     const busiest = screen.getByRole("menu", { name: "시험 마리아 관리" });
-    expect(names(busiest)).toEqual(["소리 앱 새 링크", "소리 앱 링크 폐기", "정보 고치기", "종료", "삭제"]);
+    expect(names(busiest)).toEqual(["소리 앱 새 링크", "소리 앱 끊기", "정보 고치기", "종료", "삭제"]);
     expect(within(busiest).getByRole("menuitem", { name: "삭제" })).toHaveClass("danger");
     fireEvent.keyDown(busiest, { key: "Escape" });
     expect(screen.queryByRole("menu", { name: "시험 마리아 관리" })).not.toBeInTheDocument();
@@ -983,6 +1011,69 @@ describe("stage 1 shells", () => {
     expect(panel).toHaveTextContent("예전 링크와 그 링크로 연 기기는 이제 끊겼어요.");
   });
 
+  it("asks before a new sori link or a cut, and leaves the listen link alone", async () => {
+    const calls = stubRecorded({
+      "GET /api/me": unauthorized,
+      "GET /api/teacher/learners": lifecycleView,
+      "GET /api/teacher/listen-invites": listenView,
+      "POST /api/teacher/learners/learner-1/invitations": { url: "http://127.0.0.1:4174/join#token=NEW" },
+      "POST /api/teacher/learners/learner-1/sori/revoke": { revokedInvitations: 1, revokedDevices: 1 },
+    });
+    renderAt("/teach", true);
+    await screen.findByText("3,240 / 60,000자");
+    const pick = (label: string) => {
+      fireEvent.click(screen.getByRole("button", { name: "알렉세이 관리" }));
+      fireEvent.click(within(screen.getByRole("menu", { name: "알렉세이 관리" })).getByRole("menuitem", { name: label }));
+    };
+    const posts = () => calls.filter((call) => call.key.startsWith("POST /api/teacher")).map((call) => call.key);
+
+    pick("소리 앱 새 링크");
+    const rotate = screen.getByRole("group", { name: "알렉세이 소리 앱 새 링크 확인" });
+    expect(rotate).toHaveTextContent("예전 링크와 연결된 기기가 끊겨요. 학습 기록은 그대로예요.");
+    expect(within(rotate).getByRole("button", { name: "취소" })).toHaveFocus();
+    expect(posts()).toEqual([]);
+    fireEvent.click(within(rotate).getByRole("button", { name: "새 링크 만들기" }));
+    const card = screen.getByRole("article", { name: "알렉세이" });
+    const panel = await within(card).findByRole("status", { name: "알렉세이 님에게 보낼 링크" });
+    expect(within(panel).getByRole("textbox", { name: "소리 앱 링크" })).toHaveValue("http://127.0.0.1:4174/join#token=NEW");
+    expect(panel).toHaveTextContent("예전 링크와 연결된 기기는 이제 끊겼어요.");
+    await vi.waitFor(() => expect(screen.queryByRole("group", { name: "알렉세이 소리 앱 새 링크 확인" })).not.toBeInTheDocument());
+
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: "알렉세이 관리" })).toBeEnabled());
+    pick("소리 앱 끊기");
+    const cut = screen.getByRole("group", { name: "알렉세이 소리 앱 끊기 확인" });
+    expect(cut).toHaveTextContent("알렉세이 님의 소리 앱을 끊을까요?");
+    fireEvent.click(within(cut).getByRole("button", { name: "끊기" }));
+    await vi.waitFor(() =>
+      expect(posts()).toEqual(["POST /api/teacher/learners/learner-1/invitations", "POST /api/teacher/learners/learner-1/sori/revoke"]),
+    );
+  });
+
+  it("marks devices that are still on an old 72-hour link, and makes a new link without asking when nothing is open", async () => {
+    const row = teacherView.learners[0]!;
+    const calls = stubRecorded({
+      "GET /api/me": unauthorized,
+      "GET /api/teacher/learners": {
+        ...teacherView,
+        learners: [
+          { ...row, invite: { status: "expired", expiresAt: "2026-12-20T00:00:00.000Z", createdAt: null }, devices: 2 },
+          { ...row, id: "learner-5", nickname: "끊은 사람", invite: { status: "revoked", expiresAt: null, createdAt: null }, devices: 0 },
+        ],
+      },
+      "GET /api/teacher/listen-invites": noListen,
+      "POST /api/teacher/learners/learner-5/invitations": { url: "http://127.0.0.1:4174/join#token=BACK" },
+    });
+    renderAt("/teach", true);
+    expect(await screen.findByRole("article", { name: "알렉세이" })).toHaveTextContent("예전 링크로 연결됨 · 최근 30일 기기 2대");
+    const cut = screen.getByRole("article", { name: "끊은 사람" });
+    expect(cut).toHaveTextContent("소리 앱끊음");
+    fireEvent.click(screen.getByRole("button", { name: "끊은 사람 관리" }));
+    expect(screen.queryByRole("menuitem", { name: "소리 앱 끊기" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "소리 앱 새 링크" }));
+    expect(await within(cut).findByRole("textbox", { name: "소리 앱 링크" })).toHaveValue("http://127.0.0.1:4174/join#token=BACK");
+    expect(calls.some((call) => call.key === "POST /api/teacher/learners/learner-5/invitations")).toBe(true);
+  });
+
   it("tells the teacher to reopen first when the server refuses a link for an archived learner", async () => {
     stubPreviewApi({
       "GET /api/me": unauthorized,
@@ -993,6 +1084,7 @@ describe("stage 1 shells", () => {
     renderAt("/teach", true);
     fireEvent.click(await screen.findByRole("button", { name: "알렉세이 관리" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "소리 앱 새 링크" }));
+    fireEvent.click(screen.getByRole("button", { name: "새 링크 만들기" }));
     expect(await screen.findByText("다시 연 뒤에 링크를 만들 수 있어요.")).toBeInTheDocument();
   });
 });

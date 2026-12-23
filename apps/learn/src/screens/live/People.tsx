@@ -1,8 +1,9 @@
 // 교사 화면 '사람'(사람 카드). 한 사람을 한 번 만들고, 소리 앱·해온 듣기 가운데 쓸 앱을 골라 링크를 보낸다.
-// - 소리 앱: 72시간·한 번 쓰는 초대 링크, 기기 연결, 학습 기록. 해온 듣기: 한 사람에 링크 하나, 하루 횟수·한 달 글자 몫, 끊기 전까지 여러 기기.
+// - 두 앱 모두 한 사람에 링크 하나, 끊기 전까지 여러 기기. 새 링크를 만들면 예전 링크와 연결된 기기가 끊긴다.
+// - 소리 앱에는 학습 기록이, 해온 듣기에는 하루 횟수·한 달 글자 몫이 있다.
 // - 몫은 전체 한도 안에서 나눠 준다. 합이 전체보다 적어도 되고, 넘게는 저장되지 않는다(계산식은 server/listen-quota.ts).
 // - 링크 원문은 만들 때 한 번만 보여 준다. 교사 인증과 담당 사람 확인은 서버가 한다.
-// - 되돌리기 어려운 일(종료·삭제·기기 끊기·듣기 끊기·듣기 새 링크)은 카드 안 작은 확인 칸에서 한 번 더 묻는다.
+// - 되돌리기 어려운 일(종료·삭제·두 앱의 끊기와 새 링크)은 카드 안 작은 확인 칸에서 한 번 더 묻는다.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import type { ListenInviteView } from "../../../server/listen-invites.ts";
@@ -19,7 +20,7 @@ const INVITE_LABEL: Record<TeacherLearnerRow["invite"]["status"], string> = {
   open: "링크 전달 대기",
   used: "연결됨",
   expired: "링크 만료",
-  revoked: "링크 폐기",
+  revoked: "끊음",
 };
 
 /** 사전 1·2 고르기 값을 목록으로. 사전 2가 없거나 사전 1과 같으면 하나만. */
@@ -54,13 +55,6 @@ function validDate(iso: string | null): Date | null {
 function monthDay(iso: string | null): string | null {
   const date = validDate(iso);
   return date ? `${date.getMonth() + 1}월 ${date.getDate()}일` : null;
-}
-
-/** '12월 22일 15:00' */
-function monthDayTime(iso: string | null): string | null {
-  const date = validDate(iso);
-  if (!date) return null;
-  return `${monthDay(iso)} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
 function errorText(error: unknown): string {
@@ -145,7 +139,7 @@ type Issued = {
   /** add = 추가 칸 아래에, card = 그 사람 카드 안에 보여 준다. */
   from: "add" | "card";
   nickname: string;
-  sori: InviteIssued | null;
+  sori: (InviteIssued & { renewed: boolean }) | null;
   listen: { url: string; renewed: boolean; monthlyChars: number } | null;
   /** 함께 만들지 못한 링크와 까닭 */
   problems: string[];
@@ -155,10 +149,9 @@ type Issued = {
 function noticeFor(issued: Issued): string {
   const blocks: Array<{ title: string; body: string }> = [];
   if (issued.sori) {
-    const until = monthDayTime(issued.sori.expiresAt);
     blocks.push({
       title: "소리 앱 연습",
-      body: `${issued.sori.url}\n${until ? `${until}까지` : "사흘 안에"} 한 번 열 수 있어요. 처음 연 기기에서 계속 써요.`,
+      body: `${issued.sori.url}\n휴대폰과 컴퓨터에서 모두 열 수 있어요. 내 이름으로 기록이 쌓이니 다른 사람에게는 보내지 마세요.`,
     });
   }
   if (issued.listen) {
@@ -207,7 +200,6 @@ function IssuedPanel({ issued, onClose }: { issued: Issued; onClose: () => void 
   };
   const hasLink = Boolean(issued.sori || issued.listen);
   const notice = hasLink ? noticeFor(issued) : "";
-  const soriUntil = issued.sori ? monthDayTime(issued.sori.expiresAt) : null;
   return (
     <div className="acct-issued ppl-issued" role="status" aria-label={`${issued.nickname} 님에게 보낼 링크`}>
       <p>
@@ -217,7 +209,11 @@ function IssuedPanel({ issued, onClose }: { issued: Issued; onClose: () => void 
       {issued.sori ? (
         <IssuedLinkRow
           app="소리 앱"
-          note={`${soriUntil ? `${soriUntil}까지` : "사흘 안에"} 한 번만 열 수 있어요`}
+          note={
+            issued.sori.renewed
+              ? "새 링크예요. 예전 링크와 연결된 기기는 이제 끊겼어요. 학습 기록은 그대로예요."
+              : "끊기 전까지 여러 기기에서 열 수 있어요"
+          }
           url={issued.sori.url}
           copied={copied === "sori"}
           onCopy={() => void copy("sori", issued.sori!.url)}
@@ -593,7 +589,7 @@ function AddPerson({ listen, onAdded }: { listen: ListenState; onAdded: (issued:
     const issued: Issued = { learnerId: id, from: "add", nickname: name, sori: null, listen: null, problems: [] };
     if (useSori) {
       try {
-        issued.sori = await teacherApi.invite(id);
+        issued.sori = { ...(await teacherApi.invite(id)), renewed: false };
       } catch {
         issued.problems.push("소리 앱 링크를 만들지 못했어요. 카드의 ⋯ 메뉴에서 다시 만들어 주세요.");
       }
@@ -1129,16 +1125,21 @@ function OpenSori({
 
 // ---- 카드 ----
 
+/** 카드 첫머리의 연결 상태. 72시간짜리 옛 링크로 연결한 기기는 그 연결이 끝날 때까지만 쓴다. */
+function soriLinkText({ invite, devices }: TeacherLearnerRow): string {
+  if (devices > 0 && (invite.status === "expired" || invite.status === "revoked")) return "예전 링크로 연결됨";
+  if (invite.status === "open" && invite.expiresAt) return `${INVITE_LABEL.open} · ${monthDay(invite.expiresAt)}까지`;
+  return INVITE_LABEL[invite.status];
+}
+
 function SoriBlock({ row }: { row: TeacherLearnerRow }) {
   const last = monthDay(row.summary.lastActive);
   const parts =
     row.status === "archived"
       ? ["종료함", last ? `${last} 마지막 학습` : "학습 기록 없음"]
       : [
-          row.invite.status === "open" && row.invite.expiresAt
-            ? `${INVITE_LABEL.open} · ${monthDay(row.invite.expiresAt)}까지`
-            : INVITE_LABEL[row.invite.status],
-          row.devices > 0 ? `기기 ${row.devices}대` : null,
+          soriLinkText(row),
+          row.devices > 0 ? `최근 30일 기기 ${row.devices}대` : null,
           last ? `${last} 학습` : null,
         ];
   return (
@@ -1228,7 +1229,7 @@ function OffBlock({
   );
 }
 
-type Panel = "edit" | "openSori" | "archive" | "delete" | "devices" | "listenRotate" | "listenCut" | "listenOpen" | "listenQuota";
+type Panel = "edit" | "openSori" | "archive" | "delete" | "soriRotate" | "soriCut" | "listenRotate" | "listenCut" | "listenOpen" | "listenQuota";
 
 function PersonCard({
   row,
@@ -1289,22 +1290,27 @@ function PersonCard({
   const issue = (part: Pick<Issued, "sori" | "listen">) =>
     onIssued({ learnerId: row.id, from: "card", nickname: name, problems: [], ...part });
 
-  const inviteSori = () => void run(async () => issue({ sori: await teacherApi.invite(row.id), listen: null }));
+  // 끊을 것이 남아 있는지. 있으면 새 링크를 만들기 전에 한 번 더 묻는다.
+  const soriLive = row.invite.status === "open" || row.invite.status === "used" || row.devices > 0;
+  const inviteSori = () =>
+    void run(async () => {
+      issue({ sori: { ...(await teacherApi.invite(row.id)), renewed: soriLive }, listen: null });
+    }, closePanel);
   const openListen = (quota: ListenQuota) =>
     void run(async () => {
       const result = await teacherApi.addListenInvite(row.id, quota);
       issue({ sori: null, listen: { url: result.url, renewed: false, monthlyChars: quota.monthlyChars } });
     }, closePanel);
 
-  const status = row.invite.status;
   const soriItems: MenuAction[] =
     !archived && row.usesSori
       ? [
-          { key: "invite", label: status === "none" ? "소리 앱 링크 만들기" : "소리 앱 새 링크", onSelect: inviteSori },
-          ...(status === "open"
-            ? [{ key: "revoke", label: "소리 앱 링크 폐기", onSelect: () => void run(() => teacherApi.revokeInvites(row.id)) }]
-            : []),
-          ...(row.devices > 0 ? [{ key: "devices", label: "기기 연결 끊기", onSelect: () => openPanel("devices") }] : []),
+          {
+            key: "invite",
+            label: row.invite.status === "none" ? "소리 앱 링크 만들기" : "소리 앱 새 링크",
+            onSelect: soriLive ? () => openPanel("soriRotate") : inviteSori,
+          },
+          ...(soriLive ? [{ key: "sori-cut", label: "소리 앱 끊기", onSelect: () => openPanel("soriCut") }] : []),
         ]
       : [];
   const listenItems: MenuAction[] = listenActive
@@ -1350,7 +1356,7 @@ function PersonCard({
           onCancel={closePanel}
           onOpen={(input) =>
             void run(async () => {
-              issue({ sori: await teacherApi.openSori(row.id, input), listen: null });
+              issue({ sori: { ...(await teacherApi.openSori(row.id, input)), renewed: false }, listen: null });
             }, closePanel)
           }
         />
@@ -1415,18 +1421,24 @@ function PersonCard({
       {panel === "edit" ? (
         <EditPerson row={row} busy={busy} onCancel={closePanel} onSave={(patch) => void run(() => teacherApi.updateLearner(row.id, patch), closePanel)} />
       ) : null}
-      {panel === "devices" ? (
+      {panel === "soriRotate" ? (
+        <Ask label={`${name} 소리 앱 새 링크 확인`} action="새 링크 만들기" busy={busy} onCancel={closePanel} onConfirm={inviteSori}>
+          <p>소리 앱 새 링크를 만들까요?</p>
+          <p className="ppl-ask-note">예전 링크와 연결된 기기가 끊겨요. 학습 기록은 그대로예요.</p>
+        </Ask>
+      ) : null}
+      {panel === "soriCut" ? (
         <Ask
-          label={`${name} 기기 연결 끊기 확인`}
+          label={`${name} 소리 앱 끊기 확인`}
           action="끊기"
           busy={busy}
           onCancel={closePanel}
-          onConfirm={() => void run(() => teacherApi.revokeDevices(row.id), closePanel)}
+          onConfirm={() => void run(() => teacherApi.cutSori(row.id), closePanel)}
         >
           <p>
-            <b>{name}</b> 님의 기기 연결 {row.devices}대를 모두 끊을까요?
+            <b>{name}</b> 님의 소리 앱을 끊을까요?
           </p>
-          <p className="ppl-ask-note">학습 기록은 남아요. 다시 쓰려면 소리 앱 새 링크를 보내 주세요.</p>
+          <p className="ppl-ask-note">링크와 연결된 기기가 모두 끊겨요. 학습 기록은 남아요. 다시 쓰려면 소리 앱 새 링크를 보내 주세요.</p>
         </Ask>
       ) : null}
       {panel === "listenRotate" && listen ? (
@@ -1592,8 +1604,8 @@ export function People({ view, reload }: { view: TeacherView; reload: () => void
         </details>
       ) : null}
       <p className="small">
-        소리 앱 링크는 72시간 동안 한 번만 쓸 수 있고, 새로 만들면 쓰지 않은 이전 링크는 바로 막혀요. 해온 듣기 링크는 끊기 전까지 여러
-        기기에서 쓸 수 있어요. 하루 횟수는 매일 오후 5시쯤, 한 달 글자는 매달 1일에 다시 채워지고, 한 번에 글 800자까지 만들어요. 열어 둘 수 있는 듣기 링크는 {LISTEN_ACTIVE_MAX}개까지예요. 링크를
+        소리 앱 링크와 해온 듣기 링크는 끊기 전까지 여러 기기에서 쓸 수 있어요. 새로 만들면 예전 링크와 연결된 기기는 바로 끊겨요. 해온
+        듣기의 하루 횟수는 매일 오후 5시쯤, 한 달 글자는 매달 1일에 다시 채워지고, 한 번에 글 800자까지 만들어요. 열어 둘 수 있는 듣기 링크는 {LISTEN_ACTIVE_MAX}개까지예요. 링크를
         받은 사람이 실제 그 사람인지는 전달 과정에 달려 있어요. 소리 앱 초대 주소: {view.inviteOrigin}
       </p>
     </section>

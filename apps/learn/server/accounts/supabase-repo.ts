@@ -80,7 +80,7 @@ function invitationFrom(row: Row): InvitationRow {
     id: String(row.id),
     learnerId: String(row.learner_id),
     createdAt: String(row.created_at),
-    expiresAt: String(row.expires_at),
+    expiresAt: (row.expires_at as string | null) ?? null,
     consumedAt: (row.consumed_at as string | null) ?? null,
     revokedAt: (row.revoked_at as string | null) ?? null,
   };
@@ -239,15 +239,17 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
       );
       return rows[0] ? noteFrom(rows[0]) : null;
     },
-    async createInvitation(learnerId, teacherId, tokenHash, expiresAt) {
-      await this.revokeOpenInvitations(learnerId);
+    async createInvitation(learnerId, teacherId, tokenHash) {
+      // 새 초대를 먼저 넣는다. 넣다가 실패하면 지금 쓰는 링크는 그대로 남는다.
       const rows = await call(
         "POST",
         "phoneme_invitations",
-        { learner_id: learnerId, created_by: teacherId, token_hash: tokenHash, expires_at: expiresAt },
+        { learner_id: learnerId, created_by: teacherId, token_hash: tokenHash, expires_at: null },
         "return=representation",
       );
-      return invitationFrom(rows[0] as Row);
+      const created = invitationFrom(rows[0] as Row);
+      await this.revokeInvitations(learnerId, created.id);
+      return created;
     },
     async invitations(learnerIds) {
       if (learnerIds.length === 0) return [];
@@ -257,10 +259,10 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
       );
       return rows.map(invitationFrom);
     },
-    async revokeOpenInvitations(learnerId) {
+    async revokeInvitations(learnerId, exceptId) {
       const rows = await call(
         "PATCH",
-        `phoneme_invitations?learner_id=eq.${learnerId}&consumed_at=is.null&revoked_at=is.null`,
+        `phoneme_invitations?learner_id=eq.${learnerId}&revoked_at=is.null${exceptId ? `&id=neq.${exceptId}` : ""}`,
         { revoked_at: nowIso() },
         "return=representation",
       );
@@ -317,13 +319,15 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
       );
       return rows.length;
     },
-    async activeDeviceCounts(learnerIds) {
+    async recentDeviceCounts(learnerIds, since) {
       const out: Record<string, number> = {};
       for (const id of learnerIds) out[id] = 0;
       if (learnerIds.length === 0) return out;
+      const at = encodeURIComponent(since);
       const rows = await call(
         "GET",
-        `phoneme_device_sessions?learner_id=${inList(learnerIds)}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(nowIso())}&select=learner_id`,
+        `phoneme_device_sessions?learner_id=${inList(learnerIds)}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(nowIso())}` +
+          `&or=(last_seen_at.gt.${at},and(last_seen_at.is.null,created_at.gt.${at}))&select=learner_id`,
       );
       for (const row of rows) {
         const id = String(row.learner_id);

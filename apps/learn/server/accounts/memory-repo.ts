@@ -1,10 +1,11 @@
-// 시험용 메모리 저장소. Supabase 구현과 같은 규칙(초대 일회성, 재시도 복구, 이벤트 중복 제거)을 지킨다.
+// 시험용 메모리 저장소. Supabase 구현과 같은 규칙(끊을 때까지 쓰는 초대, 재시도 복구, 이벤트 중복 제거)을 지킨다.
 import { randomUUID } from "node:crypto";
 import type { StoredEvent } from "../preview/store.ts";
-import type { AccountsRepo, InvitationRow, LearnerNoteRow, LearnerRow, SessionRow } from "./repo.ts";
+import { isLive, type AccountsRepo, type InvitationRow, type LearnerNoteRow, type LearnerRow, type SessionRow } from "./repo.ts";
 
 type Invitation = InvitationRow & { tokenHash: string; claimKeyHash: string | null; deviceSessionId: string | null };
-type Device = SessionRow & { tokenHash: string };
+type TokenSession = SessionRow & { tokenHash: string };
+type Device = TokenSession & { createdAt: string; lastSeenAt: string | null };
 
 export function createMemoryRepo(options: { now?: () => Date; teachers?: Array<{ userId: string; displayName: string }> } = {}) {
   const now = options.now ?? (() => new Date());
@@ -12,7 +13,7 @@ export function createMemoryRepo(options: { now?: () => Date; teachers?: Array<{
   const learners = new Map<string, LearnerRow>();
   const invitations: Invitation[] = [];
   const devices: Device[] = [];
-  const teacherSessions: Device[] = [];
+  const teacherSessions: TokenSession[] = [];
   const events = new Map<string, StoredEvent[]>();
   const settings = new Map<string, unknown>();
   const notes: LearnerNoteRow[] = [];
@@ -102,29 +103,29 @@ export function createMemoryRepo(options: { now?: () => Date; teachers?: Array<{
       row.updatedAt = iso();
       return { ...row };
     },
-    async createInvitation(learnerId, _teacherId, tokenHash, expiresAt) {
-      await repo.revokeOpenInvitations(learnerId);
+    async createInvitation(learnerId, _teacherId, tokenHash) {
       const row: Invitation = {
         id: randomUUID(),
         learnerId,
         tokenHash,
         createdAt: iso(),
-        expiresAt,
+        expiresAt: null,
         consumedAt: null,
         revokedAt: null,
         claimKeyHash: null,
         deviceSessionId: null,
       };
       invitations.push(row);
+      await repo.revokeInvitations(learnerId, row.id);
       return row;
     },
     async invitations(learnerIds) {
       return invitations.filter((row) => learnerIds.includes(row.learnerId));
     },
-    async revokeOpenInvitations(learnerId) {
+    async revokeInvitations(learnerId, exceptId) {
       let count = 0;
       for (const row of invitations) {
-        if (row.learnerId === learnerId && !row.consumedAt && !row.revokedAt) {
+        if (row.learnerId === learnerId && row.id !== exceptId && !row.revokedAt) {
           row.revokedAt = iso();
           count += 1;
         }
@@ -137,31 +138,38 @@ export function createMemoryRepo(options: { now?: () => Date; teachers?: Array<{
     async claim(input) {
       const row = invitations.find((item) => item.tokenHash === input.tokenHash);
       if (!row) return { status: "invalid", learnerId: null };
-      if (row.consumedAt) {
-        const recent = Date.parse(row.consumedAt) > now().getTime() - 10 * 60_000;
-        return row.claimKeyHash === input.claimKeyHash && recent
-          ? { status: "replayed", learnerId: row.learnerId }
-          : { status: "used", learnerId: null };
-      }
       if (row.revokedAt) return { status: "revoked", learnerId: null };
-      if (Date.parse(row.expiresAt) <= now().getTime()) return { status: "expired", learnerId: null };
+      if (row.expiresAt && Date.parse(row.expiresAt) <= now().getTime()) return { status: "expired", learnerId: null };
+      const same = devices.find((item) => item.tokenHash === input.sessionHash);
+      if (same) {
+        return same.ownerId === row.learnerId && isLive(same, now())
+          ? { status: "replayed", learnerId: row.learnerId }
+          : { status: "revoked", learnerId: null };
+      }
       const device: Device = {
         id: randomUUID(),
         ownerId: row.learnerId,
         tokenHash: input.sessionHash,
         expiresAt: input.sessionExpiresAt,
         revokedAt: null,
+        createdAt: iso(),
+        lastSeenAt: null,
       };
       devices.push(device);
-      row.consumedAt = iso();
-      row.claimKeyHash = input.claimKeyHash;
-      row.deviceSessionId = device.id;
+      if (!row.consumedAt) {
+        row.consumedAt = iso();
+        row.claimKeyHash = input.claimKeyHash;
+        row.deviceSessionId = device.id;
+      }
       return { status: "claimed", learnerId: row.learnerId };
     },
     async deviceSession(tokenHash) {
       return devices.find((row) => row.tokenHash === tokenHash) ?? null;
     },
-    async touchDeviceSession() {},
+    async touchDeviceSession(id) {
+      const row = devices.find((item) => item.id === id);
+      if (row) row.lastSeenAt = iso();
+    },
     async revokeDeviceSession(id) {
       const row = devices.find((item) => item.id === id);
       if (row && !row.revokedAt) row.revokedAt = iso();
@@ -176,11 +184,12 @@ export function createMemoryRepo(options: { now?: () => Date; teachers?: Array<{
       }
       return count;
     },
-    async activeDeviceCounts(learnerIds) {
+    async recentDeviceCounts(learnerIds, since) {
       const out: Record<string, number> = {};
       for (const id of learnerIds) out[id] = 0;
       for (const row of devices) {
-        if (learnerIds.includes(row.ownerId) && !row.revokedAt && Date.parse(row.expiresAt) > now().getTime()) {
+        const recent = Date.parse(row.lastSeenAt ?? row.createdAt) > Date.parse(since);
+        if (learnerIds.includes(row.ownerId) && isLive(row, now()) && recent) {
           out[row.ownerId] = (out[row.ownerId] ?? 0) + 1;
         }
       }

@@ -107,8 +107,8 @@ export const accountApi = {
     postJson<MeView>("/api/me/settings", next),
   leave: () => postJson<{ ok: boolean }>("/api/me/leave", {}),
   inspect: (token: string) => postJson<InviteInspectView>("/api/invitations/inspect", { token }),
-  claim: (token: string, claimKey: string, dictLanguages: DictLanguage[]) =>
-    postJson<MeView>("/api/invitations/claim", { token, claimKey, dictLanguages }),
+  /** 사전 언어는 보내지 않는다. 다른 기기에서 바꾼 설정을, 오래 열어 둔 초대 화면의 옛값으로 덮지 않게. */
+  claim: (token: string, claimKey: string) => postJson<MeView>("/api/invitations/claim", { token, claimKey }),
 };
 
 export type NewLearnerInput = {
@@ -144,10 +144,9 @@ export const teacherApi = {
   /** 해온 듣기만 쓰던 사람에게 소리 앱을 열고 첫 초대 링크를 받는다. */
   openSori: (id: string, input: { dictLanguages: DictLanguage[]; homeLanguage: string | null }) =>
     postJson<InviteIssued>(`/api/teacher/learners/${encodeURIComponent(id)}/sori`, input),
-  revokeInvites: (id: string) =>
-    postJson<{ revoked: number }>(`/api/teacher/learners/${encodeURIComponent(id)}/invitations/revoke`, {}),
-  revokeDevices: (id: string) =>
-    postJson<{ revoked: number }>(`/api/teacher/learners/${encodeURIComponent(id)}/devices/revoke`, {}),
+  /** 소리 앱 링크와 연결된 기기를 모두 끊는다. */
+  cutSori: (id: string) =>
+    postJson<{ revokedInvitations: number; revokedDevices: number }>(`/api/teacher/learners/${encodeURIComponent(id)}/sori/revoke`, {}),
   /** 종료. listen이 true면 해온 듣기 링크도 끊는다. */
   archiveLearner: (id: string, options: { listen: boolean } = { listen: false }) =>
     postJson<{ status: "archived"; revokedInvitations: number; revokedDevices: number; revokedListen: boolean }>(

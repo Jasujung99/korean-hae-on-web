@@ -1,5 +1,6 @@
 // 개인 초대·기기 세션·교사 API. 문서: docs/adult-phoneme-app/02-invitation-and-device-session.md
-// - 초대 링크를 여는 것(GET)이나 확인(inspect)으로는 초대를 소비하지 않는다. '이 기기에서 시작하기'(claim)만 소비한다.
+// - 초대 링크는 끊을 때까지 여러 기기에서 연다. 여는 것(GET)이나 확인(inspect)만으로는 연결하지 않고, '이 기기에서 시작하기'(claim)로만 연결한다.
+// - 새 링크·끊기·종료는 이미 연 초대까지 폐기한 다음 기기를 끊는다. 이 순서라야 그사이 들어온 연결도 함께 끊긴다.
 // - 학습자는 HttpOnly 기기 쿠키로, 교사는 HttpOnly 교사 쿠키로 서버가 정한다. 화면이 보낸 id를 권한 근거로 쓰지 않는다.
 // - 토큰 원문은 저장하거나 기록하지 않는다. 초대 원문은 발급 응답에서 한 번만 돌려준다.
 import { Hono, type Context, type MiddlewareHandler } from "hono";
@@ -40,8 +41,10 @@ import { isLive, parseDictLanguages, type AccountsRepo, type InvitationRow, type
 
 export const DEVICE_COOKIE = "learn_device";
 export const TEACHER_COOKIE = "learn_teacher";
-const INVITE_TTL_MS = 72 * 60 * 60_000;
-const DEVICE_TTL_MS = 30 * 24 * 60 * 60_000;
+/** 해온 듣기(apps/listen)의 기기 쿠키와 같은 기간. 끝나면 같은 링크를 다시 열면 된다. */
+const DEVICE_TTL_MS = 180 * 24 * 60 * 60_000;
+/** 교사 카드의 '최근 기기'로 세는 기간 */
+const DEVICE_RECENT_MS = 30 * 24 * 60 * 60_000;
 const TEACHER_TTL_MS = 12 * 60 * 60_000;
 const TOKEN = /^[A-Za-z0-9_-]{20,128}$/;
 const CLAIM_KEY = /^[A-Za-z0-9-]{16,64}$/;
@@ -79,11 +82,17 @@ type TeacherVars = { Variables: { teacherId: string } };
 
 function inviteStatus(row: InvitationRow | undefined, now: Date): InviteStatus {
   if (!row) return "none";
-  if (row.consumedAt) return "used";
   if (row.revokedAt) return "revoked";
-  if (Date.parse(row.expiresAt) <= now.getTime()) return "expired";
-  return "open";
+  if (row.expiresAt && Date.parse(row.expiresAt) <= now.getTime()) return "expired";
+  return row.consumedAt ? "used" : "open";
 }
+
+const closedInvite = (status: "invalid" | "revoked" | "expired"): InviteInspectView => ({
+  status,
+  nickname: null,
+  dictLanguages: null,
+  connected: false,
+});
 
 function settingsOf(learner: LearnerRow): LearnerSettings {
   return {
@@ -253,12 +262,19 @@ export function createAccountRoutes(deps: AccountsDeps) {
     return learner && learner.teacherId === teacherId ? learner : null;
   }
 
-  /** 소리 앱 초대 링크를 만든다. 같은 사람의 쓰지 않은 이전 초대는 저장소가 폐기한다. 원문은 이 응답에서 한 번만 돌려준다. */
+  /** 소리 앱 초대 링크를 만든다. 같은 사람의 이전 초대와 연결된 기기는 모두 끊는다. 원문은 이 응답에서 한 번만 돌려준다. */
   async function issueInvitation(c: Context<TeacherVars>, learner: LearnerRow): Promise<InviteIssued> {
     const token = randomToken();
-    const expiresAt = new Date(now().getTime() + INVITE_TTL_MS).toISOString();
-    await repo.createInvitation(learner.id, c.get("teacherId"), hash("invite", token), expiresAt);
-    return { url: `${inviteOrigin(c)}/join#token=${token}`, expiresAt };
+    await repo.createInvitation(learner.id, c.get("teacherId"), hash("invite", token));
+    await repo.revokeLearnerDevices(learner.id);
+    return { url: `${inviteOrigin(c)}/join#token=${token}` };
+  }
+
+  /** 소리 앱 링크와 기기 연결을 모두 끊는다. 학습 기록은 남는다. */
+  async function cutSori(learnerId: string): Promise<{ revokedInvitations: number; revokedDevices: number }> {
+    const revokedInvitations = await repo.revokeInvitations(learnerId);
+    const revokedDevices = await repo.revokeLearnerDevices(learnerId);
+    return { revokedInvitations, revokedDevices };
   }
 
   /** 이 사람의 해온 듣기 링크를 끊는다. 듣기 저장소가 없거나 열린 링크가 없으면 false */
@@ -295,19 +311,20 @@ export function createAccountRoutes(deps: AccountsDeps) {
     const body = await readJson(c);
     const token = body?.token;
     if (typeof token !== "string" || !TOKEN.test(token)) {
-      return c.json<InviteInspectView>({ status: "invalid", nickname: null, dictLanguages: null });
+      return c.json<InviteInspectView>(closedInvite("invalid"));
     }
     const invitation = await repo.invitationByHash(hash("invite", token));
     const status = inviteStatus(invitation ?? undefined, now());
-    if (!invitation || status !== "open") {
-      const shown = status === "none" || status === "open" ? "invalid" : status;
-      return c.json<InviteInspectView>({ status: shown, nickname: null, dictLanguages: null });
-    }
-    const learner = await repo.learner(invitation.learnerId);
-    if (!learner || learner.status !== "active") {
-      return c.json<InviteInspectView>({ status: "invalid", nickname: null, dictLanguages: null });
-    }
-    return c.json<InviteInspectView>({ status: "ok", nickname: learner.nickname, dictLanguages: [...learner.dictLanguages] });
+    if (status === "revoked" || status === "expired") return c.json<InviteInspectView>(closedInvite(status));
+    const learner = invitation ? await repo.learner(invitation.learnerId) : null;
+    if (!learner || learner.status !== "active") return c.json<InviteInspectView>(closedInvite("invalid"));
+    const current = await currentLearner(c);
+    return c.json<InviteInspectView>({
+      status: "ok",
+      nickname: learner.nickname,
+      dictLanguages: [...learner.dictLanguages],
+      connected: current?.learner.id === learner.id,
+    });
   });
 
   app.post("/invitations/claim", async (c) => {
@@ -318,7 +335,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
     if (typeof token !== "string" || !TOKEN.test(token) || typeof claimKey !== "string" || !CLAIM_KEY.test(claimKey)) {
       return c.json({ error: "invalid_body" }, 400);
     }
-    // 초대를 쓰기 전에 사전 언어부터 확인한다. 틀린 값으로 초대만 소비되지 않게.
+    // 연결하기 전에 사전 언어부터 확인한다. 틀린 값으로 기기만 연결되지 않게.
     const dictLanguages = body?.dictLanguages === undefined ? null : parseDictLanguages(body.dictLanguages);
     if (body?.dictLanguages !== undefined && !dictLanguages) return c.json({ error: "invalid_dict_languages" }, 400);
     const inviteHash = hash("invite", token);
@@ -448,7 +465,8 @@ export function createAccountRoutes(deps: AccountsDeps) {
     const teacherId = c.get("teacherId");
     const [profile, learners] = await Promise.all([repo.teacher(teacherId), repo.learners(teacherId)]);
     const ids = learners.map((row) => row.id);
-    const [invites, devices] = await Promise.all([repo.invitations(ids), repo.activeDeviceCounts(ids)]);
+    const recentSince = new Date(now().getTime() - DEVICE_RECENT_MS).toISOString();
+    const [invites, devices] = await Promise.all([repo.invitations(ids), repo.recentDeviceCounts(ids, recentSince)]);
     const rows: TeacherLearnerRow[] = [];
     for (const learner of learners) {
       const latest = invites.filter((row) => row.learnerId === learner.id).at(-1);
@@ -603,19 +621,14 @@ export function createAccountRoutes(deps: AccountsDeps) {
     return c.json(await issueInvitation(c, learner), 201);
   });
 
-  teacher.post("/learners/:id/invitations/revoke", async (c) => {
+  // 소리 앱 끊기: 링크와 기기를 함께 끊는다. 기기만 끊으면 살아 있는 링크로 바로 다시 들어올 수 있다. 듣기 링크는 그대로 둔다.
+  teacher.post("/learners/:id/sori/revoke", async (c) => {
     const learner = await ownLearner(c.get("teacherId"), c.req.param("id"));
     if (!learner) return c.json({ error: "not_found" }, 404);
-    return c.json({ revoked: await repo.revokeOpenInvitations(learner.id) });
+    return c.json(await cutSori(learner.id));
   });
 
-  teacher.post("/learners/:id/devices/revoke", async (c) => {
-    const learner = await ownLearner(c.get("teacherId"), c.req.param("id"));
-    if (!learner) return c.json({ error: "not_found" }, 404);
-    return c.json({ revoked: await repo.revokeLearnerDevices(learner.id) });
-  });
-
-  // 종료: 상태를 바꾸고, 쓰지 않은 초대를 폐기하고, 기기 세션을 모두 끊는다. 학습 기록은 남긴다.
+  // 종료: 상태를 바꾸고, 소리 앱 링크와 기기 연결을 모두 끊는다. 학습 기록은 남긴다.
   // { listen: true }면 해온 듣기 링크도 끊는다(쓴 양·저장한 목소리는 남는다). 보내지 않으면 듣기 링크는 그대로 둔다.
   teacher.post("/learners/:id/archive", async (c) => {
     const teacherId = c.get("teacherId");
@@ -623,12 +636,11 @@ export function createAccountRoutes(deps: AccountsDeps) {
     if (!learner) return c.json({ error: "not_found" }, 404);
     const cutListen = (await readJson(c))?.listen === true;
     await repo.setLearnerStatus(learner.id, "archived");
-    const [invitations, devices, revokedListen] = await Promise.all([
-      repo.revokeOpenInvitations(learner.id),
-      repo.revokeLearnerDevices(learner.id),
+    const [cut, revokedListen] = await Promise.all([
+      cutSori(learner.id),
       cutListen ? revokeListenOf(teacherId, learner.id) : Promise.resolve(false),
     ]);
-    return c.json({ status: "archived", revokedInvitations: invitations, revokedDevices: devices, revokedListen });
+    return c.json({ status: "archived", ...cut, revokedListen });
   });
 
   // 다시 열기: 상태만 되돌린다. 링크는 교사가 '링크 새로 만들기'로 따로 만든다.

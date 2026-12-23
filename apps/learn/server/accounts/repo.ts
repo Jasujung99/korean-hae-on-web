@@ -60,7 +60,9 @@ export type InvitationRow = {
   id: string;
   learnerId: string;
   createdAt: string;
-  expiresAt: string;
+  /** 비어 있으면 끊을 때까지 쓰는 초대. 2026-12-23 전에 만든 초대에만 72시간 만료가 있다. */
+  expiresAt: string | null;
+  /** 처음 연 때. 그 뒤에도 다른 기기에서 계속 열 수 있다. */
   consumedAt: string | null;
   revokedAt: string | null;
 };
@@ -72,7 +74,7 @@ export type SessionRow = {
   revokedAt: string | null;
 };
 
-export type ClaimStatus = "claimed" | "replayed" | "invalid" | "used" | "revoked" | "expired";
+export type ClaimStatus = "claimed" | "replayed" | "invalid" | "revoked" | "expired";
 
 export type ClaimInput = {
   tokenHash: string;
@@ -102,10 +104,11 @@ export type AccountsRepo = {
   /** 같은 학습자의 메모만 고친다. 없으면 null. */
   updateNote(learnerId: string, noteId: string, body: string): Promise<LearnerNoteRow | null>;
 
-  /** 같은 학습자의 쓰지 않은 이전 초대를 폐기하고 새 초대를 만든다. */
-  createInvitation(learnerId: string, teacherId: string, tokenHash: string, expiresAt: string): Promise<InvitationRow>;
+  /** 끊을 때까지 여러 기기에서 여는 초대를 만들고, 같은 학습자의 이전 초대를 모두(이미 연 것도) 폐기한다. */
+  createInvitation(learnerId: string, teacherId: string, tokenHash: string): Promise<InvitationRow>;
   invitations(learnerIds: string[]): Promise<InvitationRow[]>;
-  revokeOpenInvitations(learnerId: string): Promise<number>;
+  /** 이미 연 초대도 폐기한다. 그러지 않으면 끊은 뒤에도 같은 링크로 다시 들어올 수 있다. */
+  revokeInvitations(learnerId: string, exceptId?: string): Promise<number>;
   invitationByHash(tokenHash: string): Promise<InvitationRow | null>;
   claim(input: ClaimInput): Promise<{ status: ClaimStatus; learnerId: string | null }>;
 
@@ -113,7 +116,8 @@ export type AccountsRepo = {
   touchDeviceSession(id: string): Promise<void>;
   revokeDeviceSession(id: string): Promise<void>;
   revokeLearnerDevices(learnerId: string): Promise<number>;
-  activeDeviceCounts(learnerIds: string[]): Promise<Record<string, number>>;
+  /** 연결이 살아 있고 since 뒤에 쓴 적이 있는 기기 수. 아직 다시 열지 않은 기기는 연결한 때로 본다. */
+  recentDeviceCounts(learnerIds: string[], since: string): Promise<Record<string, number>>;
 
   createTeacherSession(teacherId: string, tokenHash: string, expiresAt: string): Promise<void>;
   teacherSession(tokenHash: string): Promise<SessionRow | null>;

@@ -69,7 +69,7 @@ describe("content operations release lifecycle, audio inventory DB source, and m
             }),
             { status: 200, headers: { "content-type": "application/json" } },
           ),
-        // 초대 만료(72시간)는 저장소가 실제 시계로 확인한다. 고정 날짜를 쓰면 며칠 뒤 이 시험이 깨진다.
+        // 기기 연결이 끝나는 때는 저장소가 실제 시계로 확인한다. 고정 날짜를 쓰면 언젠가 이 시험이 깨진다.
         now: () => new Date(),
         inviteOrigin: TEST_ORIGIN,
         secureCookies: false,
