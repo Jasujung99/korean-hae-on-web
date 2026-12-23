@@ -26,6 +26,7 @@ import type {
   LearnerSettings,
   MeView,
   PracticeVoiceView,
+  TeacherDevice,
   TeacherLearnerRow,
   TeacherNoteView,
   TeacherView,
@@ -37,13 +38,13 @@ import { detail, firstAnswers, summarize } from "../preview/observe.ts";
 import { wordActivity } from "../preview/observe-words.ts";
 import { createSharedAttemptLimiter, deviceTokenFor, makeHasher, randomToken, type TeacherAuth } from "./auth.ts";
 import { createEventCache } from "./events.ts";
-import { isLive, parseDictLanguages, type AccountsRepo, type InvitationRow, type LearnerNoteRow, type LearnerRow } from "./repo.ts";
+import { isLive, parseDictLanguages, type AccountsRepo, type DeviceRow, type InvitationRow, type LearnerNoteRow, type LearnerRow } from "./repo.ts";
 
 export const DEVICE_COOKIE = "learn_device";
 export const TEACHER_COOKIE = "learn_teacher";
 /** 해온 듣기(apps/listen)의 기기 쿠키와 같은 기간. 끝나면 같은 링크를 다시 열면 된다. */
 const DEVICE_TTL_MS = 180 * 24 * 60 * 60_000;
-/** 교사 카드의 '최근 기기'로 세는 기간 */
+/** 교사 카드에서 '최근에 쓴 기기'로 보는 기간 */
 const DEVICE_RECENT_MS = 30 * 24 * 60 * 60_000;
 const TEACHER_TTL_MS = 12 * 60 * 60_000;
 const TOKEN = /^[A-Za-z0-9_-]{20,128}$/;
@@ -138,9 +139,25 @@ function clientAddress(c: Context): string {
   return forwarded || "local";
 }
 
+/** 마지막으로 연 때가 최근인 기기부터. 아직 다시 열지 않은 기기는 연결한 때로 본다. */
+function devicesOf(learnerId: string, rows: DeviceRow[], now: Date): TeacherDevice[] {
+  return rows
+    .filter((row) => row.learnerId === learnerId)
+    .map((row) => {
+      const lastOpenedAt = row.lastSeenAt ?? row.createdAt;
+      return {
+        label: row.label,
+        connectedAt: row.createdAt,
+        lastOpenedAt,
+        recent: Date.parse(lastOpenedAt) > now.getTime() - DEVICE_RECENT_MS,
+      };
+    })
+    .sort((a, b) => Date.parse(b.lastOpenedAt) - Date.parse(a.lastOpenedAt));
+}
+
 function deviceLabel(userAgent: string | undefined): string {
   const ua = userAgent ?? "";
-  const os = /Android/i.test(ua) ? "Android" : /iPhone|iPad/i.test(ua) ? "iOS" : /Windows/i.test(ua) ? "Windows" : /Mac OS/i.test(ua) ? "Mac" : "기기";
+  const os = /Android/i.test(ua) ? "Android" : /iPad/i.test(ua) ? "iPad" : /iPhone/i.test(ua) ? "iPhone" : /Windows/i.test(ua) ? "Windows" : /Mac OS/i.test(ua) ? "Mac" : "기기";
   const app = /KAKAOTALK/i.test(ua)
     ? "카카오톡"
     : /Line\//i.test(ua)
@@ -458,8 +475,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
     const teacherId = c.get("teacherId");
     const [profile, learners] = await Promise.all([repo.teacher(teacherId), repo.learners(teacherId)]);
     const ids = learners.map((row) => row.id);
-    const recentSince = new Date(now().getTime() - DEVICE_RECENT_MS).toISOString();
-    const [invites, devices] = await Promise.all([repo.invitations(ids), repo.recentDeviceCounts(ids, recentSince)]);
+    const [invites, devices] = await Promise.all([repo.invitations(ids), repo.liveDevices(ids)]);
     const rows: TeacherLearnerRow[] = [];
     for (const learner of learners) {
       const latest = invites.filter((row) => row.learnerId === learner.id).at(-1);
@@ -479,7 +495,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
           expiresAt: latest?.expiresAt ?? null,
           createdAt: latest?.createdAt ?? null,
         },
-        devices: devices[learner.id] ?? 0,
+        devices: devicesOf(learner.id, devices, now()),
         summary: summarize(summaryBase(learner), events),
       });
     }

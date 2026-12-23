@@ -74,6 +74,9 @@ export type SessionRow = {
   revokedAt: string | null;
 };
 
+/** 연결이 살아 있는 기기 하나(교사 카드에 보여 준다) */
+export type DeviceRow = { learnerId: string; label: string; createdAt: string; lastSeenAt: string | null };
+
 export type ClaimStatus = "claimed" | "replayed" | "invalid" | "revoked" | "expired";
 
 export type ClaimInput = {
@@ -116,8 +119,8 @@ export type AccountsRepo = {
   touchDeviceSession(id: string): Promise<void>;
   revokeDeviceSession(id: string): Promise<void>;
   revokeLearnerDevices(learnerId: string): Promise<number>;
-  /** 연결이 살아 있고 since 뒤에 쓴 적이 있는 기기 수. 아직 다시 열지 않은 기기는 연결한 때로 본다. */
-  recentDeviceCounts(learnerIds: string[], since: string): Promise<Record<string, number>>;
+  /** 끊기지 않았고 기간이 남은 기기를 모두 돌려준다. */
+  liveDevices(learnerIds: string[]): Promise<DeviceRow[]>;
 
   createTeacherSession(teacherId: string, tokenHash: string, expiresAt: string): Promise<void>;
   teacherSession(tokenHash: string): Promise<SessionRow | null>;

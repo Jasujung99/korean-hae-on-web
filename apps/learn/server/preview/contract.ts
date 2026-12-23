@@ -356,6 +356,17 @@ export type InviteInspectView = {
 /** open = 아직 안 연 링크, used = 한 번 이상 연 링크(둘 다 끊을 때까지 쓴다). expired는 72시간짜리 옛 링크에만 있다. */
 export type InviteStatus = "none" | "open" | "expired" | "used" | "revoked";
 
+/** 연결이 살아 있는 기기(브라우저) 하나. 끊거나 기간이 끝난 기기는 보내지 않는다. */
+export type TeacherDevice = {
+  /** 연결할 때 본 이름. 예: 'iPhone · Safari' */
+  label: string;
+  connectedAt: string;
+  /** 앱을 마지막으로 연 때. 연결한 뒤 다시 열지 않았으면 연결한 때 */
+  lastOpenedAt: string;
+  /** 최근 30일 안에 열었는지 */
+  recent: boolean;
+};
+
 export type TeacherLearnerRow = {
   id: string;
   nickname: string;
@@ -369,8 +380,8 @@ export type TeacherLearnerRow = {
   /** 소리 앱을 쓰는 사람인지. false면 해온 듣기만 쓰는 사람(소리 앱 초대·기기·학습 기록이 없다). */
   usesSori: boolean;
   invite: { status: InviteStatus; expiresAt: string | null; createdAt: string | null };
-  /** 최근 30일 안에 쓴 기기 수 */
-  devices: number;
+  /** 마지막으로 연 때가 최근인 기기부터 */
+  devices: TeacherDevice[];
   summary: LearnerSummary;
 };
 

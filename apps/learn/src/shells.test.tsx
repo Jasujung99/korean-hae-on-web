@@ -116,7 +116,7 @@ const teacherView: TeacherView = {
       status: "active",
       usesSori: true,
       invite: { status: "used", expiresAt: null, createdAt: null },
-      devices: 1,
+      devices: [{ label: "iPhone · Safari", connectedAt: "2026-12-03T03:00:00.000Z", lastOpenedAt: "2026-12-05T03:00:00.000Z", recent: true }],
       summary: previewDetail.learner,
     },
   ],
@@ -136,7 +136,7 @@ const lifecycleView: TeacherView = {
       status: "active",
       usesSori: true,
       invite: { status: "open", expiresAt: "2026-11-25T00:00:00.000Z", createdAt: "2026-11-22T00:00:00.000Z" },
-      devices: 0,
+      devices: [],
       summary: { ...previewDetail.learner, id: "learner-2", name: "시험 마리아 (시험)" },
     },
     {
@@ -149,7 +149,7 @@ const lifecycleView: TeacherView = {
       status: "archived",
       usesSori: true,
       invite: { status: "revoked", expiresAt: null, createdAt: null },
-      devices: 0,
+      devices: [],
       summary: { ...previewDetail.learner, id: "learner-3", name: "보리스" },
     },
     {
@@ -162,7 +162,7 @@ const lifecycleView: TeacherView = {
       status: "active",
       usesSori: false,
       invite: { status: "none", expiresAt: null, createdAt: null },
-      devices: 0,
+      devices: [],
       summary: { ...previewDetail.learner, id: "learner-4", name: "먼지", lastActive: null, days: 0 },
     },
   ],
@@ -693,7 +693,8 @@ describe("stage 1 shells", () => {
     const active = screen.getByRole("list", { name: "진행 중인 사람" });
 
     const alexei = within(active).getByRole("article", { name: "알렉세이" });
-    expect(alexei).toHaveTextContent(/연결됨 · 최근 30일 기기 1대/);
+    expect(alexei).toHaveTextContent(/연결됨/);
+    expect(within(alexei).getByRole("button", { name: "알렉세이 접속 기기: iPhone · Safari · 12월 5일" })).toHaveAttribute("aria-expanded", "false");
     expect(await within(alexei).findByText("3,240 / 60,000자")).toBeInTheDocument();
     expect(within(alexei).getByRole("link", { name: "기록 보기" })).toHaveAttribute("href", "/teach/detail?learner=learner-1");
 
@@ -1071,21 +1072,37 @@ describe("stage 1 shells", () => {
   });
 
   it("marks devices that are still on an old 72-hour link, and makes a new link without asking when nothing is open", async () => {
+    const twoDevices = [
+      { label: "iPhone · Safari", connectedAt: "2026-12-03T03:00:00.000Z", lastOpenedAt: new Date().toISOString(), recent: true },
+      { label: "Windows · Edge", connectedAt: "2026-11-01T03:00:00.000Z", lastOpenedAt: "2026-11-02T03:00:00.000Z", recent: false },
+    ];
     const row = teacherView.learners[0]!;
     const calls = stubRecorded({
       "GET /api/me": unauthorized,
       "GET /api/teacher/learners": {
         ...teacherView,
         learners: [
-          { ...row, invite: { status: "expired", expiresAt: "2026-12-20T00:00:00.000Z", createdAt: null }, devices: 2 },
-          { ...row, id: "learner-5", nickname: "끊은 사람", invite: { status: "revoked", expiresAt: null, createdAt: null }, devices: 0, summary: { ...row.summary, id: "learner-5" } },
+          { ...row, invite: { status: "expired", expiresAt: "2026-12-20T00:00:00.000Z", createdAt: null }, devices: twoDevices },
+          { ...row, id: "learner-5", nickname: "끊은 사람", invite: { status: "revoked", expiresAt: null, createdAt: null }, devices: [], summary: { ...row.summary, id: "learner-5" } },
         ],
       },
       "GET /api/teacher/listen-invites": noListen,
       "POST /api/teacher/learners/learner-5/invitations": { url: "http://127.0.0.1:4174/join#token=BACK" },
     });
     renderAt("/teach", true);
-    expect(await screen.findByRole("article", { name: "알렉세이" })).toHaveTextContent("예전 링크로 연결됨 · 최근 30일 기기 2대");
+    expect(await screen.findByRole("article", { name: "알렉세이" })).toHaveTextContent("예전 링크로 연결됨");
+    const toggle = screen.getByRole("button", { name: "알렉세이 접속 기기: iPhone · Safari 외 1대 · 오늘" });
+    expect(screen.queryByRole("list", { name: "알렉세이 접속 기기" })).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(toggle).toHaveTextContent("기기 2대");
+    const items = within(screen.getByRole("list", { name: "알렉세이 접속 기기" })).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent(/^iPhone · Safari오늘 \d{1,2}:\d{2}12월 3일 연결$/);
+    // 30일 넘게 쓰지 않은 기기는 흐리게 보인다.
+    expect(items[1]).toHaveTextContent("Windows · Edge11월 2일11월 1일 연결");
+    expect(items[1]).toHaveClass("is-old");
+    fireEvent.click(toggle);
+    expect(screen.queryByRole("list", { name: "알렉세이 접속 기기" })).not.toBeInTheDocument();
     const cut = screen.getByRole("article", { name: "끊은 사람" });
     expect(cut).toHaveTextContent("소리 앱끊음");
     fireEvent.click(screen.getByRole("button", { name: "끊은 사람 관리" }));
