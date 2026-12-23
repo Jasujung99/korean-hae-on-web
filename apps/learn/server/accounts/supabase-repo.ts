@@ -1,7 +1,7 @@
 // Supabase(PostgREST) 저장소. 같은 origin 학습 서버만 secret 키로 부른다. 키는 환경 변수로만 받고 남기지 않는다.
 // phoneme_* 표는 RLS가 켜져 있고 브라우저 키로는 접근할 수 없다.
 import type { StoredEvent } from "../preview/store.ts";
-import { DICT_LANGUAGES, type AccountsRepo, type ClaimStatus, type DictLanguage, type InvitationRow, type LearnerNoteRow, type LearnerRow, type SessionRow } from "./repo.ts";
+import { DICT_LANGUAGES, type AccountsRepo, type ClaimStatus, type DeviceRow, type DictLanguage, type InvitationRow, type LearnerNoteRow, type LearnerRow, type SessionRow } from "./repo.ts";
 
 export type DbConfig = { url: string; secretKey: string };
 
@@ -309,19 +309,26 @@ export function createSupabaseRepo(config: DbConfig, fetcher: typeof fetch = fet
       );
       return rows.length;
     },
-    async recentDeviceCounts(learnerIds, since) {
-      const out: Record<string, number> = {};
-      for (const id of learnerIds) out[id] = 0;
+    async liveDevices(learnerIds) {
+      const out: DeviceRow[] = [];
       if (learnerIds.length === 0) return out;
-      const at = encodeURIComponent(since);
-      const rows = await call(
-        "GET",
-        `phoneme_device_sessions?learner_id=${inList(learnerIds)}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(nowIso())}` +
-          `&or=(last_seen_at.gt.${at},and(last_seen_at.is.null,created_at.gt.${at}))&select=learner_id`,
-      );
-      for (const row of rows) {
-        const id = String(row.learner_id);
-        out[id] = (out[id] ?? 0) + 1;
+      const page = 1000;
+      const live = `revoked_at=is.null&expires_at=gt.${encodeURIComponent(nowIso())}`;
+      for (let offset = 0; ; offset += page) {
+        const rows = await call(
+          "GET",
+          `phoneme_device_sessions?learner_id=${inList(learnerIds)}&${live}` +
+            `&select=learner_id,device_label,created_at,last_seen_at&order=created_at.desc,id.desc&limit=${page}&offset=${offset}`,
+        );
+        for (const row of rows) {
+          out.push({
+            learnerId: String(row.learner_id),
+            label: String(row.device_label || "기기"),
+            createdAt: String(row.created_at),
+            lastSeenAt: (row.last_seen_at as string | null) ?? null,
+          });
+        }
+        if (rows.length < page) break;
       }
       return out;
     },

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { Link } from "react-router";
 import type { ListenInviteView } from "../../../server/listen-invites.ts";
 import { listenRoom, listenStartQuota, type ListenQuota, type ListenTotals } from "../../../server/listen-quota.ts";
-import type { DictLanguage, InviteIssued, TeacherLearnerRow, TeacherView } from "../../../server/preview/contract.ts";
+import type { DictLanguage, InviteIssued, TeacherDevice, TeacherLearnerRow, TeacherView } from "../../../server/preview/contract.ts";
 import { PreviewApiError, teacherApi } from "../../preview/api";
 import { LANGUAGES } from "./DictInline";
 
@@ -55,6 +55,25 @@ function validDate(iso: string | null): Date | null {
 function monthDay(iso: string | null): string | null {
   const date = validDate(iso);
   return date ? `${date.getMonth() + 1}월 ${date.getDate()}일` : null;
+}
+
+/** '오늘' · '어제' · '3일 전' · '12월 3일'. 달력 날짜로 센다. */
+function dayText(iso: string): string {
+  const date = validDate(iso);
+  if (!date) return "";
+  const midnight = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const days = Math.round((midnight(new Date()) - midnight(date)) / 86_400_000);
+  if (days <= 0) return "오늘";
+  if (days === 1) return "어제";
+  return days < 7 ? `${days}일 전` : (monthDay(iso) ?? "");
+}
+
+/** 오늘·어제는 시각까지 */
+function openedText(iso: string): string {
+  const day = dayText(iso);
+  const date = validDate(iso);
+  if (!date || (day !== "오늘" && day !== "어제")) return day;
+  return `${day} ${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
 function errorText(error: unknown): string {
@@ -1127,9 +1146,49 @@ function OpenSori({
 
 /** 카드 첫머리의 연결 상태. 72시간짜리 옛 링크로 연결한 기기는 그 연결이 끝날 때까지만 쓴다. */
 function soriLinkText({ invite, devices }: TeacherLearnerRow): string {
-  if (devices > 0 && (invite.status === "expired" || invite.status === "revoked")) return "예전 링크로 연결됨";
+  if (devices.length > 0 && (invite.status === "expired" || invite.status === "revoked")) return "예전 링크로 연결됨";
   if (invite.status === "open" && invite.expiresAt) return `${INVITE_LABEL.open} · ${monthDay(invite.expiresAt)}까지`;
   return INVITE_LABEL[invite.status];
+}
+
+const DEVICES_SHOWN = 10;
+
+/** 소리 앱 칸의 접속 기기. 평소에는 최근 기기 한 줄, 누르면 목록이 펼쳐진다. */
+function Devices({ name, devices }: { name: string; devices: TeacherDevice[] }) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const latest = devices[0];
+  if (!latest) return null;
+  const others = devices.length > 1 ? ` 외 ${devices.length - 1}대` : "";
+  const text = open ? `기기 ${devices.length}대` : `${latest.label}${others} · ${dayText(latest.lastOpenedAt)}`;
+  const hidden = devices.length - DEVICES_SHOWN;
+  return (
+    <div className="ppl-devices">
+      <button
+        type="button"
+        className="ppl-devices-btn"
+        aria-label={`${name} 접속 기기: ${text}`}
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span>{text}</span>
+        <span className="ppl-devices-mark" aria-hidden="true" />
+      </button>
+      {open ? (
+        <ul id={listId} className="ppl-devices-list" aria-label={`${name} 접속 기기`}>
+          {devices.slice(0, DEVICES_SHOWN).map((device, index) => (
+            <li key={`${device.connectedAt}-${index}`} className={device.recent ? undefined : "is-old"}>
+              <span>{device.label}</span>
+              <span>{openedText(device.lastOpenedAt)}</span>
+              <span className="ppl-devices-since">{monthDay(device.connectedAt)} 연결</span>
+            </li>
+          ))}
+          {hidden > 0 ? <li className="is-old">그 밖에 {hidden}대</li> : null}
+        </ul>
+      ) : null}
+    </div>
+  );
 }
 
 function SoriBlock({ row }: { row: TeacherLearnerRow }) {
@@ -1139,13 +1198,13 @@ function SoriBlock({ row }: { row: TeacherLearnerRow }) {
       ? ["종료함", last ? `${last} 마지막 학습` : "학습 기록 없음"]
       : [
           soriLinkText(row),
-          row.devices > 0 ? `최근 30일 기기 ${row.devices}대` : null,
           last ? `${last} 학습` : null,
         ];
   return (
     <div className="ppl-app is-sori">
       <span className="ppl-app-name">소리 앱</span>
       <span>{parts.filter(Boolean).join(" · ")}</span>
+      <Devices name={row.nickname} devices={row.devices} />
       <span className="ppl-app-sub">사전 {dictLabel(row.dictLanguages)}</span>
     </div>
   );
@@ -1291,7 +1350,7 @@ function PersonCard({
     onIssued({ learnerId: row.id, from: "card", nickname: name, problems: [], ...part });
 
   // 끊을 것이 남아 있는지. 있으면 새 링크를 만들기 전에 한 번 더 묻는다.
-  const soriLive = row.invite.status === "open" || row.invite.status === "used" || row.devices > 0;
+  const soriLive = row.invite.status === "open" || row.invite.status === "used" || row.devices.length > 0;
   const inviteSori = () =>
     void run(async () => {
       issue({ sori: { ...(await teacherApi.invite(row.id)), renewed: soriLive }, listen: null });

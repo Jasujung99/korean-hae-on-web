@@ -227,10 +227,10 @@ describe("preview API", () => {
       await post(app, "/api/learn/answers", answerBody(session, item.id, item.target));
     }
     const list = (await (await teacher.request("/api/teacher/learners")).json()) as {
-      learners: Array<{ id: string; nickname: string; devices: number; invite: { status: string }; summary: { days: number; kind: string } }>;
+      learners: Array<{ id: string; nickname: string; devices: unknown[]; invite: { status: string }; summary: { days: number; kind: string } }>;
     };
     expect(list.learners.map((row) => row.nickname)).toEqual(["알렉세이"]);
-    expect(list.learners[0]).toMatchObject({ devices: 1, invite: { status: "used" }, summary: { days: 1, kind: "learner" } });
+    expect(list.learners[0]).toMatchObject({ devices: [{ recent: true }], invite: { status: "used" }, summary: { days: 1, kind: "learner" } });
     const detail = (await (await teacher.request(`/api/teacher/learners/${learnerId}`)).json()) as {
       detail: { identify: { medial: { correct: number; total: number } }; recent: { label: string } | null; isExample: boolean };
     };

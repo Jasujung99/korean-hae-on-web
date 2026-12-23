@@ -5,7 +5,7 @@ import { isLive, type AccountsRepo, type InvitationRow, type LearnerNoteRow, typ
 
 type Invitation = InvitationRow & { tokenHash: string; claimKeyHash: string | null; deviceSessionId: string | null };
 type TokenSession = SessionRow & { tokenHash: string };
-type Device = TokenSession & { createdAt: string; lastSeenAt: string | null };
+type Device = TokenSession & { label: string; createdAt: string; lastSeenAt: string | null };
 
 export function createMemoryRepo(options: { now?: () => Date; teachers?: Array<{ userId: string; displayName: string }> } = {}) {
   const now = options.now ?? (() => new Date());
@@ -150,6 +150,7 @@ export function createMemoryRepo(options: { now?: () => Date; teachers?: Array<{
         id: randomUUID(),
         ownerId: row.learnerId,
         tokenHash: input.sessionHash,
+        label: input.deviceLabel,
         expiresAt: input.sessionExpiresAt,
         revokedAt: null,
         createdAt: iso(),
@@ -184,16 +185,10 @@ export function createMemoryRepo(options: { now?: () => Date; teachers?: Array<{
       }
       return count;
     },
-    async recentDeviceCounts(learnerIds, since) {
-      const out: Record<string, number> = {};
-      for (const id of learnerIds) out[id] = 0;
-      for (const row of devices) {
-        const recent = Date.parse(row.lastSeenAt ?? row.createdAt) > Date.parse(since);
-        if (learnerIds.includes(row.ownerId) && isLive(row, now()) && recent) {
-          out[row.ownerId] = (out[row.ownerId] ?? 0) + 1;
-        }
-      }
-      return out;
+    async liveDevices(learnerIds) {
+      return devices
+        .filter((row) => learnerIds.includes(row.ownerId) && isLive(row, now()))
+        .map((row) => ({ learnerId: row.ownerId, label: row.label, createdAt: row.createdAt, lastSeenAt: row.lastSeenAt }));
     },
     async createTeacherSession(teacherId, tokenHash, expiresAt) {
       teacherSessions.push({ id: randomUUID(), ownerId: teacherId, tokenHash, expiresAt, revokedAt: null });
