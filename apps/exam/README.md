@@ -2,7 +2,7 @@
 
 로그인 없이 화면에서 바로 응시하는 시험이다. 표지 → 듣기 → 읽기·쓰기 → 답안지 제출 → 채점·해설까지 한 화면에서 이어진다. 서버와 DB가 없고, 답은 저장하지 않는다.
 
-- 공개 주소: https://haeon-exam.pages.dev (Cloudflare Pages 프로젝트 `haeon-exam`)
+- 공개 주소: https://exam.haeonkorean.com (Cloudflare Pages 프로젝트 `haeon-exam`, 원래 주소 https://haeon-exam.pages.dev 도 함께 열림)
 - `/`와 `/jcj-2`가 같은 시험을 연다.
 
 ## 문제와 음성은 저장소에 없다
