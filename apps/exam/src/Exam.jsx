@@ -238,7 +238,7 @@ export class Exam extends Component {
       L, isCover, isPaper, isExam, graded, returned: graded && !score.away, isPhone: isPaper && phone, isPc: !phone, ground: isCover ? '#fefcf3' : '#eeefde',
       setRoot: this.setRoot,
       who, typeWho: (e) => this.setState({ who: e.target.value }),
-      sound: st.sound, soundBg: st.sound ? '#eeefde' : '#fefcf3', soundLabel: st.sound ? '재생 멈추기' : '소리 확인', soundText: st.heard ? '음성이 또렷하게 들리면 소리 확인이 완료됐어요.' : '이어폰을 착용하고 아래 버튼을 눌러 보세요.', toggleSound: this.toggleSound,
+      sound: st.sound, soundBg: st.sound ? '#eeefde' : '#fefcf3', soundLabel: st.sound ? '재생 멈추기' : '오디오 확인', soundText: st.heard ? '음성이 또렷하게 들리면 오디오 확인이 완료됐어요.' : '스피커나 이어폰을 준비한 후 아래 버튼을 눌러 주세요.', toggleSound: this.toggleSound,
       startLabel: { loading: '음성 준비 중', failed: '음성 다시 불러오기', ready: '시험 시작' }[st.audio], startOff: st.audio === 'loading',
       startNote: { loading: '듣기 음성을 불러오고 있어요.', failed: '듣기 음성을 불러오지 못했어요.', ready: '버튼을 누르면 시험이 바로 시작돼요.' }[st.audio],
       start: this.start, again: this.again,
