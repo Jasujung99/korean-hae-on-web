@@ -11,6 +11,8 @@ on:
       - ".github/workflows/sori-deploy.yml"
       - "apps/listen/**"
       - ".github/workflows/listen-deploy.yml"
+      # 공개 시험(apps/exam)은 손으로 올린다.
+      - "apps/exam/**"
   workflow_dispatch:
 
 permissions:
