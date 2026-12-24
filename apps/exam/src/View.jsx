@@ -62,6 +62,74 @@ export const View = ({ v }) => (
 </main>
 </>}
 
+{v.isReport && <>
+<main style={`width: 100%; max-width: 1120px; margin: auto; box-sizing: border-box; padding: ${v.L.coverPad}; display: flex; flex-wrap: wrap; align-items: stretch; gap: ${v.L.coverGap};`}>
+  <section aria-labelledby="report-exam" style={`position: relative; overflow: hidden; flex: 1 1 340px; max-width: ${v.L.bookMax}; min-height: ${v.L.reportH}; box-sizing: border-box; padding: ${v.L.reportPad}; display: flex; flex-direction: column; border-radius: 12px; background: #4c4f2c; color: #fefcf3;`}>
+    <svg aria-hidden="true" viewBox="0 0 240 260" style={`position: absolute; top: 0; right: 0; width: ${v.L.reportLeafW}; height: ${v.L.reportLeafH};`}><path d="M240 0C150 34 66 128 30 250C92 150 160 84 240 40Z" fill="#a69e6e"></path></svg>
+    <img src="/logo-cream.svg" alt="해온 haeon" style={`position: relative; display: block; width: ${v.L.logoW}; height: auto;`} />
+    <h1 id="report-exam" style={`position: relative; margin: auto 0 0; padding-top: 24px; font: 600 ${v.L.reportTitle} 'Noto Serif KR', 'Nanum Myeongjo', serif;`}>ㅈ·ㅊ·ㅉ<br />듣기 시험 2</h1>
+    {v.hasWho && <><p style="position: relative; display: flex; gap: 14px; margin: 18px 0 0; padding-bottom: 6px; border-bottom: 1px solid #fefcf3; font: 500 16px/28px 'Noto Serif KR', 'Nanum Myeongjo', serif;"><span>이름</span><span style="flex: 1 1 0; min-width: 0;">{v.who}</span></p></>}
+  </section>
+  <section aria-labelledby="report-title" style={`flex: 1 1 440px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: ${v.L.reportGap};`}>
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <p style="margin: 0; font: 400 16px/28px 'Noto Serif KR', 'Nanum Myeongjo', serif;">{v.reportLead}</p>
+      <h2 id="report-title" style="margin: 0; font: 600 24px/34px 'Noto Serif KR', 'Nanum Myeongjo', serif;">채점 결과</h2>
+    </div>
+    <div style="display: flex; align-items: baseline; gap: 16px; color: #564661;">
+        <p style={`position: relative; margin: 0; font: 700 ${v.L.totalFont} 'EB Garamond', serif; font-variant-numeric: lining-nums;`}>{v.score.total}<svg aria-hidden="true" viewBox="0 0 90 16" preserveAspectRatio="none" style="position: absolute; left: -4px; right: -4px; bottom: -8px; width: calc(100% + 8px); height: 14px;"><path d="M2 5C28 3 58 2 88 3M6 13C32 10 60 9 86 10" fill="none" stroke="#564661" stroke-width="2.4" stroke-linecap="round" vector-effect="non-scaling-stroke"></path></svg></p>
+        <p style="margin: 0; font: 500 20px/32px 'Noto Serif KR', 'Nanum Myeongjo', serif;">/ 100점</p>
+    </div>
+    <dl style="margin: 8px 0 0; border-bottom: 1px solid #b6b4b2; font: 400 16px/28px 'Noto Serif KR', 'Nanum Myeongjo', serif;">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; border-top: 1px solid #b6b4b2;"><dt>듣기</dt><dd style="margin: 0; font-weight: 700;">{v.score.hear}</dd></div>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; border-top: 1px solid #b6b4b2;"><dt>읽기·쓰기</dt><dd style="margin: 0; font-weight: 700;">{v.score.read}</dd></div>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; border-top: 1px solid #b6b4b2;"><dt>쓰기 직접 채점</dt><dd style="margin: 0; font-weight: 700;">{v.score.selfWait}</dd></div>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; border-top: 1px solid #b6b4b2;"><dt>다시 볼 문항</dt><dd style="margin: 0; font-weight: 700;">{v.score.wrongCount}</dd></div>
+    </dl>
+    {v.selfLeft && <><p style="margin: 0; font: 400 16px/28px 'Noto Serif KR', 'Nanum Myeongjo', serif;">{v.selfKindText} 해설에서 예시 답안을 보고 점수를 고르면 총점에 더해져요.</p></>}
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;">
+      <button type="button" onClick={v.toReview} style={`flex: ${v.L.startFlex}; min-height: 56px; padding: 0 32px; border: 0; border-radius: 9999px; background: #4c4f2c; color: #fefcf3; font: 500 17px/24px 'Noto Sans KR', sans-serif; cursor: pointer;`}>정답과 해설 보기</button>
+      <button type="button" onClick={v.finish} style={`flex: ${v.L.startFlex}; min-height: 48px; padding: 0 22px; border: 1px solid #262502; border-radius: 9999px; background: #fefcf3; color: #262502; font: 500 15px/22px 'Noto Sans KR', sans-serif; cursor: pointer;`}>바로 마치기</button>
+    </div>
+  </section>
+</main>
+</>}
+
+{v.isEnd && <>
+<main style={`width: 100%; max-width: 1120px; margin: auto; box-sizing: border-box; padding: ${v.L.coverPad}; display: flex; flex-wrap: wrap; align-items: stretch; gap: ${v.L.coverGap};`}>
+  <section aria-labelledby="end-title" style={`order: ${v.L.endOrder}; position: relative; overflow: hidden; flex: 1 1 340px; max-width: ${v.L.bookMax}; min-height: ${v.L.endH}; box-sizing: border-box; padding: ${v.L.bookPad}; display: flex; flex-direction: column; border-radius: 12px; background: #4c4f2c; color: #fefcf3;`}>
+    <svg aria-hidden="true" viewBox="0 0 240 260" style={`position: absolute; top: 0; left: 0; width: ${v.L.leafW}; height: ${v.L.leafH};`}><path d="M0 0C90 34 174 128 210 250C148 150 80 84 0 40Z" fill="#a69e6e"></path></svg>
+    <img src="/logo-cream.svg" alt="해온 haeon" style={`position: relative; display: block; width: ${v.L.logoW}; height: auto; align-self: flex-end;`} />
+    <h1 id="end-title" style={`position: relative; margin: auto 0 0; padding-top: 24px; font: 600 ${v.L.endFont} 'Noto Serif KR', 'Nanum Myeongjo', serif;`}>{v.hasWho && <><span style="display: block;">{v.who} 님,</span></>}<span style="display: block;">수고하셨어요.</span></h1>
+    <span aria-hidden="true" style="display: block; flex: none; width: 28px; height: 1px; margin: 20px 0 16px; background: #fefcf3;"></span>
+    <p style="margin: 0; font: 400 16px/28px 'Noto Serif KR', 'Nanum Myeongjo', serif;">{v.totalName}</p>
+    <div style="display: flex; align-items: baseline; gap: 12px;">
+        <p style="position: relative; margin: 0; font: 700 60px/68px 'EB Garamond', serif; font-variant-numeric: lining-nums;">{v.score.total}<svg aria-hidden="true" viewBox="0 0 90 16" preserveAspectRatio="none" style="position: absolute; left: -4px; right: -4px; bottom: -8px; width: calc(100% + 8px); height: 14px;"><path d="M2 5C28 3 58 2 88 3M6 13C32 10 60 9 86 10" fill="none" stroke="#bec79e" stroke-width="2.4" stroke-linecap="round" vector-effect="non-scaling-stroke"></path></svg></p>
+        <p style="margin: 0; font: 500 18px/28px 'Noto Serif KR', 'Nanum Myeongjo', serif;">/ 100점</p>
+    </div>
+    <p style="margin: 20px 0 0; font: 400 15px/26px 'Noto Serif KR', 'Nanum Myeongjo', serif;">{v.endParts}</p>
+  </section>
+  <div style="order: 1; flex: 1 1 440px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 32px;">
+    <section aria-labelledby="again-title" style="display: flex; flex-direction: column; align-items: flex-start; gap: 14px;">
+      <h2 id="again-title" style="margin: 0; font: 600 22px/32px 'Noto Serif KR', 'Nanum Myeongjo', serif;">{v.againTitle}</h2>
+      {v.score.hasWrong && <>
+      <p style="margin: 0; font: 400 16px/28px 'Noto Serif KR', 'Nanum Myeongjo', serif;">번호를 누르면 그 문항의 해설로 이동해요.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px;">{v.score.wrong.map((w, i) => <Fragment key={i}><button type="button" onClick={w.go} aria-label={w.label} style="min-width: 44px; height: 44px; padding: 0 12px; border: 1px solid #564661; border-radius: 9999px; background: #eee6f0; color: #262502; font: 700 15px/20px 'Noto Serif KR', 'Nanum Myeongjo', serif; cursor: pointer;">{w.no}</button></Fragment>)}</div>
+      </>}
+      {v.selfLeft && <>
+      <p style="margin: 0; font: 400 16px/28px 'Noto Serif KR', 'Nanum Myeongjo', serif;">{v.selfLeftText} <button type="button" onClick={v.goSelf} style="min-height: 44px; padding: 0 2px; border: 0; background: none; color: #564661; font: 500 15px/22px 'Noto Sans KR', sans-serif; text-decoration: underline; text-underline-offset: 4px; cursor: pointer;">직접 채점하기</button></p>
+      </>}
+      <button type="button" onClick={v.again} style="margin-top: 4px; min-height: 48px; padding: 0 22px; border: 1px solid #262502; border-radius: 9999px; background: #fefcf3; color: #262502; font: 500 15px/22px 'Noto Sans KR', sans-serif; cursor: pointer;">처음부터 다시 풀기</button>
+    </section>
+    <section aria-labelledby="support-title" style={`box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: ${v.L.supportPad}; border-radius: 12px; background: #eeefde;`}>
+      <h2 id="support-title" style="margin: 0; font: 600 20px/30px 'Noto Serif KR', 'Nanum Myeongjo', serif;">다음 시험을 응원해 주세요.</h2>
+      <p style="margin: 0; font: 400 16px/28px 'Noto Serif KR', 'Nanum Myeongjo', serif;">이 시험은 해온한국어가 만들어 무료로 공개하고 있어요. 공부에 도움이 되었다면 후원으로 함께해 주세요.</p>
+      <p lang="en" style="margin: 0; font: 400 17px/26px 'EB Garamond', serif;">HAEON Korean created this test and shares it for free. If it helped you, feel free to support our next one.</p>
+      <a href={v.kofi} target="_blank" rel="noopener" style={`flex: none; align-self: ${v.L.supportSelf}; margin-top: 6px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 68px; padding: 10px ${v.L.supportBtn}; border: 0; border-radius: 9999px; background: #4c4f2c; color: #fefcf3; font: 500 16px/22px 'Noto Sans KR', sans-serif; text-decoration: none; cursor: pointer;`}><span style="display: inline-flex; align-items: center; gap: 8px;">Ko-fi로 해온한국어 후원하기<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none;"><path d="M8 16L17 7M9.5 7H17v7.5"></path></svg></span><span lang="en" style="font: 400 14px/20px 'Noto Sans KR', sans-serif;">Support HAEON Korean on Ko-fi</span></a>
+    </section>
+  </div>
+</main>
+</>}
+
 {v.isPaper && <>
 <header style="position: sticky; top: 0; z-index: 10; background: #4c4f2c; color: #fefcf3;">
   <div style={`max-width: ${v.L.maxW}; margin: 0 auto; box-sizing: border-box; padding: ${v.L.barPad}; display: flex; flex-wrap: wrap; align-items: center; gap: ${v.L.barGap};`}>
@@ -85,6 +153,7 @@ export const View = ({ v }) => (
     </>}
     {v.returned && <><p style="order: 3; margin: 0 0 0 auto; font: 500 14px/32px 'Noto Sans KR', sans-serif;">채점 결과 및 해설</p></>}
     {v.score.away && <><button type="button" onClick={v.score.back} style="order: 3; min-height: 44px; margin: -6px 0 -6px auto; padding: 0 2px; border: 0; background: none; color: #fefcf3; font: 500 14px/20px 'Noto Sans KR', sans-serif; text-decoration: underline; text-underline-offset: 4px; cursor: pointer;">점수 보기</button></>}
+    {v.graded && <><button type="button" onClick={v.finish} style="order: 4; flex: none; height: 44px; padding: 0 16px; border: 1px solid #fefcf3; border-radius: 9999px; background: transparent; color: #fefcf3; font: 500 14px/20px 'Noto Sans KR', sans-serif; cursor: pointer;">마치기</button></>}
   </div>
 </header>
 
@@ -226,7 +295,7 @@ export const View = ({ v }) => (
       </dl>
       {v.score.hasWrong && <>
       <div style="display: flex; flex-direction: column; gap: 8px;">
-        <p style="margin: 0; font: 700 15px/24px 'Noto Serif KR', 'Nanum Myeongjo', serif;">틀린 문항</p>
+        <p style="margin: 0; font: 700 15px/24px 'Noto Serif KR', 'Nanum Myeongjo', serif;">다시 볼 문항</p>
         <div style="display: flex; flex-wrap: wrap; gap: 8px;">{v.score.wrong.map((w, i) => <Fragment key={i}><button type="button" onClick={w.go} aria-label={w.label} style="width: 44px; height: 44px; padding: 0; border: 1px solid #564661; border-radius: 9999px; background: #fefcf3; color: #262502; font: 700 15px/20px 'Noto Serif KR', 'Nanum Myeongjo', serif; cursor: pointer;">{w.no}</button></Fragment>)}</div>
       </div>
       </>}
@@ -274,6 +343,7 @@ export const View = ({ v }) => (
       </section>
     </div>
     </>}
+    {v.score.show && <><button type="button" onClick={v.finish} style="width: 100%; min-height: 52px; padding: 0 20px; border: 0; border-radius: 9999px; background: #4c4f2c; color: #fefcf3; font: 500 16px/22px 'Noto Sans KR', sans-serif; cursor: pointer;">마치기</button></>}
   </aside>
   </>}
 </main>

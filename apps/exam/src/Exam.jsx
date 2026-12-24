@@ -4,6 +4,7 @@ import { Track } from './track.js';
 import { View } from './View.jsx';
 
 const LIMIT = 3600;
+const KOFI = 'https://ko-fi.com/haeonkorean';
 const FRESH = { t: 0, ans: {}, at: 0, self: {}, open: {}, script: {}, card: false, ask: false, tall: false, late: false };
 const toTop = () => { document.scrollingElement.scrollTop = 0; };
 
@@ -56,9 +57,11 @@ export class Exam extends Component {
   };
   finish(late) {
     this.track.stop();
-    this.setState({ mode: 'result', at: 0, open: {}, card: false, ask: false, late, ...(late ? { t: LIMIT } : {}) });
+    this.setState({ mode: 'report', at: 0, open: {}, card: false, ask: false, late, ...(late ? { t: LIMIT } : {}) });
     toTop();
   }
+  // 채점 결과(report) → 정답과 해설(result) → 마치는 화면(end). 해설 듣기는 화면을 떠날 때 멈춘다.
+  show = (mode, at = 0) => { this.track.stop(); this.setState({ mode, at, card: false }); toTop(); };
   again = () => { this.track.stop(); this.setState({ ...FRESH, mode: 'cover' }); toTop(); };
 
   // 화면 너비를 보고 PC 두 단 / 한 단 / 휴대폰 한 장으로 바꾼다
@@ -93,7 +96,8 @@ export class Exam extends Component {
   view() {
     const st = this.state, T = this.T;
     const { mode, t } = st, phone = st.size === 'phone', two = st.size === 'wide';
-    const isCover = mode === 'cover', graded = mode === 'result', isExam = mode === 'exam', isPaper = !isCover;
+    const isCover = mode === 'cover', isReport = mode === 'report', isEnd = mode === 'end', isExam = mode === 'exam';
+    const graded = mode === 'result' || isReport || isEnd, isPaper = isExam || mode === 'result';
     const left = Math.max(0, 3600 - t), en = !!st.en;
     const who = st.who;
     const ans = st.ans;
@@ -121,7 +125,7 @@ export class Exam extends Component {
     const auto = graded ? pageOf(wrongNos[0] ?? 1) : pageOf(castNo || 8);
     const at = st.at, page = at ? pageOf(at) : auto;
     const flip = (n) => { this.setState({ at: c.i >= 0 && isExam && n === auto ? 0 : pageNos[n][0] }); toTop(); };
-    const go = (no) => { this.setState((s) => ({ at: no, card: false, ask: false, open: { ...s.open, [no]: true } })); this.seek(no); };
+    const go = (no) => { this.setState((s) => ({ ...(graded ? { mode: 'result' } : {}), at: no, card: false, ask: false, open: { ...s.open, [no]: true } })); this.seek(no); };
     const last = page === pages.length - 1;
 
     const range = (s) => (s.q.length > 1 ? s.q[0].no + '~' + s.q[s.q.length - 1].no : String(s.q[0].no));
@@ -214,28 +218,35 @@ export class Exam extends Component {
     const got = (f) => ALL.filter((q) => q.f !== 'write' && f(q) && this.isRight(q, ans[q.no])).length * 4;
     const hear = got((q) => q.no <= 8), read = got((q) => q.no > 8), selfs = [21, 25].filter((n) => selfMarks[n] !== undefined), self = selfs.reduce((n, x) => n + selfMarks[x], 0);
     const score = {
-      show: graded && (!phone || !at), away: graded && phone && !!at, back: () => { this.setState({ at: 0 }); toTop(); }, total: hear + read + self, hear: hear + ' / 32', read: read + ' / 60', self: selfs.length ? self + ' / 8' : '채점 전',
+      show: graded && !phone, away: graded && phone, back: () => this.show('report'), total: hear + read + self, hear: hear + ' / 32', read: read + ' / 60', self: selfs.length ? self + ' / 8' : '채점 전', selfWait: selfs.length ? self + ' / 8' : '채점 전 (8점 만점)', wrongCount: wrongNos.length ? wrongNos.length + '개' : '없음',
       text: (st.late ? '제한 시간이 끝나 답안지가 자동으로 제출됐어요. ' : '') + (selfs.length < 2 ? '쓰기 21번과 25번은 예시 답안과 기준을 보고 직접 채점해 주세요. 선택한 점수가 총점에 더해져요.' : '모든 문항의 채점이 끝났어요.'),
       hasWrong: wrongNos.length > 0, wrong: wrongNos.map((no) => ({ no, label: no + '번 해설로 가기', go: () => go(no) }))
     };
+    const waiting = [21, 25].filter((n) => selfMarks[n] === undefined), selfLeft = waiting.length > 0;
     const empty = ALL.filter((q) => !this.isDone(q, ans[q.no])).map((q) => q.no);
     const mm = Math.floor(left / 60), ss = left % 60, pad2 = (n) => String(n).padStart(2, '0');
     const deg = Math.min(359.9, (left / 3600) * 360), rad = (deg * Math.PI) / 180;
     const rest = pages.length - 1 - page;
 
     const L = phone
-      ? { coverPad: '16px 16px 28px', coverGap: '28px', bookMax: 'none', bookH: '500px', bookPad: '28px', leafW: '168px', leafH: '182px', logoW: '54px', titleFont: '36px/48px', startPos: 'sticky', startPad: '10px 0', startFlex: '1 1 100%',
+      ? { coverPad: '16px 16px 28px', coverGap: '28px', bookMax: 'none', bookH: '500px', bookPad: '28px', leafW: '168px', leafH: '182px', logoW: '54px', reportH: '0', reportPad: '20px 22px', reportLeafW: '112px', reportLeafH: '121px', reportTitle: '26px/36px', reportGap: '16px', totalFont: '76px/76px', endOrder: 0, endH: '440px', endFont: '34px/46px', supportPad: '22px 20px', supportSelf: 'stretch', supportBtn: '14px', titleFont: '36px/48px', startPos: 'sticky', startPad: '10px 0', startFlex: '1 1 100%',
           barPad: '8px 14px', barGap: '4px 12px', nameFont: '15px/24px', castOrder: 3, castFlex: '1 1 100%', castH: '36px', timeOrder: 2, dial: 26,
           deskPad: '14px 12px 24px', deskGap: '16px', sheetFlex: '1 1 100%', sheetPad: '14px 18px 46px', sheetTag: '', cols: 'minmax(0, 1fr)', maxW: '720px', sheetH: '0', choiceH: '44px', matchCols: 'minmax(0, 1fr)', pairW: '52px', blankH: '40px',
           asidePos: score.show ? 'static' : 'absolute', asideOrder: 1, asideFlex: '1 1 100%', askAlign: 'center', askPad: '16px' }
-      : { coverPad: '48px 40px', coverGap: '64px', bookMax: '440px', bookH: '620px', bookPad: '40px', leafW: '240px', leafH: '260px', logoW: '64px', titleFont: '44px/58px', startPos: 'static', startPad: '0', startFlex: '0 0 auto',
+      : { coverPad: '48px 40px', coverGap: '64px', bookMax: '440px', bookH: '620px', bookPad: '40px', leafW: '240px', leafH: '260px', logoW: '64px', reportH: '560px', reportPad: '40px', reportLeafW: '240px', reportLeafH: '260px', reportTitle: '44px/58px', reportGap: '20px', totalFont: '104px/104px', endOrder: 2, endH: '620px', endFont: '40px/54px', supportPad: '26px 28px', supportSelf: 'flex-start', supportBtn: '28px', titleFont: '44px/58px', startPos: 'static', startPad: '0', startFlex: '0 0 auto',
           barPad: '10px 24px', barGap: '8px 32px', nameFont: '16px/24px', castOrder: 2, castFlex: '1 1 320px', castH: '48px', timeOrder: 3, dial: 38,
           deskPad: '24px 24px 44px', deskGap: '32px', sheetFlex: '1 1 560px', sheetPad: '24px 36px 14px', sheetTag: 'ㅈ·ㅊ·ㅉ 듣기 시험 2', cols: two ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', maxW: '1360px', sheetH: '820px', choiceH: '34px', matchCols: 'repeat(2, minmax(0, 1fr))', pairW: '34px', blankH: '30px',
           asidePos: graded ? 'static' : 'sticky', asideOrder: 3, asideFlex: '0 0 300px', askAlign: 'flex-start', askPad: '200px 24px 24px' };
     const edge = (n) => n + 'px ' + n + 'px 0 -1px #fefcf3, ' + n + 'px ' + n + 'px 0 0 #b6b4b2';
 
     return {
-      L, isCover, isPaper, isExam, graded, returned: graded && !score.away, isPhone: isPaper && phone, isPc: !phone, ground: isCover ? '#fefcf3' : '#eeefde',
+      L, isCover, isPaper, isExam, graded, returned: graded && !score.away, isPhone: isPaper && phone, isPc: !phone, ground: isPaper ? '#eeefde' : '#fefcf3', isReport, isEnd,
+      hasWho: who.trim() !== '',
+      reportLead: st.late ? '제한 시간이 끝나 답안지가 자동으로 제출됐어요.' : '답안지를 제출했어요.',
+      selfLeft, selfLeftText: '쓰기 ' + (waiting.length === 2 ? '21번과 25번' : waiting[0] + '번') + ' 채점이 남아 있어요.', selfKindText: '쓰기 ' + (waiting.length === 2 ? '21번과 25번' : waiting[0] + '번') + '은 직접 채점하는 문항이에요.', goSelf: () => go(waiting[0]),
+      totalName: selfLeft ? '직접 채점 전 점수' : '최종 점수', endParts: '듣기 ' + hear + ' · 읽기·쓰기 ' + read + (selfs.length ? ' · 직접 채점 ' + self : ''),
+      againTitle: wrongNos.length ? '다시 볼 문항' : self === 8 ? '모든 문항을 맞혔어요.' : '쓰기 외 모든 문항을 맞혔어요.',
+      toReview: () => this.show('result', wrongNos[0] ?? 1), finish: () => this.show('end'), kofi: KOFI,
       setRoot: this.setRoot,
       who, typeWho: (e) => this.setState({ who: e.target.value }),
       sound: st.sound, soundBg: st.sound ? '#eeefde' : '#fefcf3', soundLabel: st.sound ? '재생 멈추기' : '오디오 확인', soundText: st.heard ? '음성이 또렷하게 들리면 오디오 확인이 완료됐어요.' : '스피커나 이어폰을 준비한 후 아래 버튼을 눌러 주세요.', toggleSound: this.toggleSound,
@@ -247,7 +258,7 @@ export class Exam extends Component {
       dial: left <= 0 ? 'M20 20' : 'M20 20L20 6A14 14 0 ' + (deg > 180 ? 1 : 0) + ' 1 ' + (20 + 14 * Math.sin(rad)).toFixed(2) + ' ' + (20 - 14 * Math.cos(rad)).toFixed(2) + 'Z',
       stack: rest > 1 ? edge(5) + ', ' + edge(10) : rest === 1 ? edge(5) : 'none', fold: rest > 0,
       partName: T[pages[page][0][0][0]].part, pageNo: page + 1 + ' / ' + pages.length, cols,
-      prev: () => flip(page - 1), prevVis: page > 0 ? 'visible' : 'hidden', next: () => (last ? this.setState({ ask: true }) : flip(page + 1)), nextVis: last && graded ? 'hidden' : 'visible', nextLabel: last ? '답안지 제출' : '다음 쪽 →',
+      prev: () => flip(page - 1), prevVis: page > 0 ? 'visible' : 'hidden', next: () => { if (!last) flip(page + 1); else if (graded) this.show('end'); else this.setState({ ask: true }); }, nextVis: 'visible', nextLabel: last ? (graded ? '마치기 →' : '답안지 제출') : '다음 쪽 →',
       cursor: graded ? 'default' : 'pointer', tall, tallLabel: tall ? '지문 접기' : '지문 전체 보기', toggleTall: () => this.setState({ tall: !tall }),
       en, enLabel: en ? '영어 해설 접기' : '영어 해설 보기', toggleEn: () => this.setState({ en: !en }),
       aside: !phone || score.show || cardOpen, score, card, openCard: () => this.setState({ card: true }), closeCard: () => this.setState({ card: false }), strip: pageNos[page].map(row),
