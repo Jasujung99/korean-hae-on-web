@@ -3,10 +3,10 @@ import type { OrderStatus } from "../shared/api.ts";
 import type { Order } from "./orders.ts";
 import type { PortOnePayment } from "./portone.ts";
 
-export type Expected = { storeId: string; channelKey: string };
+export type Expected = { storeId: string };
 export type Verdict = { status: OrderStatus; problems: string[] };
 
-export function judge(order: Pick<Order, "id" | "amount">, payment: PortOnePayment | null, expected: Expected): Verdict {
+export function judge(order: Pick<Order, "id" | "amount" | "channelKey">, payment: PortOnePayment | null, expected: Expected): Verdict {
   if (!payment) return { status: "waiting", problems: [] };
   switch (payment.status) {
     case "PAID": {
@@ -15,7 +15,7 @@ export function judge(order: Pick<Order, "id" | "amount">, payment: PortOnePayme
       if (payment.storeId !== expected.storeId) problems.push("storeId");
       if (payment.currency !== "KRW") problems.push("currency");
       if (payment.amount?.total !== order.amount) problems.push("amount");
-      if (payment.channel?.key !== expected.channelKey) problems.push("channelKey");
+      if (payment.channel?.key !== order.channelKey) problems.push("channelKey");
       // 아직 테스트만 받는다. 실제 결제를 열 때 이 줄을 설정으로 바꾼다.
       if (payment.channel?.type !== "TEST") problems.push("channelType");
       return { status: problems.length ? "mismatch" : "paid", problems };

@@ -24,6 +24,6 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export const getShop = () => call<ShopView>("/api/shop");
-export const createOrder = (input: { productId: string; name: string; email: string; phone: string }) => call<{ order: OrderView; pay: PayRequest }>("/api/orders", input);
+export const createOrder = (input: { productId: string; channel: string; name: string; email: string; phone: string }) => call<{ order: OrderView; pay: PayRequest }>("/api/orders", input);
 export const checkOrder = async (id: string) => (await call<{ order: OrderView }>(`/api/orders/${encodeURIComponent(id)}/check`, {})).order;
 export const fileUrl = (id: string) => `/api/orders/${encodeURIComponent(id)}/file`;

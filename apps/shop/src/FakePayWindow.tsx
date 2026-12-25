@@ -10,7 +10,7 @@ export default function FakePayWindow({ pay, onClose }: { pay: PayRequest; onClo
     if (!dialog.current?.open) dialog.current?.showModal?.();
   }, []);
   async function settle(outcome: "paid" | "failed" | "wrong-amount") {
-    await fetch("/api/dev/pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paymentId: pay.paymentId, amount: pay.totalAmount, outcome }) });
+    await fetch("/api/dev/pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paymentId: pay.paymentId, channelKey: pay.channelKey, amount: pay.totalAmount, outcome }) });
     onClose(outcome === "failed" ? { kind: "done", message: "카드 한도를 넘었어요. (가짜 실패)" } : { kind: "done" });
   }
   const cancel = () => onClose({ kind: "done", message: "결제창을 닫았어요." });

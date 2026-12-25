@@ -8,7 +8,7 @@ import { getRequestListener } from "@hono/node-server";
 import type { Plugin } from "vite";
 import { createShopApp } from "./app.ts";
 import { readPortOneKeys } from "./config.ts";
-import { createFakePortOne, FAKE_CHANNEL_KEY, FAKE_STORE_ID, type FakeOutcome } from "./fake-portone.ts";
+import { createFakePortOne, fakeChannelKey, FAKE_STORE_ID, type FakeOutcome } from "./fake-portone.ts";
 import { createMemoryOrderRepo } from "./orders.ts";
 import { createPortOneLookup } from "./portone.ts";
 
@@ -28,7 +28,10 @@ export function shopApiPlugin(): Plugin {
         mode: keys ? "test" : "fake",
         origins: [`http://127.0.0.1:${port}`, `http://localhost:${port}`],
         storeId: keys?.storeId ?? FAKE_STORE_ID,
-        channelKey: keys?.channelKey ?? FAKE_CHANNEL_KEY,
+        channels: [
+          { id: "inicis", name: "KG이니시스", blockedCards: "KB국민카드와 카카오뱅크 카드", key: keys?.channelKey ?? fakeChannelKey("inicis") },
+          { id: "nice", name: "나이스정보통신", blockedCards: "KB국민카드와 NH농협카드", key: keys ? keys.niceChannelKey : fakeChannelKey("nice") },
+        ].filter((channel) => channel.key),
         lookup: keys ? createPortOneLookup(keys) : fake!.lookup,
         orders: createMemoryOrderRepo(),
         readFile: async (id) => (TEST_FILES[id] ? new Uint8Array(await readFile(TEST_FILES[id])) : null),
@@ -37,8 +40,8 @@ export function shopApiPlugin(): Plugin {
       const listener = getRequestListener(async (request) => {
         const url = new URL(request.url);
         if (fake && url.pathname === "/api/dev/pay" && request.method === "POST") {
-          const body = (await request.json()) as { paymentId: string; amount: number; outcome: FakeOutcome };
-          fake.settle(body.paymentId, body.amount, body.outcome);
+          const body = (await request.json()) as { paymentId: string; channelKey: string; amount: number; outcome: FakeOutcome };
+          fake.settle(body.paymentId, body.channelKey, body.amount, body.outcome);
           return Response.json({ ok: true });
         }
         return app.fetch(request);

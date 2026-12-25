@@ -9,7 +9,10 @@ const KEYS = {
   apiSecret: { env: "SHOP_PORTONE_API_SECRET", file: "portone_api_secret.txt" },
 } as const;
 
-export type PortOneKeys = Record<keyof typeof KEYS, string>;
+/** 없어도 되는 둘째 결제사(나이스정보통신) */
+const NICE = { env: "SHOP_PORTONE_NICE_CHANNEL_KEY", file: "portone_nice_channel_key.txt" };
+
+export type PortOneKeys = Record<keyof typeof KEYS, string> & { niceChannelKey: string };
 
 export function readPortOneKeys(env: Record<string, string | undefined>): PortOneKeys | null {
   const dir = env.SHOP_KEYS_DIR?.trim();
@@ -19,11 +22,12 @@ export function readPortOneKeys(env: Record<string, string | undefined>): PortOn
     const path = dir ? join(dir, file) : "";
     return path && existsSync(path) ? readFileSync(path, "utf8").replace(/^\uFEFF/, "").trim() : "";
   };
-  const keys: PortOneKeys = { storeId: read(KEYS.storeId), channelKey: read(KEYS.channelKey), apiSecret: read(KEYS.apiSecret) };
+  const keys: PortOneKeys = { storeId: read(KEYS.storeId), channelKey: read(KEYS.channelKey), apiSecret: read(KEYS.apiSecret), niceChannelKey: read(NICE) };
   const missing = (Object.keys(KEYS) as Array<keyof typeof KEYS>).filter((name) => !keys[name]);
   if (missing.length === 3) return null;
   if (missing.length) throw new Error(`포트원 키가 일부만 있어요. 빠진 것: ${missing.map((name) => `${KEYS[name].file}(${KEYS[name].env})`).join(", ")}`);
   if (!keys.storeId.startsWith("store-")) throw new Error("portone_store_id.txt는 store-로 시작하는 V2 Store ID여야 해요.");
   if (!keys.channelKey.startsWith("channel-key-")) throw new Error("portone_channel_key.txt는 channel-key-로 시작하는 채널 키여야 해요.");
+  if (keys.niceChannelKey && !keys.niceChannelKey.startsWith("channel-key-")) throw new Error("portone_nice_channel_key.txt는 channel-key-로 시작하는 채널 키여야 해요.");
   return keys;
 }

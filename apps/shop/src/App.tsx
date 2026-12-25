@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import logo from "@design/logos/logo-olive.svg";
-import type { OrderView, PayMode, PayRequest, ShopView } from "../shared/api.ts";
+import type { OrderView, PayChannel, PayMode, PayRequest, ShopView } from "../shared/api.ts";
 import { readBuyer, type Buyer, type BuyerErrors } from "../shared/buyer.ts";
 import { won, type Product } from "../shared/products.ts";
 import { ApiError, checkOrder, createOrder, fileUrl, getShop } from "./api.ts";
@@ -24,6 +24,7 @@ export function App() {
   const [shop, setShop] = useState<ShopView | null>(null);
   const [failed, setFailed] = useState(false);
   const [done, setDone] = useState(readDone);
+  const [channelId, setChannelId] = useState("");
 
   useEffect(() => {
     getShop().then(setShop, () => setFailed(true));
@@ -39,28 +40,29 @@ export function App() {
   }, []);
 
   const product = shop?.products[0];
+  const channel = shop?.channels.find((item) => item.id === channelId) ?? shop?.channels[0];
   return (
     <div className="sh-page">
       <header className="sh-header">
         <a href="/" aria-label="해온 자료 첫 화면"><img src={logo} alt="해온 haeon" /></a>
         <span className="sh-app">자료</span>
       </header>
-      {shop && <TestNote mode={shop.mode} />}
+      {shop && channel && <TestNote mode={shop.mode} channel={channel} />}
       <main className="sh-main">
         {failed && <Message title="화면을 불러오지 못했어요."><button type="button" className="sh-btn" onClick={() => window.location.reload()}>다시 불러오기</button></Message>}
         {shop && done && <Done key={done.id} id={done.id} message={done.message} onBack={() => go("/")} />}
-        {shop && !done && product && <Buy product={product} mode={shop.mode} onPaid={(id) => go(`/done?paymentId=${encodeURIComponent(id)}`)} />}
+        {shop && !done && product && channel && <Buy product={product} mode={shop.mode} channels={shop.channels} channel={channel} onChannel={setChannelId} onPaid={(id) => go(`/done?paymentId=${encodeURIComponent(id)}`)} />}
       </main>
     </div>
   );
 }
 
-function TestNote({ mode }: { mode: PayMode }) {
+function TestNote({ mode, channel }: { mode: PayMode; channel: PayChannel }) {
   return (
     <p className="sh-note" role="note">
       {mode === "fake"
         ? "테스트 화면이에요. 포트원 키가 없어 가짜 결제창이 열리고, 돈은 나가지 않아요."
-        : "테스트 결제예요. 카드에서 실제로 출금되고, 밤 11시~11시 50분에 자동 취소돼요. 간편결제는 자동 취소되지 않으니 고르지 마세요. KB국민카드와 카카오뱅크 카드는 쓸 수 없어요."}
+        : `테스트 결제예요. 카드에서 실제로 출금되고, 밤 11시~11시 50분에 자동 취소돼요. 간편결제는 자동 취소되지 않으니 고르지 마세요. ${channel.name}에서는 ${channel.blockedCards}를 쓸 수 없어요.`}
     </p>
   );
 }
@@ -80,7 +82,7 @@ const FIELDS: ReadonlyArray<{ name: keyof Buyer; label: string; type: string; au
   { name: "phone", label: "휴대폰 번호", type: "tel", autoComplete: "tel" },
 ];
 
-function Buy({ product, mode, onPaid }: { product: Product; mode: PayMode; onPaid: (id: string) => void }) {
+function Buy({ product, mode, channels, channel, onChannel, onPaid }: { product: Product; mode: PayMode; channels: PayChannel[]; channel: PayChannel; onChannel: (id: string) => void; onPaid: (id: string) => void }) {
   const [buyer, setBuyer] = useState<Buyer>({ name: "", email: "", phone: "" });
   const [errors, setErrors] = useState<BuyerErrors>({});
   const [notice, setNotice] = useState("");
@@ -116,7 +118,7 @@ function Buy({ product, mode, onPaid }: { product: Product; mode: PayMode; onPai
     }
     setBusy(true);
     try {
-      const { pay } = await createOrder({ productId: product.id, ...checked.buyer });
+      const { pay } = await createOrder({ productId: product.id, channel: channel.id, ...checked.buyer });
       if (mode === "fake") setFakePay(pay);
       else await finish(pay.paymentId, await openPayWindow(pay));
     } catch (error) {
@@ -152,6 +154,17 @@ function Buy({ product, mode, onPaid }: { product: Product; mode: PayMode; onPai
             {errors[field.name] && <p className="sh-error" id={`buyer-${field.name}-error`}>{errors[field.name]}</p>}
           </div>
         ))}
+        {channels.length > 1 && (
+          <fieldset className="sh-channels" disabled={busy}>
+            <legend>결제사 (테스트용)</legend>
+            {channels.map((item) => (
+              <label key={item.id}>
+                <input type="radio" name="channel" value={item.id} checked={item.id === channel.id} onChange={() => onChannel(item.id)} />
+                {item.name}
+              </label>
+            ))}
+          </fieldset>
+        )}
         <button type="submit" className="sh-btn is-main" disabled={busy}>{busy ? "결제창을 여는 중" : `${won(product.price)} 결제하기`}</button>
         <p className="sh-status" role="status">{notice}</p>
       </form>

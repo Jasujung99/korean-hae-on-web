@@ -8,6 +8,8 @@ export type Order = {
   productId: string;
   name: string;
   amount: number;
+  /** 이 주문의 결제창을 연 포트원 채널. 다른 채널로 결제된 것은 받지 않는다. */
+  channelKey: string;
   buyer: Buyer;
   /** 주문한 브라우저의 쿠키를 해시한 값. 이 브라우저만 주문을 보고 자료를 받는다. */
   ownerHash: string;

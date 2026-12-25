@@ -20,19 +20,20 @@ npm run typecheck
 npm test
 ```
 
-키가 없으면 가짜 결제창으로 돈다(돈이 나가지 않음). 포트원 테스트 채널로 돌리려면 셋을 모두 준다.
+키가 없으면 가짜 결제창으로 돈다(돈이 나가지 않음). 포트원 테스트 채널로 돌리려면 나이스를 뺀 셋을 모두 준다.
 
 | 환경 변수 | `SHOP_KEYS_DIR` 폴더의 파일 | 포트원 콘솔 |
 |---|---|---|
 | `SHOP_PORTONE_STORE_ID` | `portone_store_id.txt` | Store ID |
 | `SHOP_PORTONE_CHANNEL_KEY` | `portone_channel_key.txt` | 테스트 채널(KG이니시스 일반결제, INIpayTest)의 채널 키 |
+| `SHOP_PORTONE_NICE_CHANNEL_KEY` (없어도 됨) | `portone_nice_channel_key.txt` | 테스트 채널(나이스정보통신 V2, iamport00m)의 채널 키. 있으면 결제사 선택 칸이 나온다 |
 | `SHOP_PORTONE_API_SECRET` | `portone_api_secret.txt` | V2 API Secret |
 
 API Secret은 저장소·화면·기록에 남기지 않는다.
 
 ## 테스트 결제에서 조심할 것
 
-- KG이니시스 테스트 결제는 실제로 출금되고 매일 23:00~23:50에 자동 취소된다. 간편결제는 자동 취소되지 않을 수 있어 직접 환불한다. KB국민·카카오뱅크 카드는 안 된다.
+- KG이니시스 테스트 결제는 실제로 출금되고 매일 23:00~23:50에 자동 취소된다. 간편결제는 자동 취소되지 않을 수 있어 직접 환불한다. KG이니시스는 KB국민·카카오뱅크, 나이스는 KB국민·NH농협 카드가 안 된다.
 - 구매자 이메일은 문서대로 `@`와 `.` 말고는 막았다. 실제 결제창이 `-`나 `_`를 받는지 확인되면 `shared/buyer.ts`를 푼다.
 
 ## 배포 전에 할 것

@@ -12,7 +12,10 @@ export type OrderStatus = "waiting" | "paid" | "failed" | "cancelled" | "mismatc
 
 export type OrderView = { id: string; productId: string; name: string; amount: number; status: OrderStatus };
 
-export type ShopView = { mode: PayMode; products: readonly Product[] };
+/** 고를 수 있는 결제사. blockedCards는 테스트에서 안 되는 카드. */
+export type PayChannel = { id: string; name: string; blockedCards: string };
+
+export type ShopView = { mode: PayMode; products: readonly Product[]; channels: PayChannel[] };
 
 /** 결제창을 여는 데 필요한 값. storeId와 channelKey는 화면에 나와도 되는 값이다. */
 export type PayRequest = {

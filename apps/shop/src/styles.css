@@ -24,6 +24,11 @@ button:disabled { opacity: 0.55; cursor: default; }
 .sh-field label { font-size: 14px; font-weight: 500; }
 .sh-field input { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--paper); font-size: 16px; }
 .sh-field input[aria-invalid="true"] { border: 2px solid var(--coral); padding: 0 13px; }
+.sh-channels { display: flex; gap: 8px; margin: 0; padding: 0; border: 0; }
+.sh-channels legend { padding: 0 0 6px; font-size: 14px; font-weight: 500; }
+.sh-channels label { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); cursor: pointer; }
+.sh-channels label:has(:checked) { border-color: var(--olive); background: var(--wash-sage); }
+.sh-channels input { accent-color: var(--olive); }
 .sh-error { font-size: 13px; line-height: 20px; }
 .sh-status:empty { display: none; }
 .sh-status { padding: 12px 14px; border-left: 3px solid var(--coral); font-size: 14px; }

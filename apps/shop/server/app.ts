@@ -9,7 +9,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { getCookie, setCookie } from "hono/cookie";
-import type { OrderView, PayMode, PayRequest, ShopView } from "../shared/api.ts";
+import type { OrderView, PayChannel, PayMode, PayRequest, ShopView } from "../shared/api.ts";
 import { readBuyer } from "../shared/buyer.ts";
 import { findProduct, products } from "../shared/products.ts";
 import { judge } from "./judge.ts";
@@ -21,7 +21,8 @@ export type ShopDeps = {
   /** 쓰기 요청을 받을 Origin들 */
   origins: string[];
   storeId: string;
-  channelKey: string;
+  /** 첫 번째가 기본 결제사 */
+  channels: ReadonlyArray<PayChannel & { key: string }>;
   lookup: PaymentLookup;
   orders: OrderRepo;
   /** 상품의 파일. 없으면 null */
@@ -68,13 +69,15 @@ export function createShopApp(deps: ShopDeps) {
     return order && order.ownerHash === hash(owner) ? order : null;
   }
 
-  app.get("/api/shop", (c) => c.json({ mode: deps.mode, products } satisfies ShopView));
+  app.get("/api/shop", (c) => c.json({ mode: deps.mode, products, channels: deps.channels.map(({ id, name, blockedCards }) => ({ id, name, blockedCards })) } satisfies ShopView));
 
   app.post("/api/orders", async (c) => {
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body || typeof body !== "object") return c.json({ error: "bad_json" }, 400);
     const product = findProduct(body.productId);
     if (!product) return c.json({ error: "no_product" }, 404);
+    const channel = body.channel === undefined ? deps.channels[0] : deps.channels.find((item) => item.id === body.channel);
+    if (!channel) return c.json({ error: "no_channel" }, 400);
     const { buyer, errors } = readBuyer(body);
     if (Object.keys(errors).length) return c.json({ error: "bad_buyer", fields: errors }, 400);
 
@@ -84,11 +87,11 @@ export function createShopApp(deps: ShopDeps) {
     setCookie(c, cookieName, owner, { httpOnly: true, sameSite: "Lax", secure: deps.secureCookies, path: "/", maxAge: 30 * 24 * 60 * 60 });
 
     const createdAt = now();
-    const order: Order = { id: newOrderId(createdAt), productId: product.id, name: product.name, amount: product.price, buyer, ownerHash: hash(owner), status: "waiting", createdAt };
+    const order: Order = { id: newOrderId(createdAt), productId: product.id, name: product.name, amount: product.price, channelKey: channel.key, buyer, ownerHash: hash(owner), status: "waiting", createdAt };
     await deps.orders.add(order);
     const pay: PayRequest = {
       storeId: deps.storeId,
-      channelKey: deps.channelKey,
+      channelKey: channel.key,
       paymentId: order.id,
       orderName: order.name,
       totalAmount: order.amount,

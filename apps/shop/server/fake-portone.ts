@@ -2,7 +2,7 @@
 import type { PaymentLookup, PortOnePayment } from "./portone.ts";
 
 export const FAKE_STORE_ID = "store-fake";
-export const FAKE_CHANNEL_KEY = "channel-key-fake";
+export const fakeChannelKey = (id: string) => `channel-key-fake-${id}`;
 export type FakeOutcome = "paid" | "failed" | "wrong-amount";
 
 export function createFakePortOne() {
@@ -10,14 +10,14 @@ export function createFakePortOne() {
   const lookup: PaymentLookup = async (paymentId) => payments.get(paymentId) ?? null;
   return {
     lookup,
-    settle(paymentId: string, amount: number, outcome: FakeOutcome) {
+    settle(paymentId: string, channelKey: string, amount: number, outcome: FakeOutcome) {
       payments.set(paymentId, {
         status: outcome === "failed" ? "FAILED" : "PAID",
         id: paymentId,
         storeId: FAKE_STORE_ID,
         currency: "KRW",
         amount: { total: outcome === "wrong-amount" ? 100 : amount },
-        channel: { type: "TEST", key: FAKE_CHANNEL_KEY },
+        channel: { type: "TEST", key: channelKey },
       });
     },
   };

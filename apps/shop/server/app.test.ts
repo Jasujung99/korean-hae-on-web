@@ -13,6 +13,7 @@ import { createPortOneLookup, PaymentLookupError, type PortOnePayment } from "./
 const ORIGIN = "http://127.0.0.1:4178";
 const STORE = "store-t";
 const CHANNEL = "channel-key-t";
+const NICE = "channel-key-n";
 const good = { productId: "vowel-writing", name: "김해온", email: "test@example.com", phone: "010-1234-5678" };
 
 function setup() {
@@ -22,7 +23,7 @@ function setup() {
     mode: "test",
     origins: [ORIGIN],
     storeId: STORE,
-    channelKey: CHANNEL,
+    channels: [{ id: "inicis", name: "KG", blockedCards: "", key: CHANNEL }, { id: "nice", name: "나이스", blockedCards: "", key: NICE }],
     lookup: async (id) => {
       if (state.broken) throw new PaymentLookupError("down");
       return payments.get(id) ?? null;
@@ -74,6 +75,18 @@ describe("주문과 결제 확인", () => {
     expect((await app.request(`/api/orders/${made.id}/file`, { headers: { cookie } })).status).toBe(402);
   });
 
+  it("고른 결제사로 결제된 것만 받는다", async () => {
+    const { app, payments, post, order, paid, status } = setup();
+    const { order: made, pay, cookie } = await order({ ...good, channel: "nice" });
+    expect(pay.channelKey).toBe(NICE);
+    payments.set(made.id, paid(made.id));
+    expect(await status(await post(`/api/orders/${made.id}/check`, {}, cookie))).toBe("mismatch");
+    payments.set(made.id, paid(made.id, { channel: { type: "TEST", key: NICE } }));
+    expect(await status(await post(`/api/orders/${made.id}/check`, {}, cookie))).toBe("paid");
+    expect((await post("/api/orders", { ...good, channel: "nope" })).status).toBe(400);
+    expect(await (await app.request("/api/shop")).text()).not.toContain("channel-key-");
+  });
+
   it("취소되면 파일을 닫는다", async () => {
     const { app, payments, post, order, paid, status } = setup();
     const { order: made, cookie } = await order();
@@ -117,8 +130,8 @@ describe("주문과 결제 확인", () => {
 });
 
 describe("결제 판정", () => {
-  const order = { id: "o1", amount: 3900 };
-  const expected = { storeId: STORE, channelKey: CHANNEL };
+  const order = { id: "o1", amount: 3900, channelKey: CHANNEL };
+  const expected = { storeId: STORE };
   const base: PortOnePayment = { status: "PAID", id: "o1", storeId: STORE, currency: "KRW", amount: { total: 3900 }, channel: { type: "TEST", key: CHANNEL } };
   it.each<[string, Partial<PortOnePayment>, string]>([
     ["paymentId", { id: "o2" }, "paymentId"],
