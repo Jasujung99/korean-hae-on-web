@@ -29,6 +29,8 @@ npm test
 | `SHOP_PORTONE_NICE_CHANNEL_KEY` (없어도 됨) | `portone_nice_channel_key.txt` | 테스트 채널(나이스정보통신 V2, iamport00m)의 채널 키. 있으면 결제사 선택 칸이 나온다 |
 | `SHOP_PORTONE_API_SECRET` | `portone_api_secret.txt` | V2 API Secret |
 
+주문은 기본으로 메모리에만 있다. `SHOP_USE_DB=1`이면 Supabase(`shop_orders`)에 테스트 주문으로 저장한다(`supabase_url.txt`, `supabase_secret_key.txt`). 운영 DB이므로 마이그레이션 `20261226000000_shop_orders.sql`을 먼저 적용한다.
+
 API Secret은 저장소·화면·기록에 남기지 않는다.
 
 ## 테스트 결제에서 조심할 것
@@ -38,8 +40,8 @@ API Secret은 저장소·화면·기록에 남기지 않는다.
 
 ## 배포 전에 할 것
 
-- 주문 저장: 지금은 메모리라 서버를 다시 켜면 사라진다. Supabase 판을 만든다.
-- 결제 알림(웹훅): 결제 뒤 화면을 닫아도 주문이 맞춰지게 한다.
+- 결제 알림 등록: 포트원 콘솔 [결제알림(Webhook) 관리]의 V2 테스트에 `https://<주소>/api/webhooks/portone`(버전 2024-04-25, JSON)을 넣고, 시크릿을 `SHOP_PORTONE_WEBHOOK_SECRET`(파일 `portone_webhook_secret.txt`)으로 준다. 포트원이 닿을 수 있는 공개 주소가 있어야 한다.
+- 결제하지 않고 남은 주문의 구매자 정보를 언제 지울지 정한다.
 - 파일: 공개 저장소의 `hangeul_worksheet_1.pdf`를 테스트로 쓴다. 팔 파일은 저장소에 넣지 않고 비공개 R2에 둔다.
 - 주문을 만든 브라우저가 아니어도 자료를 받을 방법(이메일 등), 주문 요청 수 제한.
 - 약관·개인정보처리방침·환불 규정·사업자 정보. 카드사 심사에도 필요하다.

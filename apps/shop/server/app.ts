@@ -4,8 +4,10 @@
 // 1. 화면이 상품 id와 구매자 정보를 보내면, 서버가 가격을 정해 주문을 만들고 결제창에 넣을 값을 준다.
 // 2. 화면이 포트원 결제창을 연다. 결제가 끝나면 주문 번호로 /check를 부른다.
 // 3. 서버가 포트원에 직접 물어 금액·통화·상점·채널이 주문과 같을 때만 '결제됨'으로 바꾼다.
-// 4. '결제됨'인 주문만, 주문한 브라우저에만 자료를 준다.
+// 4. 화면이 닫혀도 포트원의 결제 알림(웹훅)이 오면 같은 확인을 한다. 취소도 이 길로 들어온다.
+// 5. '결제됨'인 주문만, 주문한 브라우저에만 자료를 준다.
 import { createHash, randomBytes } from "node:crypto";
+import { verify as verifyWebhook } from "@portone/server-sdk/webhook";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { getCookie, setCookie } from "hono/cookie";
@@ -25,6 +27,8 @@ export type ShopDeps = {
   channels: ReadonlyArray<PayChannel & { key: string }>;
   lookup: PaymentLookup;
   orders: OrderRepo;
+  /** 포트원 콘솔의 웹훅 시크릿. 없으면 결제 알림을 받지 않는다. */
+  webhookSecret: string | null;
   /** 상품의 파일. 없으면 null */
   readFile: (productId: string) => Promise<Uint8Array | null>;
   secureCookies: boolean;
@@ -32,6 +36,7 @@ export type ShopDeps = {
   log?: (message: string) => void;
 };
 
+const WEBHOOK_PATH = "/api/webhooks/portone";
 const OWNER_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const hash = (value: string) => createHash("sha256").update(`shop-buyer:${value}`).digest("hex");
 
@@ -50,7 +55,8 @@ export function createShopApp(deps: ShopDeps) {
   const app = new Hono();
 
   app.use("/api/*", async (c, next) => {
-    if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+    // 결제 알림은 브라우저가 아니라 포트원 서버가 보낸다. Origin 대신 서명을 확인한다.
+    if (c.req.method !== "GET" && c.req.method !== "HEAD" && c.req.path !== WEBHOOK_PATH) {
       if (!deps.origins.includes(c.req.header("origin") ?? "")) return c.json({ error: "bad_origin" }, 403);
       if (!(c.req.header("content-type") ?? "").startsWith("application/json")) return c.json({ error: "json_only" }, 415);
     }
@@ -59,7 +65,22 @@ export function createShopApp(deps: ShopDeps) {
     c.header("X-Content-Type-Options", "nosniff");
     c.header("X-Robots-Tag", "noindex, nofollow");
   });
-  app.use("/api/*", bodyLimit({ maxSize: 4096, onError: (c) => c.json({ error: "too_large" }, 413) }));
+  const tooLarge = (c: Context) => c.json({ error: "too_large" }, 413);
+  const small = bodyLimit({ maxSize: 4096, onError: tooLarge });
+  const forWebhook = bodyLimit({ maxSize: 64 * 1024, onError: tooLarge });
+  app.use("/api/*", (c, next) => (c.req.path === WEBHOOK_PATH ? forWebhook : small)(c, next));
+  app.onError((error, c) => {
+    log(error instanceof Error ? error.message : "알 수 없는 오류");
+    return c.json({ error: "server" }, 500);
+  });
+
+  /** 포트원에 물어 주문 상태를 맞춘다. 화면의 확인과 결제 알림이 함께 쓴다. */
+  async function settle(order: Order): Promise<Order> {
+    const verdict = judge(order, await deps.lookup(order.id), deps);
+    if (verdict.problems.length) log(`${order.id} 결제가 주문과 다름: ${verdict.problems.join(", ")}`);
+    if (verdict.status === order.status || verdict.status === "waiting") return order;
+    return { ...order, status: await deps.orders.advance(order.id, verdict.status) };
+  }
 
   /** 이 브라우저가 만든 주문만 찾는다. 남의 주문은 없는 주문과 똑같이 답한다. */
   async function ownOrder(c: Context): Promise<Order | null> {
@@ -103,16 +124,35 @@ export function createShopApp(deps: ShopDeps) {
   app.post("/api/orders/:id/check", async (c) => {
     const order = await ownOrder(c);
     if (!order) return c.json({ error: "no_order" }, 404);
-    let verdict;
     try {
-      verdict = judge(order, await deps.lookup(order.id), deps);
+      return c.json({ order: view(await settle(order)) });
     } catch (error) {
       log(`${order.id} ${error instanceof Error ? error.message : "조회 실패"}`);
       return c.json({ error: "lookup_failed" }, 502);
     }
-    if (verdict.problems.length) log(`${order.id} 결제가 주문과 다름: ${verdict.problems.join(", ")}`);
-    if (verdict.status !== order.status) await deps.orders.setStatus(order.id, verdict.status);
-    return c.json({ order: view({ ...order, status: verdict.status }) });
+  });
+
+  app.post(WEBHOOK_PATH, async (c) => {
+    if (!deps.webhookSecret) return c.json({ error: "no_webhook" }, 503);
+    let event: { type?: unknown; data?: { paymentId?: unknown } };
+    try {
+      event = (await verifyWebhook(deps.webhookSecret, await c.req.text(), c.req.header())) as typeof event;
+    } catch (error) {
+      log(`결제 알림을 받지 않음: ${error instanceof Error ? error.message : "확인 실패"}`);
+      return c.json({ error: "bad_signature" }, 401);
+    }
+    // 알림에 적힌 결과는 쓰지 않고 주문 번호만 꺼내 포트원에 다시 묻는다.
+    // 우리 주문이 아니거나 다른 종류의 알림이면 200으로 답해 다시 보내지 않게 한다.
+    const id = event.data?.paymentId;
+    const order = typeof id === "string" ? await deps.orders.find(id) : null;
+    if (!order) return c.json({ ok: true });
+    try {
+      await settle(order);
+    } catch (error) {
+      log(`${order.id} 결제 알림 처리 실패: ${error instanceof Error ? error.message : "조회 실패"}`);
+      return c.json({ error: "try_again" }, 503); // 포트원이 다시 보낸다.
+    }
+    return c.json({ ok: true });
   });
 
   app.get("/api/orders/:id/file", async (c) => {

@@ -3,6 +3,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+const WEBHOOK = { env: "SHOP_PORTONE_WEBHOOK_SECRET", file: "portone_webhook_secret.txt" };
+
 const KEYS = {
   storeId: { env: "SHOP_PORTONE_STORE_ID", file: "portone_store_id.txt" },
   channelKey: { env: "SHOP_PORTONE_CHANNEL_KEY", file: "portone_channel_key.txt" },
@@ -14,14 +16,33 @@ const NICE = { env: "SHOP_PORTONE_NICE_CHANNEL_KEY", file: "portone_nice_channel
 
 export type PortOneKeys = Record<keyof typeof KEYS, string> & { niceChannelKey: string };
 
-export function readPortOneKeys(env: Record<string, string | undefined>): PortOneKeys | null {
+type Env = Record<string, string | undefined>;
+
+function reader(env: Env) {
   const dir = env.SHOP_KEYS_DIR?.trim();
-  const read = ({ env: name, file }: { env: string; file: string }) => {
+  return ({ env: name, file }: { env: string; file: string }) => {
     const value = env[name]?.trim();
     if (value) return value;
     const path = dir ? join(dir, file) : "";
     return path && existsSync(path) ? readFileSync(path, "utf8").replace(/^\uFEFF/, "").trim() : "";
   };
+}
+
+/** 결제 알림 서명을 확인하는 값. 없으면 알림을 받지 않는다. */
+export const readWebhookSecret = (env: Env): string | null => reader(env)(WEBHOOK) || null;
+
+/** 운영 DB라서 SHOP_USE_DB=1을 줄 때만 쓴다. 없으면 메모리에 둔다. */
+export function readDb(env: Env): { url: string; secretKey: string } | null {
+  if (env.SHOP_USE_DB !== "1") return null;
+  const read = reader(env);
+  const url = read({ env: "SHOP_DB_URL", file: "supabase_url.txt" });
+  const secretKey = read({ env: "SHOP_DB_SECRET_KEY", file: "supabase_secret_key.txt" });
+  if (!url.startsWith("https://") || !secretKey) throw new Error("SHOP_USE_DB=1에는 SHOP_DB_URL(https)과 SHOP_DB_SECRET_KEY가 필요해요.");
+  return { url: new URL(url).origin, secretKey };
+}
+
+export function readPortOneKeys(env: Env): PortOneKeys | null {
+  const read = reader(env);
   const keys: PortOneKeys = { storeId: read(KEYS.storeId), channelKey: read(KEYS.channelKey), apiSecret: read(KEYS.apiSecret), niceChannelKey: read(NICE) };
   const missing = (Object.keys(KEYS) as Array<keyof typeof KEYS>).filter((name) => !keys[name]);
   if (missing.length === 3) return null;

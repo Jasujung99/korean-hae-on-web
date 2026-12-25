@@ -1,4 +1,4 @@
-// 주문 저장소. 지금은 메모리뿐이라 개발 서버를 다시 켜면 비워진다. 배포할 때 Supabase 판을 더한다.
+// 주문 저장소. 시험은 메모리, 실제는 Supabase(server/supabase-orders.ts).
 import type { OrderStatus } from "../shared/api.ts";
 import type { Buyer } from "../shared/buyer.ts";
 
@@ -20,7 +20,20 @@ export type Order = {
 export type OrderRepo = {
   add(order: Order): Promise<void>;
   find(id: string): Promise<Order | null>;
-  setStatus(id: string, status: OrderStatus): Promise<void>;
+  /** 갈 수 있는 상태일 때만 바꾸고, 바꾼 뒤의 실제 상태를 돌려준다. */
+  advance(id: string, status: OrderStatus): Promise<OrderStatus>;
+};
+
+/**
+ * 그 상태로 바꿀 수 있는 앞 상태들. 화면의 확인과 결제 알림이 겹쳐 늦은 답이 나중에 와도
+ * 결제된 주문이 되돌아가거나 취소된 주문이 다시 열리지 않는다.
+ */
+export const CAN_COME_FROM: Record<OrderStatus, readonly OrderStatus[]> = {
+  waiting: [],
+  failed: ["waiting"],
+  paid: ["waiting", "failed"],
+  mismatch: ["waiting", "failed"],
+  cancelled: ["waiting", "failed", "paid", "mismatch"],
 };
 
 export function createMemoryOrderRepo(): OrderRepo {
@@ -34,9 +47,11 @@ export function createMemoryOrderRepo(): OrderRepo {
       const order = orders.get(id);
       return order ? { ...order } : null;
     },
-    async setStatus(id, status) {
+    async advance(id, status) {
       const order = orders.get(id);
-      if (order) order.status = status;
+      if (!order) throw new Error("no order");
+      if (CAN_COME_FROM[status].includes(order.status)) order.status = status;
+      return order.status;
     },
   };
 }

@@ -1,24 +1,28 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { byteLength, readBuyer } from "../shared/buyer.ts";
 import { ORDER_NAME_MAX_BYTES, products } from "../shared/products.ts";
 import { createShopApp, newOrderId } from "./app.ts";
 import { readPortOneKeys } from "./config.ts";
 import { judge } from "./judge.ts";
-import { createMemoryOrderRepo } from "./orders.ts";
+import { createMemoryOrderRepo, type Order } from "./orders.ts";
+import { createSupabaseOrderRepo } from "./supabase-orders.ts";
 import { createPortOneLookup, PaymentLookupError, type PortOnePayment } from "./portone.ts";
 
 const ORIGIN = "http://127.0.0.1:4178";
 const STORE = "store-t";
 const CHANNEL = "channel-key-t";
 const NICE = "channel-key-n";
+const WEBHOOK_SECRET = `whsec_${Buffer.from("test-webhook-secret").toString("base64")}`;
 const good = { productId: "vowel-writing", name: "김해온", email: "test@example.com", phone: "010-1234-5678" };
 
 function setup() {
   const payments = new Map<string, PortOnePayment>();
   const state = { broken: false };
+  const orders = createMemoryOrderRepo();
   const app = createShopApp({
     mode: "test",
     origins: [ORIGIN],
@@ -28,7 +32,8 @@ function setup() {
       if (state.broken) throw new PaymentLookupError("down");
       return payments.get(id) ?? null;
     },
-    orders: createMemoryOrderRepo(),
+    orders,
+    webhookSecret: WEBHOOK_SECRET,
     readFile: async () => new TextEncoder().encode("%PDF-test"),
     secureCookies: false,
     log: () => {},
@@ -42,7 +47,7 @@ function setup() {
   }
   const paid = (id: string, over: Partial<PortOnePayment> = {}): PortOnePayment => ({ status: "PAID", id, storeId: STORE, currency: "KRW", amount: { total: 3900 }, channel: { type: "TEST", key: CHANNEL }, ...over });
   const status = async (response: Response) => ((await response.json()) as { order: { status: string } }).order.status;
-  return { app, payments, state, post, order, paid, status };
+  return { app, payments, state, orders, post, order, paid, status };
 }
 
 describe("주문과 결제 확인", () => {
@@ -81,8 +86,9 @@ describe("주문과 결제 확인", () => {
     expect(pay.channelKey).toBe(NICE);
     payments.set(made.id, paid(made.id));
     expect(await status(await post(`/api/orders/${made.id}/check`, {}, cookie))).toBe("mismatch");
-    payments.set(made.id, paid(made.id, { channel: { type: "TEST", key: NICE } }));
-    expect(await status(await post(`/api/orders/${made.id}/check`, {}, cookie))).toBe("paid");
+    const right = await order({ ...good, channel: "nice" });
+    payments.set(right.order.id, paid(right.order.id, { channel: { type: "TEST", key: NICE } }));
+    expect(await status(await post(`/api/orders/${right.order.id}/check`, {}, right.cookie))).toBe("paid");
     expect((await post("/api/orders", { ...good, channel: "nope" })).status).toBe(400);
     expect(await (await app.request("/api/shop")).text()).not.toContain("channel-key-");
   });
@@ -126,6 +132,86 @@ describe("주문과 결제 확인", () => {
     expect((await post("/api/orders", { ...good, productId: "nope" })).status).toBe(404);
     expect((await post("/api/orders", { ...good, email: "x" })).status).toBe(400);
     expect((await post("/api/orders", { ...good, name: "가".repeat(3000) })).status).toBe(413);
+  });
+});
+
+describe("결제 알림", () => {
+  function sign(body: string, secret = "test-webhook-secret", at = Math.floor(Date.now() / 1000)) {
+    const signature = createHmac("sha256", secret).update(`msg-1.${at}.${body}`).digest("base64");
+    return { "content-type": "application/json", "webhook-id": "msg-1", "webhook-timestamp": String(at), "webhook-signature": `v1,${signature}` };
+  }
+  const bodyOf = (paymentId: string, type = "Transaction.Paid") => JSON.stringify({ type, timestamp: new Date().toISOString(), data: { storeId: STORE, paymentId, transactionId: "tx" } });
+  const send = (app: ReturnType<typeof createShopApp>, body: string, headers: Record<string, string> = sign(body)) => app.request("/api/webhooks/portone", { method: "POST", headers, body });
+
+  it("화면이 닫혀도 결제와 취소를 맞춘다", async () => {
+    const { app, payments, orders, order, paid } = setup();
+    const { order: made, cookie } = await order();
+    payments.set(made.id, paid(made.id));
+    expect((await send(app, bodyOf(made.id))).status).toBe(200);
+    expect((await orders.find(made.id))!.status).toBe("paid");
+    expect((await app.request(`/api/orders/${made.id}/file`, { headers: { cookie } })).status).toBe(200);
+    payments.set(made.id, paid(made.id, { status: "CANCELLED" }));
+    expect((await send(app, bodyOf(made.id, "Transaction.Cancelled"))).status).toBe(200);
+    expect((await app.request(`/api/orders/${made.id}/file`, { headers: { cookie } })).status).toBe(402);
+  });
+
+  it("알림에 결제됐다고 적혀 있어도 포트원에 없으면 열지 않는다", async () => {
+    const { app, orders, order } = setup();
+    const { order: made } = await order();
+    expect((await send(app, bodyOf(made.id))).status).toBe(200);
+    expect((await orders.find(made.id))!.status).toBe("waiting");
+  });
+
+  it("서명이 틀리거나 오래됐거나 없으면 받지 않는다", async () => {
+    const { app, payments, orders, order, paid } = setup();
+    const { order: made } = await order();
+    payments.set(made.id, paid(made.id));
+    const body = bodyOf(made.id);
+    for (const headers of [sign(body, "wrong"), sign(body, undefined, Math.floor(Date.now() / 1000) - 3600), sign(`${body} `), {}]) {
+      expect((await send(app, body, headers)).status).toBe(401);
+    }
+    expect((await orders.find(made.id))!.status).toBe("waiting");
+  });
+
+  it("모르는 주문은 200, 포트원에 묻지 못하면 다시 보내게 한다", async () => {
+    const { app, state, order } = setup();
+    const { order: made } = await order();
+    expect((await send(app, bodyOf("someone-else"))).status).toBe(200);
+    expect((await send(app, JSON.stringify({ type: "BillingKey.Issued", data: {} }))).status).toBe(200);
+    state.broken = true;
+    expect((await send(app, bodyOf(made.id))).status).toBe(503);
+  });
+});
+
+describe("주문 상태와 DB", () => {
+  const sample: Order = { id: "haeon-20261226-0123456789abcdef", productId: "vowel-writing", name: "상품", amount: 3900, channelKey: CHANNEL, buyer: { name: "김해온", email: "a@b.kr", phone: "01012345678" }, ownerHash: "a".repeat(64), status: "waiting", createdAt: new Date("2026-12-26T00:00:00Z") };
+
+  it("늦게 온 답이 결제나 취소를 되돌리지 않는다", async () => {
+    const repo = createMemoryOrderRepo();
+    await repo.add(sample);
+    expect(await repo.advance(sample.id, "paid")).toBe("paid");
+    for (const late of ["waiting", "failed", "mismatch"] as const) expect(await repo.advance(sample.id, late)).toBe("paid");
+    expect(await repo.advance(sample.id, "cancelled")).toBe("cancelled");
+    expect(await repo.advance(sample.id, "paid")).toBe("cancelled");
+  });
+
+  it("DB에는 앞 상태를 조건으로 붙여 보내고, 오류에 키와 구매자 정보를 남기지 않는다", async () => {
+    const calls: Array<{ method: string; url: string; body: string }> = [];
+    let answer = () => Response.json([]);
+    const repo = createSupabaseOrderRepo({ url: "https://db.example", secretKey: "sb-secret", environment: "test" }, (async (url: string, init: RequestInit) => {
+      calls.push({ method: init.method!, url, body: String(init.body ?? "") });
+      return answer();
+    }) as typeof fetch);
+    answer = () => new Response(null, { status: 201 });
+    await repo.add(sample);
+    expect(JSON.parse(calls[0]!.body)).toMatchObject({ id: sample.id, environment: "test", buyer_phone: "01012345678", status: "waiting" });
+    answer = () => Response.json([{ status: "paid" }]);
+    expect(await repo.advance(sample.id, "paid")).toBe("paid");
+    expect(calls[1]).toMatchObject({ method: "PATCH", url: `https://db.example/rest/v1/shop_orders?id=eq.${sample.id}&environment=eq.test&status=in.(waiting,failed)&select=status` });
+    expect(await repo.find("x&status=eq.paid")).toBeNull();
+    expect(calls).toHaveLength(2);
+    answer = () => Response.json({ code: "23514", message: "김해온 01012345678" }, { status: 400 });
+    await expect(repo.add(sample)).rejects.toThrow(/^주문 DB 오류: HTTP 400 23514$/);
   });
 });
 
