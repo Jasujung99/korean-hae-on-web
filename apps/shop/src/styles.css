@@ -1,0 +1,54 @@
+/* 해온 자료 판매. 그림자·느낌표·이모지 없음, 누르는 곳 44px 이상. */
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: 0.55; cursor: default; }
+:focus-visible { outline: 2px solid var(--olive); outline-offset: 2px; }
+.sh-page { min-height: 100vh; min-height: 100svh; font-family: var(--font-sans); font-size: 15px; line-height: 24px; }
+.sh-page p { margin: 0; }
+.sh-header { display: flex; align-items: center; gap: 16px; padding: 28px 64px 20px; border-bottom: 1px solid var(--line-strong); }
+.sh-header img { display: block; height: 30px; width: auto; }
+.sh-app { padding-left: 16px; border-left: 1px solid var(--line-strong); font-size: 17px; font-weight: 500; }
+.sh-page .sh-note { padding: 12px 64px; background: var(--wash-lavender); color: var(--lavender-ink); font-size: 14px; line-height: 22px; }
+.sh-main { max-width: 1040px; margin: 0 auto; padding: 48px 64px 72px; }
+.sh-title { margin: 0; font: var(--text-doc-title); }
+.sh-heading { margin: 0; font: var(--text-doc-heading); }
+
+.sh-buy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 64px; align-items: start; }
+.sh-product { display: flex; flex-direction: column; gap: 12px; }
+.sh-sheet { display: grid; grid-template-columns: repeat(3, 1fr); place-items: center; gap: 8px; margin-bottom: 12px; padding: 32px; border-radius: var(--radius-md); background: var(--wash-sage); color: var(--olive); font: 500 56px/80px var(--font-serif); }
+.sh-format { color: var(--ink-muted); font-size: 14px; }
+.sh-page .sh-price { margin-top: 4px; font: 600 24px/34px var(--font-serif); }
+
+.sh-form { display: flex; flex-direction: column; gap: 16px; }
+.sh-field { display: flex; flex-direction: column; gap: 6px; }
+.sh-field label { font-size: 14px; font-weight: 500; }
+.sh-field input { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--paper); font-size: 16px; }
+.sh-field input[aria-invalid="true"] { border: 2px solid var(--coral); padding: 0 13px; }
+.sh-error { font-size: 13px; line-height: 20px; }
+.sh-status:empty { display: none; }
+.sh-status { padding: 12px 14px; border-left: 3px solid var(--coral); font-size: 14px; }
+
+.sh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; border: 1px solid var(--olive); border-radius: var(--radius-pill); background: var(--olive); color: var(--on-olive); font-size: 15px; }
+a.sh-btn:hover { color: var(--on-olive); }
+.sh-btn.is-main { min-height: 54px; font-size: 17px; font-weight: 500; }
+.sh-btn.is-quiet { background: var(--paper); color: var(--ink); border-color: var(--line-strong); }
+.sh-form .sh-btn { width: 100%; margin-top: 8px; }
+
+.sh-message { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; max-width: 560px; margin: 0 auto; padding: 24px 0; }
+.sh-number { color: var(--ink-muted); font-size: 13px; overflow-wrap: anywhere; }
+
+.sh-fake { width: min(360px, calc(100vw - 32px)); padding: 28px; border: 1px solid var(--ink); border-radius: var(--radius-md); background: var(--paper); color: var(--ink); }
+.sh-fake[open] { display: flex; flex-direction: column; gap: 12px; }
+.sh-fake::backdrop { background: rgb(38 37 2 / 45%); }
+.sh-fake-kicker { color: var(--lavender-ink); font-size: 13px; }
+.sh-fake-title { font: var(--text-doc-heading); }
+.sh-page .sh-fake-amount { margin-bottom: 8px; font: 600 24px/34px var(--font-serif); }
+
+@media (max-width: 760px) {
+  .sh-header { padding: 18px 16px 14px; }
+  .sh-page .sh-note { padding: 12px 16px; }
+  .sh-main { padding: 24px 16px 56px; }
+  .sh-buy { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .sh-sheet { grid-template-columns: repeat(6, 1fr); padding: 20px 12px; font-size: 32px; line-height: 48px; }
+  .sh-title { font-size: 28px; line-height: 38px; }
+}

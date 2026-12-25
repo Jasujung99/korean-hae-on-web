@@ -13,6 +13,8 @@ on:
       - ".github/workflows/listen-deploy.yml"
       # 공개 시험(apps/exam)은 손으로 올린다.
       - "apps/exam/**"
+      # 자료 판매(apps/shop)는 아직 내 컴퓨터에서만 돈다.
+      - "apps/shop/**"
   workflow_dispatch:
 
 permissions:
