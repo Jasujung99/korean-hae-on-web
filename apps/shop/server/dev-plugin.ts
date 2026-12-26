@@ -7,9 +7,10 @@ import { fileURLToPath } from "node:url";
 import { getRequestListener } from "@hono/node-server";
 import type { Plugin } from "vite";
 import { createShopApp } from "./app.ts";
-import { readPortOneKeys } from "./config.ts";
+import { readPaddleKeys, readPortOneKeys } from "./config.ts";
 import { createFakePortOne, fakeChannelKey, FAKE_STORE_ID, type FakeOutcome } from "./fake-portone.ts";
 import { createMemoryOrderRepo } from "./orders.ts";
+import { createPaddleGateway } from "./paddle.ts";
 import { createPortOneLookup } from "./portone.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -23,15 +24,18 @@ export function shopApiPlugin(): Plugin {
     configureServer(server) {
       const port = server.config.server.port ?? 4178;
       const keys = readPortOneKeys(process.env);
+      const paddleKeys = readPaddleKeys(process.env);
       const fake = keys ? null : createFakePortOne();
       const app = createShopApp({
         mode: keys ? "test" : "fake",
         origins: [`http://127.0.0.1:${port}`, `http://localhost:${port}`],
         storeId: keys?.storeId ?? FAKE_STORE_ID,
         channels: [
-          { id: "inicis", name: "KG이니시스", blockedCards: "KB국민카드와 카카오뱅크 카드", key: keys?.channelKey ?? fakeChannelKey("inicis") },
-          { id: "nice", name: "나이스정보통신", blockedCards: "KB국민카드와 NH농협카드", key: keys ? keys.niceChannelKey : fakeChannelKey("nice") },
+          { id: "inicis", name: "KG이니시스", blockedCards: "KB국민카드와 카카오뱅크 카드", kind: "portone" as const, key: keys?.channelKey ?? fakeChannelKey("inicis") },
+          { id: "nice", name: "나이스정보통신", blockedCards: "KB국민카드와 NH농협카드", kind: "portone" as const, key: keys ? keys.niceChannelKey : fakeChannelKey("nice") },
+          { id: "paddle", name: "패들", blockedCards: "", kind: "paddle" as const, key: paddleKeys?.priceId ?? "" },
         ].filter((channel) => channel.key),
+        paddle: paddleKeys ? createPaddleGateway(paddleKeys) : undefined,
         lookup: keys ? createPortOneLookup(keys) : fake!.lookup,
         orders: createMemoryOrderRepo(),
         readFile: async (id) => (TEST_FILES[id] ? new Uint8Array(await readFile(TEST_FILES[id])) : null),

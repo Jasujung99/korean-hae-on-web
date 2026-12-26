@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { byteLength, readBuyer } from "../shared/buyer.ts";
 import { ORDER_NAME_MAX_BYTES, products } from "../shared/products.ts";
 import { createShopApp, newOrderId } from "./app.ts";
-import { readPortOneKeys } from "./config.ts";
+import { readPaddleKeys, readPortOneKeys } from "./config.ts";
+import { createPaddleGateway, judgePaddle, type PaddleTransaction } from "./paddle.ts";
 import { judge } from "./judge.ts";
 import { createMemoryOrderRepo } from "./orders.ts";
 import { createPortOneLookup, PaymentLookupError, type PortOnePayment } from "./portone.ts";
@@ -23,7 +24,7 @@ function setup() {
     mode: "test",
     origins: [ORIGIN],
     storeId: STORE,
-    channels: [{ id: "inicis", name: "KG", blockedCards: "", key: CHANNEL }, { id: "nice", name: "나이스", blockedCards: "", key: NICE }],
+    channels: [{ id: "inicis", name: "KG", blockedCards: "", kind: "portone", key: CHANNEL }, { id: "nice", name: "나이스", blockedCards: "", kind: "portone", key: NICE }],
     lookup: async (id) => {
       if (state.broken) throw new PaymentLookupError("down");
       return payments.get(id) ?? null;
@@ -194,10 +195,79 @@ describe("앱 경계", () => {
   const walk = (dir: string): string[] => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]));
   it("화면 코드에 비밀값 이름, 조회 주소, 브라우저 저장소가 없다", () => {
     const client = [...walk(join(root, "src")), ...walk(join(root, "shared"))].filter((path) => !path.includes(".test.")).map((path) => readFileSync(path, "utf8")).join("\n");
-    expect(client).not.toMatch(/API_SECRET|apiSecret|api\.portone\.io|localStorage|sessionStorage|document\.cookie/);
+    expect(client).not.toMatch(/API_SECRET|apiSecret|apiKey|pdl_|sandbox-api|api\.portone\.io|localStorage|sessionStorage|document\.cookie/);
     expect(client).not.toMatch(/from "\.\.\/server/);
   });
   it("홈페이지 배포와 섞이지 않는다", () => {
     expect(readFileSync(join(root, "../../.github/workflows/hostinger-deploy.yml"), "utf8")).toContain('- "apps/shop/**"');
+  });
+});
+
+describe("패들", () => {
+  const PRICE = `pri_${"a".repeat(26)}`;
+  const order = { id: "o1", paddleId: "txn_1" };
+  const done: PaddleTransaction = { id: "txn_1", status: "completed", custom_data: { order_id: "o1" }, items: [{ quantity: 1, price: { id: PRICE } }], details: { totals: { discount: "0" } }, adjustments: [] };
+
+  it.each<[string, Partial<PaddleTransaction>, string]>([
+    ["완료", {}, "paid"],
+    ["처리 중", { status: "paid" }, "paid"],
+    ["아직", { status: "draft" }, "waiting"],
+    ["준비", { status: "ready" }, "waiting"],
+    ["취소", { status: "canceled" }, "cancelled"],
+    ["환불", { adjustments: [{ action: "refund", status: "approved" }] }, "cancelled"],
+    ["환불 심사 중", { adjustments: [{ action: "refund", status: "pending_approval" }] }, "paid"],
+    ["다른 거래", { id: "txn_2" }, "mismatch"],
+    ["다른 주문", { custom_data: { order_id: "o2" } }, "mismatch"],
+    ["다른 상품", { items: [{ quantity: 1, price: { id: "pri_x" } }] }, "mismatch"],
+    ["상품 추가", { items: [{ quantity: 1, price: { id: PRICE } }, { quantity: 1, price: { id: PRICE } }] }, "mismatch"],
+    ["할인", { details: { totals: { discount: "100" } } }, "mismatch"],
+  ])("%s", (_name, over, result) => {
+    expect(judgePaddle(order, { ...done, ...over }, PRICE).status).toBe(result);
+  });
+
+  function shop(amount = "500") {
+    const calls: Array<{ url: string; auth: string | null; body: string }> = [];
+    let saved: PaddleTransaction = {};
+    const paddle = createPaddleGateway({
+      apiKey: "k3y", clientToken: "test_x", priceId: PRICE,
+      fetch: (async (url: string, init: RequestInit) => {
+        calls.push({ url, auth: new Headers(init.headers).get("authorization"), body: String(init.body ?? "") });
+        if (init.method === "POST") saved = { ...done, status: "draft", custom_data: JSON.parse(String(init.body)).custom_data, items: [{ quantity: 1, price: { id: PRICE, unit_price: { amount, currency_code: "USD" } } }] };
+        else saved = { ...saved, status: "completed" };
+        return Response.json({ data: saved }, { status: init.method === "POST" ? 201 : 200 });
+      }) as typeof fetch,
+    });
+    const app = createShopApp({
+      mode: "test", origins: [ORIGIN], storeId: STORE, channels: [{ id: "paddle", name: "패들", blockedCards: "", kind: "paddle", key: PRICE }],
+      lookup: async () => null, paddle, orders: createMemoryOrderRepo(), readFile: async () => new Uint8Array([1]), secureCookies: false, log: () => {},
+    });
+    const post = (path: string, body: unknown, cookie = "") => app.request(path, { method: "POST", headers: { origin: ORIGIN, "content-type": "application/json", cookie }, body: JSON.stringify(body) });
+    return { app, calls, post };
+  }
+
+  it("서버가 거래를 만들고, 완료를 확인한 뒤 파일을 준다", async () => {
+    const { app, calls, post } = shop();
+    const response = await post("/api/orders", { productId: "vowel-writing", channel: "paddle" });
+    expect(response.status).toBe(201);
+    const data = (await response.json()) as { order: { id: string }; pay: unknown };
+    expect(data.pay).toEqual({ kind: "paddle", paymentId: data.order.id, transactionId: "txn_1", clientToken: "test_x" });
+    expect(calls[0]).toMatchObject({ url: "https://sandbox-api.paddle.com/transactions", auth: "Bearer k3y" });
+    const cookie = response.headers.get("set-cookie")!.split(";")[0]!;
+    const file = () => app.request(`/api/orders/${data.order.id}/file`, { headers: { cookie } });
+    expect((await file()).status).toBe(402);
+    expect(((await (await post(`/api/orders/${data.order.id}/check`, {}, cookie)).json()) as { order: { status: string } }).order.status).toBe("paid");
+    expect((await file()).status).toBe(200);
+  });
+
+  it("등록한 가격이 화면과 다르면 열지 않는다", async () => {
+    expect((await shop("900").post("/api/orders", { productId: "vowel-writing", channel: "paddle" })).status).toBe(502);
+  });
+
+  it("시험용 키만 받는다", () => {
+    const keys = { SHOP_PADDLE_CLIENT_TOKEN: `test_${"a".repeat(27)}`, SHOP_PADDLE_API_KEY: "pdl_sdbx_apikey_abc", SHOP_PADDLE_PRICE_ID: PRICE };
+    expect(readPaddleKeys({})).toBeNull();
+    expect(readPaddleKeys(keys)?.priceId).toBe(PRICE);
+    expect(() => readPaddleKeys({ ...keys, SHOP_PADDLE_API_KEY: "pdl_live_apikey_abc" })).toThrow(/paddle_api_key/);
+    expect(() => readPaddleKeys({ ...keys, SHOP_PADDLE_PRICE_ID: "" })).toThrow(/paddle_price_id/);
   });
 });

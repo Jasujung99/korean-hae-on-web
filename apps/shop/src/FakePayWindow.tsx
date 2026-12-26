@@ -1,10 +1,10 @@
 // 개발 서버에서 키가 없을 때만 뜨는 가짜 결제창. 배포본에는 들어가지 않는다.
 import { useEffect, useRef } from "react";
-import type { PayRequest } from "../shared/api.ts";
+import type { PortOneRequest } from "../shared/api.ts";
 import { won } from "../shared/products.ts";
 import type { PayResult } from "./pay.ts";
 
-export default function FakePayWindow({ pay, onClose }: { pay: PayRequest; onClose: (result: PayResult) => void }) {
+export default function FakePayWindow({ pay, onClose }: { pay: PortOneRequest; onClose: (result: PayResult) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal?.();

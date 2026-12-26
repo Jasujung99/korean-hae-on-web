@@ -14,6 +14,7 @@ import { readBuyer } from "../shared/buyer.ts";
 import { findProduct, products } from "../shared/products.ts";
 import { judge } from "./judge.ts";
 import type { Order, OrderRepo } from "./orders.ts";
+import { judgePaddle, type PaddleGateway } from "./paddle.ts";
 import type { PaymentLookup } from "./portone.ts";
 
 export type ShopDeps = {
@@ -24,6 +25,8 @@ export type ShopDeps = {
   /** 첫 번째가 기본 결제사 */
   channels: ReadonlyArray<PayChannel & { key: string }>;
   lookup: PaymentLookup;
+  /** 패들 채널이 있을 때만 */
+  paddle?: PaddleGateway;
   orders: OrderRepo;
   /** 상품의 파일. 없으면 null */
   readFile: (productId: string) => Promise<Uint8Array | null>;
@@ -41,7 +44,7 @@ export function newOrderId(now: Date): string {
   return `haeon-${day}-${randomBytes(8).toString("hex")}`;
 }
 
-const view = (order: Order): OrderView => ({ id: order.id, productId: order.productId, name: order.name, amount: order.amount, status: order.status });
+const view = (order: Order): OrderView => ({ id: order.id, productId: order.productId, name: order.name, amount: order.amount, currency: order.currency, status: order.status });
 
 export function createShopApp(deps: ShopDeps) {
   const now = deps.now ?? (() => new Date());
@@ -69,7 +72,7 @@ export function createShopApp(deps: ShopDeps) {
     return order && order.ownerHash === hash(owner) ? order : null;
   }
 
-  app.get("/api/shop", (c) => c.json({ mode: deps.mode, products, channels: deps.channels.map(({ id, name, blockedCards }) => ({ id, name, blockedCards })) } satisfies ShopView));
+  app.get("/api/shop", (c) => c.json({ mode: deps.mode, products, channels: deps.channels.map(({ id, name, blockedCards, kind }) => ({ id, name, blockedCards, kind })) } satisfies ShopView));
 
   app.post("/api/orders", async (c) => {
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
@@ -79,7 +82,8 @@ export function createShopApp(deps: ShopDeps) {
     const channel = body.channel === undefined ? deps.channels[0] : deps.channels.find((item) => item.id === body.channel);
     if (!channel) return c.json({ error: "no_channel" }, 400);
     const { buyer, errors } = readBuyer(body);
-    if (Object.keys(errors).length) return c.json({ error: "bad_buyer", fields: errors }, 400);
+    const paddle = channel.kind === "paddle" ? deps.paddle : undefined;
+    if (!paddle && Object.keys(errors).length) return c.json({ error: "bad_buyer", fields: errors }, 400);
 
     let owner = getCookie(c, cookieName) ?? "";
     if (!OWNER_PATTERN.test(owner)) owner = randomBytes(32).toString("base64url");
@@ -87,9 +91,24 @@ export function createShopApp(deps: ShopDeps) {
     setCookie(c, cookieName, owner, { httpOnly: true, sameSite: "Lax", secure: deps.secureCookies, path: "/", maxAge: 30 * 24 * 60 * 60 });
 
     const createdAt = now();
-    const order: Order = { id: newOrderId(createdAt), productId: product.id, name: product.name, amount: product.price, channelKey: channel.key, buyer, ownerHash: hash(owner), status: "waiting", createdAt };
+    const order: Order = { id: newOrderId(createdAt), productId: product.id, name: product.name, amount: paddle ? product.usdCents : product.price, currency: paddle ? "USD" : "KRW", channelKey: channel.key, buyer: paddle ? null : buyer, ownerHash: hash(owner), status: "waiting", createdAt };
+    if (paddle) {
+      try {
+        const made = await paddle.create(order.id);
+        const price = made.items?.[0]?.price?.unit_price;
+        // 패들에 등록한 가격이 화면에 보여 준 가격과 다르면 결제창을 열지 않는다.
+        if (price?.amount !== String(product.usdCents) || price.currency_code !== "USD") throw new Error(`패들 가격이 다름: ${price?.amount} ${price?.currency_code}`);
+        order.paddleId = made.id!;
+      } catch (error) {
+        log(`${order.id} ${error instanceof Error ? error.message : "패들 거래 실패"}`);
+        return c.json({ error: "pay_failed" }, 502);
+      }
+      await deps.orders.add(order);
+      return c.json({ order: view(order), pay: { kind: "paddle", paymentId: order.id, transactionId: order.paddleId, clientToken: paddle.clientToken } satisfies PayRequest }, 201);
+    }
     await deps.orders.add(order);
     const pay: PayRequest = {
+      kind: "portone",
       storeId: deps.storeId,
       channelKey: channel.key,
       paymentId: order.id,
@@ -105,7 +124,7 @@ export function createShopApp(deps: ShopDeps) {
     if (!order) return c.json({ error: "no_order" }, 404);
     let verdict;
     try {
-      verdict = judge(order, await deps.lookup(order.id), deps);
+      verdict = order.paddleId && deps.paddle ? judgePaddle(order, await deps.paddle.find(order.paddleId), deps.paddle.priceId) : judge(order, await deps.lookup(order.id), deps);
     } catch (error) {
       log(`${order.id} ${error instanceof Error ? error.message : "조회 실패"}`);
       return c.json({ error: "lookup_failed" }, 502);

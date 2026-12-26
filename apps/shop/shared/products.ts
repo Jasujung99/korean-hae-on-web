@@ -7,6 +7,8 @@ export type Product = {
   name: string;
   /** 원 */
   price: number;
+  /** 패들 가격(센트). 패들에 등록한 가격과 같아야 한다. 세금은 결제창에서 더해질 수 있다. */
+  usdCents: number;
   summary: string;
   format: string;
 };
@@ -18,6 +20,7 @@ export const products: readonly Product[] = [
     id: "vowel-writing",
     name: "한글 기본 모음 쓰기",
     price: 3900,
+    usdCents: 500,
     summary: "모음이 만들어지는 원리를 보고, ㅏ ㅓ ㅗ ㅜ ㅡ ㅣ를 따라 쓰는 학습지예요.",
     format: "PDF · 결제하면 바로 받기",
   },
@@ -25,4 +28,6 @@ export const products: readonly Product[] = [
 
 export const findProduct = (id: unknown): Product | null => products.find((item) => item.id === id) ?? null;
 
+export type Currency = "KRW" | "USD";
 export const won = (amount: number) => `${amount.toLocaleString("ko-KR")}원`;
+export const money = (amount: number, currency: Currency) => (currency === "USD" ? `US$${(amount / 100).toFixed(2)}` : won(amount));

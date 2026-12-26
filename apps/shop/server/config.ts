@@ -14,14 +14,18 @@ const NICE = { env: "SHOP_PORTONE_NICE_CHANNEL_KEY", file: "portone_nice_channel
 
 export type PortOneKeys = Record<keyof typeof KEYS, string> & { niceChannelKey: string };
 
-export function readPortOneKeys(env: Record<string, string | undefined>): PortOneKeys | null {
+function reader(env: Record<string, string | undefined>) {
   const dir = env.SHOP_KEYS_DIR?.trim();
-  const read = ({ env: name, file }: { env: string; file: string }) => {
+  return ({ env: name, file }: { env: string; file: string }) => {
     const value = env[name]?.trim();
     if (value) return value;
     const path = dir ? join(dir, file) : "";
     return path && existsSync(path) ? readFileSync(path, "utf8").replace(/^\uFEFF/, "").trim() : "";
   };
+}
+
+export function readPortOneKeys(env: Record<string, string | undefined>): PortOneKeys | null {
+  const read = reader(env);
   const keys: PortOneKeys = { storeId: read(KEYS.storeId), channelKey: read(KEYS.channelKey), apiSecret: read(KEYS.apiSecret), niceChannelKey: read(NICE) };
   const missing = (Object.keys(KEYS) as Array<keyof typeof KEYS>).filter((name) => !keys[name]);
   if (missing.length === 3) return null;
@@ -29,5 +33,24 @@ export function readPortOneKeys(env: Record<string, string | undefined>): PortOn
   if (!keys.storeId.startsWith("store-")) throw new Error("portone_store_id.txt는 store-로 시작하는 V2 Store ID여야 해요.");
   if (!keys.channelKey.startsWith("channel-key-")) throw new Error("portone_channel_key.txt는 channel-key-로 시작하는 채널 키여야 해요.");
   if (keys.niceChannelKey && !keys.niceChannelKey.startsWith("channel-key-")) throw new Error("portone_nice_channel_key.txt는 channel-key-로 시작하는 채널 키여야 해요.");
+  return keys;
+}
+
+const PADDLE = {
+  clientToken: { env: "SHOP_PADDLE_CLIENT_TOKEN", file: "paddle_client_token.txt", pattern: /^test_[a-zA-Z0-9]{27}$/ },
+  apiKey: { env: "SHOP_PADDLE_API_KEY", file: "paddle_api_key.txt", pattern: /^pdl_sdbx_apikey_[A-Za-z0-9_]+$/ },
+  priceId: { env: "SHOP_PADDLE_PRICE_ID", file: "paddle_price_id.txt", pattern: /^pri_[a-z\d]{26}$/ },
+} as const;
+
+/** 패들 시험용 키. 셋 다 있어야 패들이 켜진다. 실제 판매용 키는 받지 않는다. */
+export function readPaddleKeys(env: Record<string, string | undefined>): Record<keyof typeof PADDLE, string> | null {
+  const read = reader(env);
+  const keys = { clientToken: read(PADDLE.clientToken), apiKey: read(PADDLE.apiKey), priceId: read(PADDLE.priceId) };
+  const names = Object.keys(PADDLE) as Array<keyof typeof PADDLE>;
+  const missing = names.filter((name) => !keys[name]);
+  if (missing.length === names.length) return null;
+  if (missing.length) throw new Error(`패들 키가 일부만 있어요. 빠진 것: ${missing.map((name) => PADDLE[name].file).join(", ")}`);
+  const wrong = names.filter((name) => !PADDLE[name].pattern.test(keys[name]));
+  if (wrong.length) throw new Error(`패들 시험용(sandbox) 값이 아니에요: ${wrong.map((name) => PADDLE[name].file).join(", ")}`);
   return keys;
 }

@@ -29,6 +29,14 @@ npm test
 | `SHOP_PORTONE_NICE_CHANNEL_KEY` (없어도 됨) | `portone_nice_channel_key.txt` | 테스트 채널(나이스정보통신 V2, iamport00m)의 채널 키. 있으면 결제사 선택 칸이 나온다 |
 | `SHOP_PORTONE_API_SECRET` | `portone_api_secret.txt` | V2 API Secret |
 
+패들 시험용(sandbox)은 셋을 모두 주면 선택 칸에 나온다. 실제 판매용 키는 받지 않는다.
+
+| 환경 변수 | `SHOP_KEYS_DIR` 폴더의 파일 | 패들 시험용 화면 |
+|---|---|---|
+| `SHOP_PADDLE_CLIENT_TOKEN` | `paddle_client_token.txt` | Client-side token (`test_`) |
+| `SHOP_PADDLE_API_KEY` | `paddle_api_key.txt` | API key (`pdl_sdbx_apikey_`), 권한 `transaction.write`·`adjustment.read` |
+| `SHOP_PADDLE_PRICE_ID` | `paddle_price_id.txt` | 한 번 결제 US$5.00 가격의 ID (`pri_`), 수량 제한은 최소 1·최대 1. `shared/products.ts`의 `usdCents`와 같아야 한다 |
+
 API Secret은 저장소·화면·기록에 남기지 않는다.
 
 ## 테스트 결제에서 조심할 것
