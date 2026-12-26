@@ -1,6 +1,7 @@
 // 패들 시험용(sandbox) 거래 만들기와 조회. API 키는 여기(서버)에서만 쓴다.
 // https://developer.paddle.com/api-reference/transactions/create-transaction
 // https://developer.paddle.com/api-reference/transactions/get-transaction
+import { createHmac, timingSafeEqual } from "node:crypto";
 import type { OrderStatus } from "../shared/api.ts";
 import type { Order } from "./orders.ts";
 import type { Verdict } from "./judge.ts";
@@ -14,8 +15,8 @@ export type PaddleTransaction = {
   status?: string;
   custom_data?: { order_id?: unknown } | null;
   items?: Array<{ quantity?: number; price?: { id?: string; unit_price?: { amount?: string; currency_code?: string } } }>;
-  details?: { totals?: { discount?: string } };
-  adjustments?: Array<{ action?: string; status?: string }>;
+  details?: { totals?: { discount?: string; total?: string } };
+  adjustments?: Array<{ action?: string; status?: string; totals?: { total?: string } }>;
 };
 
 export type PaddleGateway = {
@@ -57,6 +58,40 @@ export function createPaddleGateway(options: { apiKey: string; clientToken: stri
   };
 }
 
+// chargeback_warning도 카드사 분쟁을 미리 알리며 돈을 돌려준 것이다.
+const REFUNDS = ["refund", "chargeback", "chargeback_warning"];
+
+/** 돌려준 돈의 합이 결제액에 닿았는지. 세금만 돌려주는 일부 환불은 자료를 막지 않는다. */
+function fullyRefunded(transaction: PaddleTransaction): boolean {
+  const total = Number(transaction.details?.totals?.total);
+  const back = (transaction.adjustments ?? [])
+    .filter((item) => REFUNDS.includes(item.action ?? "") && item.status === "approved")
+    .reduce((sum, item) => sum + Math.abs(Number(item.totals?.total ?? 0)), 0);
+  return total > 0 && back >= total;
+}
+
+export type PaddleEvent = { event_type?: unknown; data?: { id?: unknown; transaction_id?: unknown } | null };
+
+/**
+ * 패들 알림의 서명을 확인한다. https://developer.paddle.com/webhooks/signature-verification
+ * 알림은 '다시 확인하라'는 신호로만 쓰므로 같은 알림이 또 와도 해가 없다. 그래서 보낸 시각은 따지지 않는다.
+ */
+export function verifyPaddleWebhook(secret: string, body: string, header: string | undefined): PaddleEvent | null {
+  const parts = (header ?? "").split(";").map((part) => part.trim().split("="));
+  const time = parts.find(([name]) => name === "ts")?.[1];
+  if (!time) return null;
+  const expected = createHmac("sha256", secret).update(`${time}:${body}`).digest();
+  // 시크릿을 바꾸는 동안에는 h1이 여러 개 온다.
+  const ok = parts.some(([name, value]) => name === "h1" && /^[0-9a-f]{64}$/.test(value ?? "") && timingSafeEqual(Buffer.from(value!, "hex"), expected));
+  if (!ok) return null;
+  try {
+    const event = JSON.parse(body) as PaddleEvent | null;
+    return event && typeof event === "object" ? event : null;
+  } catch {
+    return null;
+  }
+}
+
 /** 패들 거래가 우리 주문과 맞는지 본다. 세금은 나라마다 달라서 총액 대신 가격 ID·수량·할인을 본다. */
 export function judgePaddle(order: Pick<Order, "id" | "paddleId">, transaction: PaddleTransaction | null, priceId: string): Verdict {
   const only = (status: OrderStatus): Verdict => ({ status, problems: [] });
@@ -64,13 +99,12 @@ export function judgePaddle(order: Pick<Order, "id" | "paddleId">, transaction: 
   if (transaction.status === "canceled") return only("cancelled");
   // paid: 돈은 다 받았고 패들 안에서 처리하는 중. completed: 처리까지 끝남.
   if (transaction.status !== "completed" && transaction.status !== "paid") return only("waiting");
+  if (fullyRefunded(transaction)) return only("cancelled");
   const problems: string[] = [];
   const [item, ...rest] = transaction.items ?? [];
   if (transaction.id !== order.paddleId) problems.push("transactionId");
   if (transaction.custom_data?.order_id !== order.id) problems.push("orderId");
   if (item?.price?.id !== priceId || item.quantity !== 1 || rest.length) problems.push("items");
   if (Number(transaction.details?.totals?.discount ?? 0) !== 0) problems.push("discount");
-  if (problems.length) return { status: "mismatch", problems };
-  const refunded = transaction.adjustments?.some((item) => (item.action === "refund" || item.action === "chargeback") && item.status === "approved");
-  return only(refunded ? "cancelled" : "paid");
+  return problems.length ? { status: "mismatch", problems } : only("paid");
 }

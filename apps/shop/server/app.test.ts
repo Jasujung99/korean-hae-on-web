@@ -1,25 +1,29 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { byteLength, readBuyer } from "../shared/buyer.ts";
 import { ORDER_NAME_MAX_BYTES, products } from "../shared/products.ts";
 import { createShopApp, newOrderId } from "./app.ts";
 import { readPaddleKeys, readPortOneKeys } from "./config.ts";
-import { createPaddleGateway, judgePaddle, type PaddleTransaction } from "./paddle.ts";
+import { createPaddleGateway, judgePaddle, verifyPaddleWebhook, type PaddleTransaction } from "./paddle.ts";
 import { judge } from "./judge.ts";
-import { createMemoryOrderRepo } from "./orders.ts";
+import { createMemoryOrderRepo, type Order } from "./orders.ts";
+import { createSupabaseOrderRepo } from "./supabase-orders.ts";
 import { createPortOneLookup, PaymentLookupError, type PortOnePayment } from "./portone.ts";
 
 const ORIGIN = "http://127.0.0.1:4178";
 const STORE = "store-t";
 const CHANNEL = "channel-key-t";
 const NICE = "channel-key-n";
+const WEBHOOK_SECRET = `whsec_${Buffer.from("test-webhook-secret").toString("base64")}`;
 const good = { productId: "vowel-writing", name: "김해온", email: "test@example.com", phone: "010-1234-5678" };
 
 function setup() {
   const payments = new Map<string, PortOnePayment>();
   const state = { broken: false };
+  const orders = createMemoryOrderRepo();
   const app = createShopApp({
     mode: "test",
     origins: [ORIGIN],
@@ -29,7 +33,8 @@ function setup() {
       if (state.broken) throw new PaymentLookupError("down");
       return payments.get(id) ?? null;
     },
-    orders: createMemoryOrderRepo(),
+    orders,
+    webhookSecret: WEBHOOK_SECRET,
     readFile: async () => new TextEncoder().encode("%PDF-test"),
     secureCookies: false,
     log: () => {},
@@ -43,7 +48,7 @@ function setup() {
   }
   const paid = (id: string, over: Partial<PortOnePayment> = {}): PortOnePayment => ({ status: "PAID", id, storeId: STORE, currency: "KRW", amount: { total: 3900 }, channel: { type: "TEST", key: CHANNEL }, ...over });
   const status = async (response: Response) => ((await response.json()) as { order: { status: string } }).order.status;
-  return { app, payments, state, post, order, paid, status };
+  return { app, payments, state, orders, post, order, paid, status };
 }
 
 describe("주문과 결제 확인", () => {
@@ -82,8 +87,9 @@ describe("주문과 결제 확인", () => {
     expect(pay.channelKey).toBe(NICE);
     payments.set(made.id, paid(made.id));
     expect(await status(await post(`/api/orders/${made.id}/check`, {}, cookie))).toBe("mismatch");
-    payments.set(made.id, paid(made.id, { channel: { type: "TEST", key: NICE } }));
-    expect(await status(await post(`/api/orders/${made.id}/check`, {}, cookie))).toBe("paid");
+    const right = await order({ ...good, channel: "nice" });
+    payments.set(right.order.id, paid(right.order.id, { channel: { type: "TEST", key: NICE } }));
+    expect(await status(await post(`/api/orders/${right.order.id}/check`, {}, right.cookie))).toBe("paid");
     expect((await post("/api/orders", { ...good, channel: "nope" })).status).toBe(400);
     expect(await (await app.request("/api/shop")).text()).not.toContain("channel-key-");
   });
@@ -127,6 +133,86 @@ describe("주문과 결제 확인", () => {
     expect((await post("/api/orders", { ...good, productId: "nope" })).status).toBe(404);
     expect((await post("/api/orders", { ...good, email: "x" })).status).toBe(400);
     expect((await post("/api/orders", { ...good, name: "가".repeat(3000) })).status).toBe(413);
+  });
+});
+
+describe("결제 알림", () => {
+  function sign(body: string, secret = "test-webhook-secret", at = Math.floor(Date.now() / 1000)) {
+    const signature = createHmac("sha256", secret).update(`msg-1.${at}.${body}`).digest("base64");
+    return { "content-type": "application/json", "webhook-id": "msg-1", "webhook-timestamp": String(at), "webhook-signature": `v1,${signature}` };
+  }
+  const bodyOf = (paymentId: string, type = "Transaction.Paid") => JSON.stringify({ type, timestamp: new Date().toISOString(), data: { storeId: STORE, paymentId, transactionId: "tx" } });
+  const send = (app: ReturnType<typeof createShopApp>, body: string, headers: Record<string, string> = sign(body)) => app.request("/api/webhooks/portone", { method: "POST", headers, body });
+
+  it("화면이 닫혀도 결제와 취소를 맞춘다", async () => {
+    const { app, payments, orders, order, paid } = setup();
+    const { order: made, cookie } = await order();
+    payments.set(made.id, paid(made.id));
+    expect((await send(app, bodyOf(made.id))).status).toBe(200);
+    expect((await orders.find(made.id))!.status).toBe("paid");
+    expect((await app.request(`/api/orders/${made.id}/file`, { headers: { cookie } })).status).toBe(200);
+    payments.set(made.id, paid(made.id, { status: "CANCELLED" }));
+    expect((await send(app, bodyOf(made.id, "Transaction.Cancelled"))).status).toBe(200);
+    expect((await app.request(`/api/orders/${made.id}/file`, { headers: { cookie } })).status).toBe(402);
+  });
+
+  it("알림에 결제됐다고 적혀 있어도 포트원에 없으면 열지 않는다", async () => {
+    const { app, orders, order } = setup();
+    const { order: made } = await order();
+    expect((await send(app, bodyOf(made.id))).status).toBe(200);
+    expect((await orders.find(made.id))!.status).toBe("waiting");
+  });
+
+  it("서명이 틀리거나 오래됐거나 없으면 받지 않는다", async () => {
+    const { app, payments, orders, order, paid } = setup();
+    const { order: made } = await order();
+    payments.set(made.id, paid(made.id));
+    const body = bodyOf(made.id);
+    for (const headers of [sign(body, "wrong"), sign(body, undefined, Math.floor(Date.now() / 1000) - 3600), sign(`${body} `), {}]) {
+      expect((await send(app, body, headers)).status).toBe(401);
+    }
+    expect((await orders.find(made.id))!.status).toBe("waiting");
+  });
+
+  it("모르는 주문은 200, 포트원에 묻지 못하면 다시 보내게 한다", async () => {
+    const { app, state, order } = setup();
+    const { order: made } = await order();
+    expect((await send(app, bodyOf("someone-else"))).status).toBe(200);
+    expect((await send(app, JSON.stringify({ type: "BillingKey.Issued", data: {} }))).status).toBe(200);
+    state.broken = true;
+    expect((await send(app, bodyOf(made.id))).status).toBe(503);
+  });
+});
+
+describe("주문 상태와 DB", () => {
+  const sample: Order = { id: "haeon-20261226-0123456789abcdef", productId: "vowel-writing", name: "상품", amount: 3900, channelKey: CHANNEL, currency: "KRW", buyer: { name: "김해온", email: "a@b.kr", phone: "01012345678" }, ownerHash: "a".repeat(64), status: "waiting", createdAt: new Date("2026-12-26T00:00:00Z") };
+
+  it("늦게 온 답이 결제나 취소를 되돌리지 않는다", async () => {
+    const repo = createMemoryOrderRepo();
+    await repo.add(sample);
+    expect(await repo.advance(sample.id, "paid")).toBe("paid");
+    for (const late of ["waiting", "failed", "mismatch"] as const) expect(await repo.advance(sample.id, late)).toBe("paid");
+    expect(await repo.advance(sample.id, "cancelled")).toBe("cancelled");
+    expect(await repo.advance(sample.id, "paid")).toBe("cancelled");
+  });
+
+  it("DB에는 앞 상태를 조건으로 붙여 보내고, 오류에 키와 구매자 정보를 남기지 않는다", async () => {
+    const calls: Array<{ method: string; url: string; body: string }> = [];
+    let answer = () => Response.json([]);
+    const repo = createSupabaseOrderRepo({ url: "https://db.example", secretKey: "sb-secret", environment: "test" }, (async (url: string, init: RequestInit) => {
+      calls.push({ method: init.method!, url, body: String(init.body ?? "") });
+      return answer();
+    }) as typeof fetch);
+    answer = () => new Response(null, { status: 201 });
+    await repo.add(sample);
+    expect(JSON.parse(calls[0]!.body)).toMatchObject({ id: sample.id, environment: "test", buyer_phone: "01012345678", status: "waiting" });
+    answer = () => Response.json([{ status: "paid" }]);
+    expect(await repo.advance(sample.id, "paid")).toBe("paid");
+    expect(calls[1]).toMatchObject({ method: "PATCH", url: `https://db.example/rest/v1/shop_orders?id=eq.${sample.id}&environment=eq.test&status=in.(waiting,failed)&select=status` });
+    expect(await repo.find("x&status=eq.paid")).toBeNull();
+    expect(calls).toHaveLength(2);
+    answer = () => Response.json({ code: "23514", message: "김해온 01012345678" }, { status: 400 });
+    await expect(repo.add(sample)).rejects.toThrow(/^주문 DB 오류: HTTP 400 23514$/);
   });
 });
 
@@ -205,8 +291,9 @@ describe("앱 경계", () => {
 
 describe("패들", () => {
   const PRICE = `pri_${"a".repeat(26)}`;
+  const HOOK = "pdl_ntfset_test";
   const order = { id: "o1", paddleId: "txn_1" };
-  const done: PaddleTransaction = { id: "txn_1", status: "completed", custom_data: { order_id: "o1" }, items: [{ quantity: 1, price: { id: PRICE } }], details: { totals: { discount: "0" } }, adjustments: [] };
+  const done: PaddleTransaction = { id: "txn_1", status: "completed", custom_data: { order_id: "o1" }, items: [{ quantity: 1, price: { id: PRICE } }], details: { totals: { discount: "0", total: "500" } }, adjustments: [] };
 
   it.each<[string, Partial<PaddleTransaction>, string]>([
     ["완료", {}, "paid"],
@@ -214,8 +301,11 @@ describe("패들", () => {
     ["아직", { status: "draft" }, "waiting"],
     ["준비", { status: "ready" }, "waiting"],
     ["취소", { status: "canceled" }, "cancelled"],
-    ["환불", { adjustments: [{ action: "refund", status: "approved" }] }, "cancelled"],
-    ["환불 심사 중", { adjustments: [{ action: "refund", status: "pending_approval" }] }, "paid"],
+    ["환불", { adjustments: [{ action: "refund", status: "approved", totals: { total: "500" } }] }, "cancelled"],
+    ["나눠서 전액 환불", { adjustments: [{ action: "refund", status: "approved", totals: { total: "45" } }, { action: "refund", status: "approved", totals: { total: "455" } }] }, "cancelled"],
+    ["세금만 환불", { adjustments: [{ action: "refund", status: "approved", totals: { total: "45" } }] }, "paid"],
+    ["카드사 분쟁", { adjustments: [{ action: "chargeback", status: "approved", totals: { total: "500" } }] }, "cancelled"],
+    ["환불 심사 중", { adjustments: [{ action: "refund", status: "pending_approval", totals: { total: "500" } }] }, "paid"],
     ["다른 거래", { id: "txn_2" }, "mismatch"],
     ["다른 주문", { custom_data: { order_id: "o2" } }, "mismatch"],
     ["다른 상품", { items: [{ quantity: 1, price: { id: "pri_x" } }] }, "mismatch"],
@@ -228,21 +318,27 @@ describe("패들", () => {
   function shop(amount = "500") {
     const calls: Array<{ url: string; auth: string | null; body: string }> = [];
     let saved: PaddleTransaction = {};
+    const remote: PaddleTransaction = {};
     const paddle = createPaddleGateway({
       apiKey: "k3y", clientToken: "test_x", priceId: PRICE,
       fetch: (async (url: string, init: RequestInit) => {
         calls.push({ url, auth: new Headers(init.headers).get("authorization"), body: String(init.body ?? "") });
         if (init.method === "POST") saved = { ...done, status: "draft", custom_data: JSON.parse(String(init.body)).custom_data, items: [{ quantity: 1, price: { id: PRICE, unit_price: { amount, currency_code: "USD" } } }] };
-        else saved = { ...saved, status: "completed" };
+        else saved = { ...saved, status: "completed", ...remote };
         return Response.json({ data: saved }, { status: init.method === "POST" ? 201 : 200 });
       }) as typeof fetch,
     });
     const app = createShopApp({
       mode: "test", origins: [ORIGIN], storeId: STORE, channels: [{ id: "paddle", name: "패들", blockedCards: "", kind: "paddle", key: PRICE }],
-      lookup: async () => null, paddle, orders: createMemoryOrderRepo(), readFile: async () => new Uint8Array([1]), secureCookies: false, log: () => {},
+      lookup: async () => null, paddle, paddleWebhookSecret: HOOK, webhookSecret: null, orders: createMemoryOrderRepo(), readFile: async () => new Uint8Array([1]), secureCookies: false, log: () => {},
     });
     const post = (path: string, body: unknown, cookie = "") => app.request(path, { method: "POST", headers: { origin: ORIGIN, "content-type": "application/json", cookie }, body: JSON.stringify(body) });
-    return { app, calls, post };
+    const hook = (event: unknown, secret = HOOK) => {
+      const body = JSON.stringify(event);
+      const h1 = createHmac("sha256", secret).update(`1:${body}`).digest("hex");
+      return app.request("/api/webhooks/paddle", { method: "POST", headers: { "content-type": "application/json", "paddle-signature": `ts=1;h1=${h1}` }, body });
+    };
+    return { app, calls, post, hook, remote };
   }
 
   it("서버가 거래를 만들고, 완료를 확인한 뒤 파일을 준다", async () => {
@@ -257,6 +353,65 @@ describe("패들", () => {
     expect((await file()).status).toBe(402);
     expect(((await (await post(`/api/orders/${data.order.id}/check`, {}, cookie)).json()) as { order: { status: string } }).order.status).toBe("paid");
     expect((await file()).status).toBe(200);
+  });
+
+  it("화면이 닫혀도 결제 알림으로 열리고, 환불 알림으로 막힌다", async () => {
+    const { app, post, hook, remote } = shop();
+    const response = await post("/api/orders", { productId: "vowel-writing", channel: "paddle" });
+    const { order: made } = (await response.json()) as { order: { id: string } };
+    const cookie = response.headers.get("set-cookie")!.split(";")[0]!;
+    const file = async () => (await app.request(`/api/orders/${made.id}/file`, { headers: { cookie } })).status;
+    const completed = { event_type: "transaction.completed", data: { id: "txn_1" } };
+
+    expect((await hook(completed, "wrong")).status).toBe(401);
+    expect(await file()).toBe(402);
+    expect((await hook(completed)).status).toBe(200);
+    expect(await file()).toBe(200);
+
+    // 알림 내용이 아니라 패들에 다시 물은 결과를 따른다.
+    const refund = { event_type: "adjustment.updated", data: { id: "adj_1", action: "refund", status: "approved", transaction_id: "txn_1" } };
+    await hook(refund);
+    expect(await file()).toBe(200);
+    remote.adjustments = [{ action: "refund", status: "approved", totals: { total: "500" } }];
+    expect((await hook(refund)).status).toBe(200);
+    expect(await file()).toBe(402);
+
+    // 늦게 온 결제 알림이 다시 열지 않는다.
+    remote.adjustments = [];
+    await hook(completed);
+    expect(await file()).toBe(402);
+  });
+
+  it("남이 만든 거래에 우리 주문 번호가 적혀 있어도 처리하지 않는다", async () => {
+    const { post, hook, calls } = shop();
+    await post("/api/orders", { productId: "vowel-writing", channel: "paddle" });
+    calls.length = 0;
+    expect((await hook({ event_type: "transaction.completed", data: { id: "txn_other" } })).status).toBe(200);
+    expect(calls).toHaveLength(1);
+    await hook({ event_type: "customer.created", data: { id: "ctm_1" } });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("서명은 시크릿 교체 중에도, 원문 그대로일 때만 맞는다", () => {
+    const body = '{"event_type":"x"}';
+    const h1 = createHmac("sha256", HOOK).update(`5:${body}`).digest("hex");
+    expect(verifyPaddleWebhook(HOOK, body, `ts=5;h1=${"0".repeat(64)};h1=${h1}`)).toEqual({ event_type: "x" });
+    expect(verifyPaddleWebhook(HOOK, `${body} `, `ts=5;h1=${h1}`)).toBeNull();
+    expect(verifyPaddleWebhook(HOOK, body, `ts=6;h1=${h1}`)).toBeNull();
+    expect(verifyPaddleWebhook(HOOK, body, undefined)).toBeNull();
+  });
+
+  it("패들 주문을 DB에 그대로 저장하고 되읽는다", async () => {
+    let row: Record<string, unknown> = {};
+    const repo = createSupabaseOrderRepo({ url: "https://db.test", secretKey: "s", environment: "test" }, (async (_url: string, init: RequestInit) => {
+      if (init.method !== "POST") return Response.json([row]);
+      row = JSON.parse(String(init.body));
+      return new Response(null, { status: 201 });
+    }) as typeof fetch);
+    const sample: Order = { id: "haeon-20261226-0123456789abcdef", productId: "vowel-writing", name: "상품", amount: 500, currency: "USD", paddleId: `txn_${"a".repeat(26)}`, channelKey: PRICE, buyer: null, ownerHash: "a".repeat(64), status: "waiting", createdAt: new Date("2026-12-26T00:00:00Z") };
+    await repo.add(sample);
+    expect(row).toMatchObject({ currency: "USD", paddle_id: sample.paddleId, buyer_name: null, buyer_email: null, buyer_phone: null });
+    expect(await repo.find(sample.id)).toEqual(sample);
   });
 
   it("등록한 가격이 화면과 다르면 열지 않는다", async () => {

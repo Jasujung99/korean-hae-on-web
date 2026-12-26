@@ -1,4 +1,4 @@
-// 개발 서버(vite)에 판매 API를 붙인다. 주문은 메모리에만 두고, 운영 DB·저장소는 건드리지 않는다.
+// 개발 서버(vite)에 판매 API를 붙인다. 주문은 메모리에 두고, SHOP_USE_DB=1일 때만 DB에 저장한다.
 // 키가 있으면 포트원 테스트 채널, 없으면 가짜 결제창.
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -7,11 +7,12 @@ import { fileURLToPath } from "node:url";
 import { getRequestListener } from "@hono/node-server";
 import type { Plugin } from "vite";
 import { createShopApp } from "./app.ts";
-import { readPaddleKeys, readPortOneKeys } from "./config.ts";
+import { readDb, readPaddleKeys, readPaddleWebhookSecret, readPortOneKeys, readWebhookSecret } from "./config.ts";
 import { createFakePortOne, fakeChannelKey, FAKE_STORE_ID, type FakeOutcome } from "./fake-portone.ts";
 import { createMemoryOrderRepo } from "./orders.ts";
 import { createPaddleGateway } from "./paddle.ts";
 import { createPortOneLookup } from "./portone.ts";
+import { createSupabaseOrderRepo } from "./supabase-orders.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 /** 테스트로 받아 볼 파일. 공개 저장소에 이미 있는 학습지라 실제로 팔 파일은 아니다. */
@@ -26,6 +27,7 @@ export function shopApiPlugin(): Plugin {
       const keys = readPortOneKeys(process.env);
       const paddleKeys = readPaddleKeys(process.env);
       const fake = keys ? null : createFakePortOne();
+      const db = readDb(process.env);
       const app = createShopApp({
         mode: keys ? "test" : "fake",
         origins: [`http://127.0.0.1:${port}`, `http://localhost:${port}`],
@@ -37,7 +39,9 @@ export function shopApiPlugin(): Plugin {
         ].filter((channel) => channel.key),
         paddle: paddleKeys ? createPaddleGateway(paddleKeys) : undefined,
         lookup: keys ? createPortOneLookup(keys) : fake!.lookup,
-        orders: createMemoryOrderRepo(),
+        orders: db ? createSupabaseOrderRepo({ ...db, environment: "test" }) : createMemoryOrderRepo(),
+        webhookSecret: readWebhookSecret(process.env),
+        paddleWebhookSecret: readPaddleWebhookSecret(process.env),
         readFile: async (id) => (TEST_FILES[id] ? new Uint8Array(await readFile(TEST_FILES[id])) : null),
         secureCookies: false,
       });
@@ -54,6 +58,7 @@ export function shopApiPlugin(): Plugin {
         if (!(req.url ?? "").startsWith("/api/")) return next();
         listener(req as IncomingMessage, res as ServerResponse).catch(next);
       });
+      server.config.logger.info(db ? "[shop] 주문을 DB에 저장해요." : "[shop] 주문을 메모리에만 둬요. 서버를 끄면 사라져요.");
       server.config.logger.info(keys ? "[shop] 포트원 테스트 채널로 결제해요. 카드에서 실제로 출금된 뒤 밤에 자동 취소돼요." : "[shop] 포트원 키가 없어 가짜 결제창으로 돌아요.");
     },
   };
