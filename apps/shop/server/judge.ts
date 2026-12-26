@@ -9,7 +9,10 @@ export type Verdict = { status: OrderStatus; problems: string[] };
 export function judge(order: Pick<Order, "id" | "amount" | "channelKey">, payment: PortOnePayment | null, expected: Expected): Verdict {
   if (!payment) return { status: "waiting", problems: [] };
   switch (payment.status) {
-    case "PAID": {
+    case "PAID":
+    case "PARTIAL_CANCELLED": {
+      // 일부만 환불하면 자료를 계속 준다. 나눠서 전액을 환불했으면 취소다.
+      if (payment.status === "PARTIAL_CANCELLED" && (payment.amount?.cancelled ?? 0) >= order.amount) return { status: "cancelled", problems: [] };
       const problems: string[] = [];
       if (payment.id !== order.id) problems.push("paymentId");
       if (payment.storeId !== expected.storeId) problems.push("storeId");
@@ -23,7 +26,6 @@ export function judge(order: Pick<Order, "id" | "amount" | "channelKey">, paymen
     case "FAILED":
       return { status: "failed", problems: [] };
     case "CANCELLED":
-    case "PARTIAL_CANCELLED":
       return { status: "cancelled", problems: [] };
     default:
       // READY, PAY_PENDING, 모르는 새 상태: 자료를 열지 않고 기다린다.

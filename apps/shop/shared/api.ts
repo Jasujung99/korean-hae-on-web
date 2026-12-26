@@ -6,7 +6,7 @@ export type PayMode = "fake" | "test";
 
 /**
  * waiting: 결제 기록이 없거나 끝나지 않음. paid: 확인 끝. failed: 결제 실패.
- * cancelled: 취소·환불됨. mismatch: 결제는 됐지만 주문과 달라 자료를 열지 않음.
+ * cancelled: 취소되거나 전액 환불됨(일부 환불은 paid 그대로). mismatch: 결제는 됐지만 주문과 달라 자료를 열지 않음.
  */
 export type OrderStatus = "waiting" | "paid" | "failed" | "cancelled" | "mismatch";
 

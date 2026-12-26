@@ -151,6 +151,9 @@ describe("결제 알림", () => {
     expect((await send(app, bodyOf(made.id))).status).toBe(200);
     expect((await orders.find(made.id))!.status).toBe("paid");
     expect((await app.request(`/api/orders/${made.id}/file`, { headers: { cookie } })).status).toBe(200);
+    payments.set(made.id, paid(made.id, { status: "PARTIAL_CANCELLED", amount: { total: 3900, cancelled: 1000 } }));
+    expect((await send(app, bodyOf(made.id, "Transaction.PartialCancelled"))).status).toBe(200);
+    expect((await app.request(`/api/orders/${made.id}/file`, { headers: { cookie } })).status).toBe(200);
     payments.set(made.id, paid(made.id, { status: "CANCELLED" }));
     expect((await send(app, bodyOf(made.id, "Transaction.Cancelled"))).status).toBe(200);
     expect((await app.request(`/api/orders/${made.id}/file`, { headers: { cookie } })).status).toBe(402);
@@ -230,8 +233,14 @@ describe("결제 판정", () => {
   ])("%s이 다르면 mismatch", (_name, over, problem) => {
     expect(judge(order, { ...base, ...over }, expected)).toEqual({ status: "mismatch", problems: [problem] });
   });
-  it.each([["READY", "waiting"], ["PAY_PENDING", "waiting"], ["SOMETHING_NEW", "waiting"], ["FAILED", "failed"], ["PARTIAL_CANCELLED", "cancelled"]])("%s → %s", (status, result) => {
+  it.each([["READY", "waiting"], ["PAY_PENDING", "waiting"], ["SOMETHING_NEW", "waiting"], ["FAILED", "failed"], ["CANCELLED", "cancelled"]])("%s → %s", (status, result) => {
     expect(judge(order, { ...base, status }, expected).status).toBe(result);
+  });
+  it.each([[1000, "paid"], [3899, "paid"], [3900, "cancelled"]])("3900원 중 %d원 환불 → %s", (cancelled, result) => {
+    expect(judge(order, { ...base, status: "PARTIAL_CANCELLED", amount: { total: 3900, cancelled } }, expected).status).toBe(result);
+  });
+  it("일부 환불된 결제도 주문과 다르면 mismatch", () => {
+    expect(judge(order, { ...base, status: "PARTIAL_CANCELLED", amount: { total: 100, cancelled: 50 } }, expected)).toEqual({ status: "mismatch", problems: ["amount"] });
   });
 });
 

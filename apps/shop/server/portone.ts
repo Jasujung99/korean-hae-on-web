@@ -6,7 +6,8 @@ export type PortOnePayment = {
   id?: string;
   storeId?: string;
   currency?: string;
-  amount?: { total?: number };
+  /** total은 처음 결제한 금액, cancelled는 지금까지 취소한 금액의 합 */
+  amount?: { total?: number; cancelled?: number };
   channel?: { type?: string; key?: string };
 };
 
