@@ -57,7 +57,7 @@ export const View = ({ v }) => (
       <button type="button" onClick={v.start} style={`flex: ${v.L.startFlex}; min-height: 56px; padding: 0 40px; border: 0; border-radius: 9999px; background: #4c4f2c; color: #fefcf3; font: 500 17px/24px 'Noto Sans KR', sans-serif; cursor: pointer;`} disabled={v.startOff}>{v.startLabel}</button>
       <p style="margin: 0; font: 400 15px/24px 'Noto Serif KR', 'Nanum Myeongjo', serif;">{v.startNote}</p>
     </div>
-    <p style="margin: 0; color: #5a5956; font: 400 13px/20px 'Noto Serif KR', 'Nanum Myeongjo', serif;">로그인 없이 자유롭게 풀어 보는 연습용 시험이에요. 공인 시험은 아니에요.</p>
+    <p style="margin: 0; color: #5a5956; font: 400 13px/20px 'Noto Serif KR', 'Nanum Myeongjo', serif;">로그인 없이 자유롭게 풀어 보는 연습용 시험이에요. 공인 시험은 아니에요.<br />더 좋은 시험을 만들려고 방문한 나라와 기기, 들어온 사이트, 풀이 결과를 이름 없이 기록해요. 입력한 이름과 직접 쓴 답은 기록하지 않아요.</p>
   </section>
 </main>
 </>}
@@ -124,7 +124,7 @@ export const View = ({ v }) => (
       <h2 id="support-title" style="margin: 0; font: 600 20px/30px 'Noto Serif KR', 'Nanum Myeongjo', serif;">다음 시험을 응원해 주세요.</h2>
       <p style="margin: 0; font: 400 16px/28px 'Noto Serif KR', 'Nanum Myeongjo', serif;">이 시험은 해온한국어가 만들어 무료로 공개하고 있어요. 공부에 도움이 되었다면 후원으로 함께해 주세요.</p>
       <p lang="en" style="margin: 0; font: 400 17px/26px 'EB Garamond', serif;">HAEON Korean created this test and shares it for free. If it helped you, feel free to support our next one.</p>
-      <a href={v.kofi} target="_blank" rel="noopener" style={`flex: none; align-self: ${v.L.supportSelf}; margin-top: 6px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 68px; padding: 10px ${v.L.supportBtn}; border: 0; border-radius: 9999px; background: #4c4f2c; color: #fefcf3; font: 500 16px/22px 'Noto Sans KR', sans-serif; text-decoration: none; cursor: pointer;`}><span style="display: inline-flex; align-items: center; gap: 8px;">Ko-fi로 해온한국어 후원하기<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none;"><path d="M8 16L17 7M9.5 7H17v7.5"></path></svg></span><span lang="en" style="font: 400 14px/20px 'Noto Sans KR', sans-serif;">Support HAEON Korean on Ko-fi</span></a>
+      <a href={v.kofi} onClick={v.toKofi} target="_blank" rel="noopener" style={`flex: none; align-self: ${v.L.supportSelf}; margin-top: 6px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 68px; padding: 10px ${v.L.supportBtn}; border: 0; border-radius: 9999px; background: #4c4f2c; color: #fefcf3; font: 500 16px/22px 'Noto Sans KR', sans-serif; text-decoration: none; cursor: pointer;`}><span style="display: inline-flex; align-items: center; gap: 8px;">Ko-fi로 해온한국어 후원하기<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none;"><path d="M8 16L17 7M9.5 7H17v7.5"></path></svg></span><span lang="en" style="font: 400 14px/20px 'Noto Sans KR', sans-serif;">Support HAEON Korean on Ko-fi</span></a>
     </section>
   </div>
 </main>

@@ -1,4 +1,5 @@
 import { Component } from 'preact';
+import { arrival, log } from './log.js';
 import { castAt } from './timeline.js';
 import { Track } from './track.js';
 import { View } from './View.jsx';
@@ -21,11 +22,19 @@ export class Exam extends Component {
     this.clock = setInterval(this.tick, 250);
     document.addEventListener('visibilitychange', this.tick);
     window.addEventListener('beforeunload', this.guard);
+    window.addEventListener('pagehide', this.leave);
+    log('visit', arrival());
+  }
+  componentDidUpdate(_, was) {
+    const { mode } = this.state;
+    if (mode === 'exam' && !this.seen.has(this.here)) { this.seen.add(this.here); log('page', { no: this.here }); }
+    if (mode !== was.mode && (mode === 'result' || mode === 'end')) log(mode === 'end' ? 'end' : 'review');
   }
   componentWillUnmount() {
     clearInterval(this.clock); this.watch?.disconnect(); this.track.stop(); this.check.pause();
     document.removeEventListener('visibilitychange', this.tick);
     window.removeEventListener('beforeunload', this.guard);
+    window.removeEventListener('pagehide', this.leave);
   }
   render() { return <View v={this.view()} />; }
 
@@ -41,6 +50,17 @@ export class Exam extends Component {
     else if (t !== this.state.t) this.setState({ t });
   };
   guard = (e) => { if (this.state.mode === 'exam') e.preventDefault(); };
+  // 활동 기록(log.js)에는 고른 번호와 맞았는지만 남긴다. 직접 쓴 글은 넣지 않는다.
+  get all() { return this.T.flatMap((s) => s.q).sort((a, b) => a.no - b.no); }
+  leave = () => { const { mode, t, ans } = this.state; if (mode === 'exam') log('leave', { no: this.here, t, done: this.all.filter((q) => this.isDone(q, ans[q.no])).length }); };
+  record(late) {
+    const { ans, t } = this.state, all = this.all, right = all.map((q) => this.isRight(q, ans[q.no]));
+    log('submit', {
+      late: late ? 1 : 0, t: late ? LIMIT : t, score: right.filter((x) => x === true).length * 4,
+      picks: all.map((q) => (q.f === 'choice' ? ans[q.no] ?? 0 : this.isDone(q, ans[q.no]) ? 1 : 0)).join(''),
+      right: right.map((x) => (x === null ? '-' : x ? 1 : 0)).join('')
+    });
+  }
   toggleSound = () => {
     if (this.state.sound) { this.check.pause(); this.setState({ sound: false }); return; }
     this.check.currentTime = 0;
@@ -52,11 +72,14 @@ export class Exam extends Component {
     // 소리는 버튼을 누른 그 순간에 틀어야 휴대폰이 막지 않는다
     this.track.begin();
     this.startedAt = Date.now();
+    this.seen = new Set();
+    log('start');
     this.setState({ ...FRESH, mode: 'exam', sound: false });
     toTop();
   };
   finish(late) {
     this.track.stop();
+    this.record(late);
     this.setState({ mode: 'report', at: 0, open: {}, card: false, ask: false, late, ...(late ? { t: LIMIT } : {}) });
     toTop();
   }
@@ -127,6 +150,7 @@ export class Exam extends Component {
     const flip = (n) => { this.setState({ at: c.i >= 0 && isExam && n === auto ? 0 : pageNos[n][0] }); toTop(); };
     const go = (no) => { this.setState((s) => ({ ...(graded ? { mode: 'result' } : {}), at: no, card: false, ask: false, open: { ...s.open, [no]: true } })); this.seek(no); };
     const last = page === pages.length - 1;
+    this.here = pageNos[page][0];
 
     const range = (s) => (s.q.length > 1 ? s.q[0].no + '~' + s.q[s.q.length - 1].no : String(s.q[0].no));
     const castName = c.i < 0 ? '' : c.k > 0 ? '8번' : range(T[c.i]) + '번';
@@ -192,7 +216,7 @@ export class Exam extends Component {
         key: q.f === 'write' ? '예시 답안' : '정답 ' + keyText, model: q.f === 'write' ? q.a[0] : '', ko: q.ko, en: q.en, noteOpen: open, noteShut: graded && !open,
         openNote: () => this.setState((s) => ({ open: { ...s.open, [q.no]: true } })),
         rub: (q.rub ?? []).map((x) => ({ t: x })), selfLabel: q.no + '번 직접 채점',
-        selfs: grades.map(([n, x]) => ({ t: x, on: selfMarks[q.no] === n, bg: selfMarks[q.no] === n ? '#564661' : '#fefcf3', ink: selfMarks[q.no] === n ? '#fefcf3' : '#262502', pick: () => this.setState((s) => ({ self: { ...s.self, [q.no]: n } })) }))
+        selfs: grades.map(([n, x]) => ({ t: x, on: selfMarks[q.no] === n, bg: selfMarks[q.no] === n ? '#564661' : '#fefcf3', ink: selfMarks[q.no] === n ? '#fefcf3' : '#262502', pick: () => { log('self', { no: q.no, n }); this.setState((s) => ({ self: { ...s.self, [q.no]: n } })); } }))
       };
     };
     const tall = !!st.tall;
@@ -246,7 +270,7 @@ export class Exam extends Component {
       selfLeft, selfLeftText: '쓰기 ' + (waiting.length === 2 ? '21번과 25번' : waiting[0] + '번') + ' 채점이 남아 있어요.', selfKindText: '쓰기 ' + (waiting.length === 2 ? '21번과 25번' : waiting[0] + '번') + '은 직접 채점하는 문항이에요.', goSelf: () => go(waiting[0]),
       totalName: selfLeft ? '직접 채점 전 점수' : '최종 점수', endParts: '듣기 ' + hear + ' · 읽기·쓰기 ' + read + (selfs.length ? ' · 직접 채점 ' + self : ''),
       againTitle: wrongNos.length ? '다시 볼 문항' : self === 8 ? '모든 문항을 맞혔어요.' : '쓰기 외 모든 문항을 맞혔어요.',
-      toReview: () => this.show('result', wrongNos[0] ?? 1), finish: () => this.show('end'), kofi: KOFI,
+      toReview: () => this.show('result', wrongNos[0] ?? 1), finish: () => this.show('end'), kofi: KOFI, toKofi: () => log('kofi'),
       setRoot: this.setRoot,
       who, typeWho: (e) => this.setState({ who: e.target.value }),
       sound: st.sound, soundBg: st.sound ? '#eeefde' : '#fefcf3', soundLabel: st.sound ? '재생 멈추기' : '오디오 확인', soundText: st.heard ? '음성이 또렷하게 들리면 오디오 확인이 완료됐어요.' : '스피커나 이어폰을 준비한 후 아래 버튼을 눌러 주세요.', toggleSound: this.toggleSound,
