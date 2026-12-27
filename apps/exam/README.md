@@ -40,7 +40,9 @@
 
 ## 뉴스레터 신청
 
-`/api/subscribe`(`functions/api/subscribe.js`)가 신청을 노션 표에 저장하고, 응답한 뒤 Hostinger Reach로 넘긴다. 확인 메일, 발송, 수신 거부는 Reach가 맡는다.
+`/api/subscribe`(`functions/api/subscribe.js`)가 신청을 노션 표에 저장하고, 응답한 뒤 Hostinger Reach로 넘긴다. 발송과 수신 거부는 Reach가 맡는다.
+
+**지금은 확인 메일 없이 노션에 모으기만 한다(2026-12-28 결정).** `REACH_TOKEN`을 넣지 않아 Reach로 넘기지 않는다. 첫 호를 준비할 때 Reach를 연결하고, 그전에 이상한 주소를 걸러 낸다. 메일마다 수신 거부 링크가 있어야 한다. 아래에서 확인 메일을 말하는 부분은 더블 옵트인을 켜고 Reach를 연결할 때의 이야기다.
 
 ### 요청
 
@@ -67,7 +69,7 @@ Content-Type: application/json
 | 403 | `{"error":"origin"}` | 다른 사이트에서 보냄 |
 | 503 | `{"error":"unavailable"}` | 저장하지 못함. 잠시 뒤 다시 신청해 달라고 안내 |
 
-200은 메일이 나갔다는 뜻이 아니다. 화면에는 "확인 메일을 보내 드려요. 몇 분 안에 오지 않으면 스팸함을 봐 주세요. 이미 신청한 주소에는 다시 가지 않을 수 있어요."처럼 누구에게나 맞는 말을 쓴다.
+화면(`src/Mail.jsx`)은 200을 받으면 "해온한국어 소식 받기에 동의하셨어요. 곧 소식 전달할게요."를 보여 준다. 처음 신청이든 이미 있는 주소든 같다.
 
 ### 신청 수
 
@@ -75,7 +77,11 @@ Content-Type: application/json
 
 ### 동의 문구
 
-- v1: 화면 문구가 정해지면 공개하기 전에 여기에 그대로 적는다.
+v1 (2026-12-28)
+
+- 만 14세 이상이고, 이메일 주소 수집과 이용에 동의해요. (필수) / I am 14 or older and agree to the collection and use of my email address. (Required)
+- 뉴스레터와 홍보 소식을 받는 데 동의해요. (필수) / I agree to receive the newsletter and promotional news. (Required)
+- 자세한 내용: 수집 항목은 이메일 주소, 동의한 시각, 신청한 곳. 이용 목적은 뉴스레터 발송과 신청 확인. 보관 기간은 수신을 거부할 때까지. 이용 서비스는 Notion(보관), Hostinger Reach(발송)
 
 ### 노션 표
 
@@ -113,9 +119,9 @@ Turnstile 대신 이 방법을 고른 까닭: 남의 주소에 되풀이해 보�
 1. 위 표가 든 데이터베이스에만 연결한 노션 연결(내용 읽기·입력·수정 권한, 사용자 정보 없음)의 토큰을 만든다. 칸은 2026-12-27에 더해 두었다. 같은 데이터베이스에 든 해움 문의 표(Haeum Leads)도 이 토큰으로 읽을 수 있다.
 2. Cloudflare Pages `haeon-exam`의 Settings > Variables and Secrets에 Production 비밀값(Secret)으로 넣는다. 값은 저장소, 문서, 대화에 적지 않는다.
    - `NOTION_TOKEN`, `NOTION_DATA_SOURCE`(표 설정의 Manage data sources > 해움 신청 메일 표의 Copy data source ID. Haeum Leads가 아니다)
-   - `REACH_PROFILE`, `REACH_TAG`(선택, 이미 만든 태그의 UUID)
-   - `REACH_TOKEN`: **Reach의 더블 옵트인을 켠 뒤에** 넣는다. 꺼진 채로 넣으면 남이 적은 주소도 확인 없이 구독자가 된다.
+   - (첫 호를 준비할 때) `REACH_PROFILE`, `REACH_TAG`(선택, 이미 만든 태그의 UUID)
+   - (첫 호를 준비할 때) `REACH_TOKEN`: **Reach의 더블 옵트인을 켠 뒤에** 넣는다. 꺼진 채로 넣으면 남이 적은 주소도 확인 없이 구독자가 된다.
 3. `npx wrangler d1 migrations apply haeon-exam --remote`로 `0002_mail_turns.sql`을 적용하고 배포한다. 비밀값도 다시 배포해야 반영된다.
-4. 시험 주소 하나로 확인 메일이 오는지 본다.
+4. 시험 주소 하나로 신청해 노션 표에 줄이 생기는지 보고, 그 줄은 지운다. Reach를 연결한 뒤에는 확인 메일이 오는지도 본다.
 
 노션이나 Reach를 실제로 부르는 시험은 아직 하지 않았다. `npm test`는 가짜 응답을 쓴다.

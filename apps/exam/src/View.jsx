@@ -1,4 +1,5 @@
 import { Fragment } from 'preact';
+import { Mail } from './Mail.jsx';
 import { Notice } from './Notice.jsx';
 
 // 화면 틀. 값은 모두 Exam.jsx의 view()가 만든다.
@@ -127,6 +128,7 @@ export const View = ({ v }) => (
       <a href={v.kofi} onClick={v.toKofi} target="_blank" rel="noopener" style={`flex: none; align-self: ${v.L.supportSelf}; margin-top: 6px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 68px; padding: 10px ${v.L.supportBtn}; border: 0; border-radius: 9999px; background: #4c4f2c; color: #fefcf3; font: 500 16px/22px 'Noto Sans KR', sans-serif; text-decoration: none; cursor: pointer;`}><span style="display: inline-flex; align-items: center; gap: 8px;">Ko-fi로 해온한국어 후원하기<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none;"><path d="M8 16L17 7M9.5 7H17v7.5"></path></svg></span><span lang="en" style="font: 400 14px/20px 'Noto Sans KR', sans-serif;">Support HAEON Korean on Ko-fi</span></a>
     </section>
   </div>
+  <Mail L={v.L} />
 </main>
 </>}
 
