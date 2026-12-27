@@ -21,9 +21,7 @@ const KINDS = {
   review: () => ({}),
   self: (d) => whole({ no: int(d.no, 60), n: [0, 2, 4].includes(d.n) ? d.n : null }),
   end: () => ({}),
-  kofi: () => ({}),
-  // 뉴스레터를 신청함. 주소는 받지 않는다
-  mail: () => ({})
+  kofi: () => ({})
 };
 
 export function clean(body, country) {

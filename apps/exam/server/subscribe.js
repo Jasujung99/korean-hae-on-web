@@ -29,3 +29,9 @@ export async function takeTurn(db, now) {
   const row = await db.prepare('INSERT INTO mail_turns (day, n) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET n = n + 1 WHERE n < ? RETURNING n').bind(day, PER_DAY).first();
   return row !== null;
 }
+
+// 대시보드에 보여 줄 신청 수. 한국 날짜마다 횟수만 더한다.
+export async function countSignup(db, now) {
+  const day = new Date(now + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  await db.prepare('INSERT INTO mail_signups (day, n) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET n = n + 1').bind(day).run();
+}

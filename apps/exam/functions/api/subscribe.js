@@ -1,12 +1,12 @@
 import { mark, save } from '../../server/notion.js';
 import { add } from '../../server/reach.js';
-import { check, due, takeTurn } from '../../server/subscribe.js';
+import { check, countSignup, due, takeTurn } from '../../server/subscribe.js';
 
 const reply = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 // 기록에는 단계와 상태 번호만 남긴다. 이메일과 요청 내용은 남기지 않는다.
 const note = (error) => console.error('subscribe', /^(notion|reach) \d+$/.test(error?.message) ? error.message : error?.name);
 
-// 뉴스레터 신청을 받는다. 노션에 저장되면 신청은 끝난 것이고, Reach로 넘기는 일은 응답한 뒤에 한다.
+// 뉴스레터 신청을 받는다. 노션에 저장되면 신청은 끝난 것이고, 신청 수를 세고 Reach로 넘기는 일은 응답한 뒤에 한다.
 // 그래서 이미 있는 주소인지, 메일이 나갔는지는 응답에 드러나지 않는다.
 export async function onRequestPost({ request, env, waitUntil }) {
   if (request.headers.get('Origin') !== new URL(request.url).origin) return reply(403, { error: 'origin' });
@@ -17,11 +17,13 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const a = check(body);
   if (a.error) return reply(400, a);
   if (!env.NOTION_TOKEN || !env.NOTION_DATA_SOURCE) return reply(503, { error: 'unavailable' });
+  const now = Date.now();
   let row;
-  try { row = await save(env, a, Date.now()); } catch (error) {
+  try { row = await save(env, a, now); } catch (error) {
     note(error);
     return reply(503, { error: 'unavailable' });
   }
+  if (row.fresh) waitUntil(countSignup(env.DB, now).catch(note));
   waitUntil(handOver(env, a.email, row).catch(note));
   return reply(200, { ok: true });
 }

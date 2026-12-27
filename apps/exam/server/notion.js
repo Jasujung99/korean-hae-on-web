@@ -16,7 +16,7 @@ const consent = (a, now) => ({
   '동의 문구 버전': { rich_text: [{ type: 'text', text: { content: a.version } }] }
 });
 
-// 주소 하나에 한 줄. 다시 신청하면 마지막 신청 시각만 고치고, 동의 기록은 문구 버전이 바뀌었을 때만 새로 적는다.
+// 주소 하나에 한 줄. fresh는 처음 들어온 주소라는 뜻이다. 다시 신청하면 마지막 신청 시각만 고치고, 동의 기록은 문구 버전이 바뀌었을 때만 새로 적는다.
 export async function save(env, a, now) {
   const found = await call(env, 'POST', `data_sources/${env.NOTION_DATA_SOURCE}/query`, {
     filter: { property: '이메일', email: { equals: a.email } },
@@ -31,11 +31,11 @@ export async function save(env, a, now) {
         ...consent(a, now), '마지막 신청': date(now), 'Reach 상태': { select: { name: '대기' } }, 'Reach 횟수': { number: 0 }
       }
     });
-    return { id: made.id, state: '대기', at: 0, count: 0 };
+    return { id: made.id, fresh: true, state: '대기', at: 0, count: 0 };
   }
   const p = page.properties, version = p['동의 문구 버전'].rich_text.map((t) => t.plain_text).join('');
   await call(env, 'PATCH', 'pages/' + page.id, { properties: { ...(version === a.version ? {} : consent(a, now)), '마지막 신청': date(now) } });
-  return { id: page.id, state: p['Reach 상태'].select?.name ?? '대기', at: Date.parse(p['Reach 시각'].date?.start ?? '') || 0, count: p['Reach 횟수'].number ?? 0 };
+  return { id: page.id, fresh: false, state: p['Reach 상태'].select?.name ?? '대기', at: Date.parse(p['Reach 시각'].date?.start ?? '') || 0, count: p['Reach 횟수'].number ?? 0 };
 }
 
 export const mark = (env, id, state, count, now) => call(env, 'PATCH', 'pages/' + id, {

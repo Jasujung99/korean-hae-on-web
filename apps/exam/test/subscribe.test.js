@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, test } from 'node:test';
 import { onRequestPost } from '../functions/api/subscribe.js';
 import { clean } from '../server/event.js';
-import { check, due, takeTurn } from '../server/subscribe.js';
+import { check, countSignup, due, takeTurn } from '../server/subscribe.js';
 
 const SITE = 'https://exam.haeonkorean.com', HOUR = 3600 * 1000;
 const good = { email: 'Reader@Example.com ', exam: 'jcj-2', version: 'v1', privacy: true, marketing: true };
@@ -15,7 +15,10 @@ afterEach(() => { globalThis.fetch = real.fetch; console.error = real.error; });
 function d1() {
   const db = new DatabaseSync(':memory:');
   db.exec(readFileSync(new URL('../migrations/0002_mail_turns.sql', import.meta.url), 'utf8'));
-  return { prepare: (sql) => ({ bind: (...v) => ({ first: async () => db.prepare(sql).get(...v) ?? null }) }) };
+  return {
+    prepare: (sql) => ({ bind: (...v) => ({ first: async () => db.prepare(sql).get(...v) ?? null, run: async () => db.prepare(sql).run(...v) }) }),
+    signups: () => db.prepare('SELECT day, n FROM mail_signups ORDER BY day').all().map((r) => [r.day, r.n])
+  };
 }
 
 // 가짜 노션과 가짜 Reach. 실제 주소로는 아무것도 나가지 않는다.
@@ -153,6 +156,41 @@ test('다른 출처와 엉뚱한 요청은 저장하기 전에 거른다', async
   assert.equal(w.rows.length + w.sent.length, 0);
 });
 
-test('활동 기록의 mail에는 주소가 남지 않는다', () => {
-  assert.equal(clean({ visit: 'a'.repeat(32), n: 3, exam: 'jcj-2', kind: 'mail', data: { email: 'reader@example.com' } }).data, '{}');
+test('처음 들어온 주소만 한국 날짜로 센다', async () => {
+  const w = world(), total = () => w.env.DB.signups().reduce((s, [, n]) => s + n, 0);
+  await w.post(good);
+  await w.post(good);
+  assert.equal(total(), 1);
+  // Reach로 넘기지 못해도 신청은 신청이다
+  w.reach = 500;
+  await w.post({ ...good, email: 'other@example.com' });
+  assert.equal(total(), 2);
+  await w.post({ ...good, email: 'x' });
+  w.notion = 503;
+  await w.post({ ...good, email: 'third@example.com' });
+  assert.equal(total(), 2);
+  const db = d1();
+  for (const at of [Date.UTC(2026, 0, 1, 14, 59), Date.UTC(2026, 0, 1, 15), Date.UTC(2026, 0, 2, 14, 59)]) await countSignup(db, at);
+  assert.deepEqual(db.signups(), [['2026-01-01', 1], ['2026-01-02', 2]]);
+});
+
+test('세지 못해도 신청은 성공이고 Reach로도 넘어간다', async () => {
+  const w = world(), db = w.env.DB;
+  w.env.DB = { prepare: (sql) => { if (sql.includes('mail_signups')) throw new Error('reader@example.com'); return db.prepare(sql); } };
+  assert.deepEqual(await w.post(good), [200, { ok: true }]);
+  assert.deepEqual(w.state(), ['넘김', 1]);
+  assert.deepEqual(w.logs, ['subscribe Error']);
+});
+
+test('세는 일과 넘기는 일은 응답을 기다리게 하지 않는다', async () => {
+  const w = world(), never = new Promise(() => {});
+  w.env.DB = { prepare: () => ({ bind: () => ({ first: () => never, run: () => never }) }) };
+  const later = [];
+  const res = await onRequestPost({ request: new Request(SITE + '/api/subscribe', { method: 'POST', headers: { Origin: SITE }, body: JSON.stringify(good) }), env: w.env, waitUntil: (p) => later.push(p) });
+  assert.equal(res.status, 200);
+  assert.equal(later.length, 2);
+});
+
+test('화면은 신청을 활동 기록으로 보낼 수 없다', () => {
+  assert.equal(clean({ visit: 'a'.repeat(32), n: 3, exam: 'jcj-2', kind: 'mail', data: {} }), null);
 });
