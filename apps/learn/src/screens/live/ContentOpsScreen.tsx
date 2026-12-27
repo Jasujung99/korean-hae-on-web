@@ -447,6 +447,12 @@ function PartnerTable({
   onChanged: () => void;
 }) {
   const [openWord, setOpenWord] = useState<string | null>(null);
+  // 초안이 생기면 펼치고, 마지막 초안을 처리해도 직접 접기 전까지 열어 둔다.
+  const hasDrafts = drafts.length > 0;
+  const [expanded, setExpanded] = useState(hasDrafts);
+  useEffect(() => {
+    if (hasDrafts) setExpanded(true);
+  }, [hasDrafts]);
   if (rows.length === 0) return null;
   const target = (row: ContentPartnerRow, voiceKey: string, voiceName: string): ConfirmGen => ({
     itemId: "",
@@ -460,7 +466,7 @@ function PartnerTable({
   });
   return (
     <section className="tc-section co-partners" aria-labelledby="partners-title">
-      <details open={drafts.length > 0}>
+      <details open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
         <summary>
           <h3 id="partners-title">
             <span>비교 낱말</span>
@@ -1454,6 +1460,15 @@ function ContentRow({
   );
 }
 
+/** 승인·제외하지 못한 초안 id */
+const ReviewFailedContext = createContext<string | null>(null);
+
+/** 같은 칸(낱말·종류·예문·목소리)의 초안인지 보는 열쇠 */
+const draftSlot = (row: DraftAudioReviewRow) =>
+  [row.itemId ?? row.stage0Base ?? row.partnerWord ?? row.word, row.kind, row.exampleIndex ?? 1, row.voiceKey].join(":");
+
+type HandledDraft = { row: DraftAudioReviewRow; index: number; result: "승인했어요" | "제외했어요" };
+
 function DraftReviewList({
   drafts,
   busy,
@@ -1485,12 +1500,34 @@ function DraftReviewList({
   onApprove: (assetId: string) => void;
   onReject: (assetId: string) => void;
 }) {
-  if (drafts.length === 0) return null;
+  const failedId = useContext(ReviewFailedContext);
+  // 승인·제외한 줄은 치울 때까지 자리에 남긴다. 바로 빼면 아래 내용이 한꺼번에 올라온다.
+  const [handled, setHandled] = useState<HandledDraft[]>([]);
+  const waiting = new Set(drafts.map((row) => row.assetId));
+  const slots = new Set(drafts.map(draftSlot));
+  const shown: Array<{ row: DraftAudioReviewRow; result: HandledDraft["result"] | null }> = drafts.map((row) => ({ row, result: null }));
+  for (const { row, index, result } of handled) {
+    // 아직 목록에 있으면 처리되지 않은 것이고, 같은 칸을 다시 만들었으면 새 초안만 보인다.
+    if (waiting.has(row.assetId) || slots.has(draftSlot(row))) continue;
+    shown.splice(Math.min(index, shown.length), 0, { row, result });
+  }
+  const remember = (row: DraftAudioReviewRow, result: HandledDraft["result"]) => {
+    const index = shown.findIndex((entry) => entry.row.assetId === row.assetId);
+    setHandled((prev) => [...prev.filter((entry) => entry.row.assetId !== row.assetId), { row, index, result }].sort((a, b) => a.index - b.index));
+  };
+  if (shown.length === 0) return null;
   return (
     <div className="co-drafts" role="region" aria-label="음원 초안 검수">
-      <p className="co-drafts-title">음원 초안 검수 · {drafts.length}건</p>
+      <p className="co-drafts-title">
+        <span>음원 초안 검수 · {drafts.length > 0 ? `${drafts.length}건` : "모두 처리했어요"}</span>
+        {shown.length > drafts.length ? (
+          <button type="button" className="tc-ul co-drafts-clear" onClick={() => setHandled([])}>
+            처리한 줄 치우기
+          </button>
+        ) : null}
+      </p>
       <ul className="co-draft-list">
-        {drafts.map((row) => {
+        {shown.map(({ row, result }) => {
           const isRowBusy = reviewBusyId === row.assetId;
           const isRegenHere =
             confirmGen?.origin === "draft" && confirmGen.draftAssetId === row.assetId;
@@ -1506,6 +1543,24 @@ function DraftReviewList({
             Boolean(row.itemId || row.partnerWord || row.stage0Base) &&
             (Boolean(row.stage0Base) || row.kind === "word" || row.kind === "sentence" || row.kind === "sentence_turns");
 
+          if (result) {
+            return (
+              <li key={row.assetId} className="co-draft-item is-handled">
+                <div className="co-draft-row">
+                  <span className="co-draft-meta">
+                    <strong>
+                      {row.word}
+                      {kindSuffix}
+                    </strong>{" "}
+                    · {row.voiceLabel}
+                  </span>
+                  <span className="co-draft-result" role="status">
+                    {result}
+                  </span>
+                </div>
+              </li>
+            );
+          }
           return (
             <li key={row.assetId} className="co-draft-item">
               <div className="co-draft-row">
@@ -1562,16 +1617,27 @@ function DraftReviewList({
                   ) : null}
                   {!readOnly ? (
                     <>
-                      <button type="button" disabled={isRowBusy} onClick={() => onApprove(row.assetId)}>
+                      <button type="button" disabled={isRowBusy} onClick={() => {
+                        remember(row, "승인했어요");
+                        onApprove(row.assetId);
+                      }}>
                         {isRowBusy ? "처리 중…" : "승인"}
                       </button>
-                      <button type="button" className="tc-ul" disabled={isRowBusy} onClick={() => onReject(row.assetId)}>
+                      <button type="button" className="tc-ul" disabled={isRowBusy} onClick={() => {
+                        remember(row, "제외했어요");
+                        onReject(row.assetId);
+                      }}>
                         제외
                       </button>
                     </>
                   ) : null}
                 </div>
               </div>
+              {failedId === row.assetId ? (
+                <p className="acct-error" role="alert">
+                  처리하지 못했어요. 다시 시도해 주세요.
+                </p>
+              ) : null}
               {isRegenHere ? (
                 <div className="co-gen-confirm" role="region" aria-label={`${row.word} ${row.voiceLabel} 다시 만들기 확인`}>
                   <span>1건 사용</span>
@@ -1792,6 +1858,7 @@ export function ContentOpsScreen() {
   const [generatingKey, setGeneratingKey] = useState<string | null>(null);
   const [genError, setGenError] = useState<{ itemId: string; message: string } | null>(null);
   const [reviewBusyId, setReviewBusyId] = useState<string | null>(null);
+  const [reviewFailedId, setReviewFailedId] = useState<string | null>(null);
   // 교체 예정 표시는 서버(DB)에 둔다. 다른 기기에서 열어도 이어서 볼 수 있다.
   const [replaceMarks, setReplaceMarks] = useState<ConfirmGen[]>([]);
   const [replaceProgress, setReplaceProgress] = useState<{ done: number; total: number } | null>(null);
@@ -1848,16 +1915,17 @@ export function ContentOpsScreen() {
     return () => window.removeEventListener("haeon:tts-usage-refresh", refresh);
   }, []);
 
-  const load = useCallback(() => {
+  /** 새 내용이 화면에 놓인 뒤에 끝난다. */
+  const load = useCallback((): Promise<void> => {
     setFailed(false);
-    teacherApi
+    return teacherApi
       .content(group)
       .then(setView)
       .catch(() => setFailed(true));
   }, [group]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   const firstStageKey = view?.stages[0]?.key ?? "";
@@ -1924,7 +1992,8 @@ export function ContentOpsScreen() {
         });
       }
       setConfirmGen(null);
-      if (reload) load();
+      // 새 초안이 보일 때까지 '만드는 중'으로 둔다. 먼저 풀면 칸이 한 번 옛 모습으로 돌아갔다가 바뀐다.
+      if (reload) await load();
       return null;
     } catch (error) {
       const msg =
@@ -1941,10 +2010,13 @@ export function ContentOpsScreen() {
 
   const approveDraft = async (assetId: string) => {
     setReviewBusyId(assetId);
+    setReviewFailedId(null);
     try {
       await teacherApi.approveContentAudio(assetId);
       setConfirmGen(null);
-      load();
+      await load();
+    } catch {
+      setReviewFailedId(assetId);
     } finally {
       setReviewBusyId(null);
     }
@@ -1952,10 +2024,13 @@ export function ContentOpsScreen() {
 
   const rejectDraft = async (assetId: string) => {
     setReviewBusyId(assetId);
+    setReviewFailedId(null);
     try {
       await teacherApi.rejectContentAudio(assetId);
       setConfirmGen(null);
-      load();
+      await load();
+    } catch {
+      setReviewFailedId(assetId);
     } finally {
       setReviewBusyId(null);
     }
@@ -1980,8 +2055,8 @@ export function ContentOpsScreen() {
       if (!ok) break;
       setReplaceProgress({ done: index + 1, total: queue.length });
     }
+    await load();
     setReplaceProgress(null);
-    load();
   };
 
   const replaceApi: ReplaceApi = {
@@ -2011,6 +2086,7 @@ export function ContentOpsScreen() {
   const readingsReady = Boolean(view?.writable && view.readingsReady);
   return (
     <ReplaceContext.Provider value={replaceApi}>
+    <ReviewFailedContext.Provider value={reviewFailedId}>
     <div className="tc-page co-page">
       <ScreenTitle title="콘텐츠 운영" />
       <div className="tc-head">
@@ -2025,7 +2101,7 @@ export function ContentOpsScreen() {
       {failed ? (
         <section className="panel stack" role="alert">
           <p>불러오지 못했어요.</p>
-          <button type="button" onClick={load}>
+          <button type="button" onClick={() => void load()}>
             다시 시도
           </button>
         </section>
@@ -2051,51 +2127,6 @@ export function ContentOpsScreen() {
               ))}
             </div>
           </div>
-
-          {replaceApi.enabled && (replaceMarks.length > 0 || replaceError) ? (
-            <div className="co-replace-bar" role="region" aria-label="교체 예정 음성">
-              <div className="co-replace-summary">
-                <span>
-                  교체 예정 <strong>{replaceMarks.length}개</strong>
-                  {remaining !== null ? ` · 남은 한도 ${remaining}건` : ""}
-                </span>
-                <small className="co-sub">
-                  {replaceMarks
-                    .map(
-                      (row) =>
-                        `${row.word}${row.kind === "sentence" ? " 예문" : row.kind === "sentence_turns" ? " 또박또박" : ""} ${row.voiceName.slice(0, 1)}`,
-                    )
-                    .join(" · ")}
-                </small>
-              </div>
-              {replaceProgress ? (
-                <span className="co-sub">
-                  만드는 중 {replaceProgress.done}/{replaceProgress.total}…
-                </span>
-              ) : replaceMarks.length > 0 ? (
-                <span className="co-replace-actions">
-                  <button
-                    type="button"
-                    disabled={Boolean(generatingKey) || (remaining !== null && remaining < 1)}
-                    onClick={() => void makeAllReplacements()}
-                  >
-                    모두 만들기 ({replaceMarks.length}건)
-                  </button>
-                  <button type="button" className="tc-ul" onClick={clearMarks}>
-                    표시 모두 지우기
-                  </button>
-                </span>
-              ) : null}
-              {replaceError ? (
-                <p className="acct-error" role="alert">
-                  {replaceError}
-                </p>
-              ) : null}
-              {remaining !== null && replaceMarks.length > remaining ? (
-                <p className="co-sub">남은 한도보다 많아요. 한도가 끝나면 거기서 멈추고, 남은 표시는 그대로 둬요.</p>
-              ) : null}
-            </div>
-          ) : null}
 
           <StageZeroTable
             rows={view.stage0}
@@ -2194,9 +2225,56 @@ export function ContentOpsScreen() {
           </p>
 
           {view.writable ? <ReleaseBar release={view.release} onPublished={load} /> : null}
+
+          {/* 맨 끝에 두고 화면 아래에 붙인다. 표 위에 끼워 넣으면 표시할 때마다 본문이 밀린다. */}
+          {replaceApi.enabled && (replaceMarks.length > 0 || replaceError) ? (
+            <div className="co-replace-bar" role="region" aria-label="교체 예정 음성">
+              <div className="co-replace-summary">
+                <span>
+                  교체 예정 <strong>{replaceMarks.length}개</strong>
+                  {remaining !== null ? ` · 남은 한도 ${remaining}건` : ""}
+                </span>
+                <small className="co-sub">
+                  {replaceMarks
+                    .map(
+                      (row) =>
+                        `${row.word}${row.kind === "sentence" ? " 예문" : row.kind === "sentence_turns" ? " 또박또박" : ""} ${row.voiceName.slice(0, 1)}`,
+                    )
+                    .join(" · ")}
+                </small>
+              </div>
+              {replaceProgress ? (
+                <span className="co-sub">
+                  만드는 중 {replaceProgress.done}/{replaceProgress.total}…
+                </span>
+              ) : replaceMarks.length > 0 ? (
+                <span className="co-replace-actions">
+                  <button
+                    type="button"
+                    disabled={Boolean(generatingKey) || (remaining !== null && remaining < 1)}
+                    onClick={() => void makeAllReplacements()}
+                  >
+                    모두 만들기 ({replaceMarks.length}건)
+                  </button>
+                  <button type="button" className="tc-ul" onClick={clearMarks}>
+                    표시 모두 지우기
+                  </button>
+                </span>
+              ) : null}
+              {replaceError ? (
+                <p className="acct-error" role="alert">
+                  {replaceError}
+                </p>
+              ) : null}
+              {remaining !== null && replaceMarks.length > remaining ? (
+                <p className="co-sub">남은 한도보다 많아요. 한도가 끝나면 거기서 멈추고, 남은 표시는 그대로 둬요.</p>
+              ) : null}
+            </div>
+          ) : null}
         </>
       ) : null}
     </div>
+    </ReviewFailedContext.Provider>
     </ReplaceContext.Provider>
   );
 }

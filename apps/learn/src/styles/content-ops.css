@@ -482,10 +482,21 @@
 
 .co-drafts-title {
   margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  min-height: 32px;
   color: var(--lavender-ink);
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 600;
+}
+
+.co-drafts-clear {
+  min-height: 32px;
+  font-size: 12px;
 }
 
 .co-draft-list {
@@ -527,6 +538,19 @@
 
 .co-draft-actions button {
   min-height: 36px;
+}
+
+.co-draft-item.is-handled {
+  color: var(--ink-muted);
+}
+
+.co-draft-item.is-handled .co-draft-row {
+  min-height: 41px;
+}
+
+.co-draft-result {
+  font-family: var(--font-sans);
+  font-size: 13px;
 }
 
 .co-release-bar {
@@ -635,6 +659,31 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 칸 너비 고정: 내용에 맡기면 음원 칸의 단추가 바뀔 때마다 표 전체의 너비와 줄바꿈이 달라진다 */
+@media (min-width: 900px) {
+  .co-table,
+  .co-stage0-table,
+  .co-partners-table {
+    table-layout: fixed;
+  }
+
+  .co-table th:nth-child(1) { width: 9%; }
+  .co-table th:nth-child(2) { width: 27%; }
+  .co-table th:nth-child(3) { width: 38%; }
+  .co-table th:nth-child(4) { width: 26%; }
+
+  .co-stage0-table th:nth-child(1) { width: 9%; }
+  .co-stage0-table th:nth-child(2) { width: 22%; }
+  .co-stage0-table th:nth-child(3) { width: 7%; }
+  .co-stage0-table th:nth-child(4) { width: 12%; }
+  .co-stage0-table th:nth-child(5) { width: 50%; }
+
+  .co-partners-table th:nth-child(1) { width: 15%; }
+  .co-partners-table th:nth-child(2) { width: 8%; }
+  .co-partners-table th:nth-child(3) { width: 27%; }
+  .co-partners-table th:nth-child(4) { width: 50%; }
+}
+
 @media (max-width: 899px) {
   .co-edit-grid,
   .co-add-row {
@@ -646,6 +695,33 @@
   }
   .co-table thead {
     display: none;
+  }
+
+  /* 좁은 화면의 Stage 0·비교 낱말 표: 낱말 정보 한 줄, 그 아래 음원 한 줄. 칸을 나누면 음원 단추 때문에 글자가 세로로 눌린다 */
+  .co-stage0-table thead,
+  .co-partners-table thead {
+    display: none;
+  }
+
+  .co-stage0-table tbody tr,
+  .co-partners-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .co-stage0-table tbody :is(th, td),
+  .co-partners-table tbody :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+
+  .co-stage0-table tbody td:last-child,
+  .co-partners-table tbody td:last-child {
+    flex: 1 0 100%;
   }
 
   .co-table tbody tr {
@@ -675,13 +751,16 @@
 /* 승인된 음성 다시 만들기: ⟳ 교체 표시, 표시한 칸은 coral 테두리 + [지금 만들기]·✕ */
 .co-cell-wrap {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
   gap: 2px;
 }
 
+/* 테두리로 그리면 칸이 커져 줄이 밀리므로 자리를 차지하지 않는 외곽선으로 그린다 */
 .co-cell-wrap.is-marked {
-  padding: 1px 3px;
-  border: 1px solid var(--coral);
+  outline: 1px solid var(--coral);
+  outline-offset: 1px;
   border-radius: var(--radius-sm);
 }
 
@@ -716,7 +795,12 @@
   white-space: nowrap;
 }
 
+/* 화면 아래에 붙는 띠: 생겼다 사라져도 본문이 밀리지 않는다 */
 .co-replace-bar {
+  position: sticky;
+  bottom: var(--space-3);
+  z-index: 3;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -727,6 +811,11 @@
   border: 1px solid var(--coral);
   border-radius: var(--radius-sm);
   background: var(--paper);
+}
+
+.co-replace-summary .co-sub {
+  max-height: 3.2em;
+  overflow-y: auto;
 }
 
 .co-replace-summary {
@@ -766,4 +855,15 @@
 
 .co-partners details[open] summary h3::after {
   content: "▴";
+}
+
+@media (max-width: 1099px) {
+  /* 표시한 칸은 테두리와 [지금 만들기]로 알 수 있으므로 글자는 화면에서만 숨겨 줄이 덜 길어지게 한다 */
+  .co-replace-tag {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }

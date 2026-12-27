@@ -361,6 +361,69 @@ describe("teacher navigation and read-only content ops screen", () => {
     });
   });
 
+  it("keeps the comparison section open and the handled line in place after its last draft is approved", async () => {
+    const view = makeContentView("j_ch_jj");
+    view.writable = true;
+    view.ttsReady = true;
+    const cell = { state: "missing" as const, assetId: null, audioId: "", playUrl: null, durationMs: null, generatedAt: null, source: null };
+    view.partners = [
+      { word: "아직", consonant: "ㅈ", usedBy: ["아침"], audio: { erinome: cell, sulafat: cell, charon: cell } },
+    ] as unknown as NonNullable<typeof view.partners>;
+    view.partnerDraftAudios = [
+      {
+        assetId: "p1",
+        audioId: "word-pair-아직--erinome",
+        itemId: null,
+        partnerWord: "아직",
+        word: "아직",
+        kind: "word",
+        voiceKey: "erinome",
+        voiceLabel: "Erinome",
+        durationMs: 500,
+        generatedAt: new Date().toISOString(),
+        playUrl: "/x",
+      },
+    ];
+    let refuse = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(typeof input === "string" ? input : input.toString(), "http://127.0.0.1:4174");
+        const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
+        if (url.pathname === "/api/me") return reply({ error: "not_connected" }, 401);
+        if (url.pathname === "/api/teacher/learners") return reply(teacherView);
+        if (url.pathname === "/api/teacher/content/usage") return reply(usageView);
+        if (url.pathname === "/api/teacher/content") return reply(view);
+        if (url.pathname === "/api/teacher/content/replace-marks") return reply({ marks: [] });
+        if (init?.method === "POST" && url.pathname === "/api/teacher/content/audio/p1/approve") {
+          if (refuse) return reply({ error: "server_error" }, 500);
+          view.partnerDraftAudios = [];
+          return reply({ asset: { id: "p1", status: "approved" } });
+        }
+        return reply({ error: "not_found" }, 404);
+      }),
+    );
+
+    renderTeacher("/teach/content");
+    const region = await screen.findByRole("region", { name: "음원 초안 검수" });
+    const details = region.closest("details");
+    expect(details).toHaveAttribute("open");
+    // 승인하지 못했으면 '승인했어요'로 바꾸지 않고 그대로 둔다.
+    fireEvent.click(screen.getByRole("button", { name: "승인" }));
+    expect(await screen.findByText(/처리하지 못했어요/)).toBeInTheDocument();
+    expect(screen.queryByText("승인했어요")).not.toBeInTheDocument();
+
+    refuse = false;
+    fireEvent.click(screen.getByRole("button", { name: "승인" }));
+    expect(await screen.findByText("승인했어요")).toBeInTheDocument();
+    expect(region).toHaveTextContent("모두 처리했어요");
+    expect(screen.queryByText(/처리하지 못했어요/)).not.toBeInTheDocument();
+    expect(details).toHaveAttribute("open");
+    fireEvent.click(screen.getByRole("button", { name: "처리한 줄 치우기" }));
+    expect(screen.queryByRole("region", { name: "음원 초안 검수" })).not.toBeInTheDocument();
+    expect(details).toHaveAttribute("open");
+  });
+
   it("marks a Stage 0 sound for replacement and makes it", async () => {
     const view = makeContentView("j_ch_jj");
     view.writable = true;
