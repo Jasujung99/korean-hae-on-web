@@ -57,7 +57,7 @@ export const View = ({ v }) => (
       <button type="button" onClick={v.start} style={`flex: ${v.L.startFlex}; min-height: 56px; padding: 0 40px; border: 0; border-radius: 9999px; background: #4c4f2c; color: #fefcf3; font: 500 17px/24px 'Noto Sans KR', sans-serif; cursor: pointer;`} disabled={v.startOff}>{v.startLabel}</button>
       <p style="margin: 0; font: 400 15px/24px 'Noto Serif KR', 'Nanum Myeongjo', serif;">{v.startNote}</p>
     </div>
-    <p style="margin: 0; color: #5a5956; font: 400 13px/20px 'Noto Serif KR', 'Nanum Myeongjo', serif;">로그인 없이 자유롭게 풀어 보는 연습용 시험이에요. 공인 시험은 아니에요.<br />더 좋은 시험을 만들려고 방문한 나라와 기기, 들어온 사이트, 풀이 결과를 이름 없이 기록해요. 입력한 이름과 직접 쓴 답은 기록하지 않아요.</p>
+    <p style="margin: 0; color: #5a5956; font: 400 13px/20px 'Noto Serif KR', 'Nanum Myeongjo', serif;">로그인 없이 자유롭게 풀어 보는 연습용 시험이에요. 공인 시험은 아니에요.<br />서비스 개선을 위해 답안을 수집합니다. 이름은 저장되지 않습니다. 방문한 나라와 기기, 들어온 사이트, 풀이 시간도 함께 기록합니다.</p>
   </section>
 </main>
 </>}
