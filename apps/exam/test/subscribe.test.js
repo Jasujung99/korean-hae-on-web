@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { afterEach, test } from 'node:test';
+import { onRequestPost } from '../functions/api/subscribe.js';
+import { clean } from '../server/event.js';
+import { check, due, takeTurn } from '../server/subscribe.js';
+
+const SITE = 'https://exam.haeonkorean.com', HOUR = 3600 * 1000;
+const good = { email: 'Reader@Example.com ', exam: 'jcj-2', version: 'v1', privacy: true, marketing: true };
+const real = { fetch: globalThis.fetch, error: console.error };
+afterEach(() => { globalThis.fetch = real.fetch; console.error = real.error; });
+
+// D1 대신 메모리 SQLite에 실제 migrations 파일을 적용해 쓴다
+function d1() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync(new URL('../migrations/0002_mail_turns.sql', import.meta.url), 'utf8'));
+  return { prepare: (sql) => ({ bind: (...v) => ({ first: async () => db.prepare(sql).get(...v) ?? null }) }) };
+}
+
+// 가짜 노션과 가짜 Reach. 실제 주소로는 아무것도 나가지 않는다.
+function world({ notion = 200, reach = 200, env = {} } = {}) {
+  const w = { rows: [], sent: [], logs: [], notion, reach, env: { DB: d1(), NOTION_TOKEN: 'n-key', NOTION_DATA_SOURCE: 'ds', REACH_TOKEN: 'r-key', REACH_PROFILE: 'pf', REACH_TAG: 'tag', ...env } };
+  console.error = (...x) => w.logs.push(x.join(' '));
+  globalThis.fetch = async (url, { method, body, headers }) => {
+    const d = JSON.parse(body), at = new URL(url);
+    if (at.host === 'developers.hostinger.com') {
+      assert.equal(at.pathname, '/api/reach/v1/profiles/pf/contacts');
+      assert.equal(headers.Authorization, 'Bearer r-key');
+      // 넘기기 전에 이미 '대기'로 적혀 있어야 한다
+      assert.equal(w.rows.find((r) => r.p['이메일'].email === d.email).p['Reach 상태'].select.name, '대기');
+      w.sent.push(d);
+      if (w.reach === 'timeout') throw new DOMException('reader@example.com', 'TimeoutError');
+      return Response.json({ message: d.email }, { status: w.reach });
+    }
+    assert.equal(at.host, 'api.notion.com');
+    assert.equal(headers.Authorization, 'Bearer n-key');
+    if (w.notion !== 200) return Response.json({ message: 'reader@example.com 오류' }, { status: w.notion });
+    if (at.pathname === '/v1/data_sources/ds/query') {
+      const hit = w.rows.filter((r) => r.p['이메일'].email === d.filter.email.equals);
+      return Response.json({ results: hit.map((r) => ({ id: r.id, properties: { 'Reach 시각': { date: null }, ...r.p } })) });
+    }
+    const p = Object.fromEntries(Object.entries(d.properties).map(([k, v]) => [k, v.rich_text ? { rich_text: v.rich_text.map((t) => ({ plain_text: t.text.content })) } : v]));
+    if (method === 'POST') { const id = 'row' + w.rows.length; w.rows.push({ id, p }); return Response.json({ id }); }
+    Object.assign(w.rows.find((r) => at.pathname === '/v1/pages/' + r.id).p, p);
+    return Response.json({});
+  };
+  w.post = async (body, origin = SITE) => {
+    const later = [];
+    const res = await onRequestPost({ request: new Request(SITE + '/api/subscribe', { method: 'POST', headers: { Origin: origin }, body: typeof body === 'string' ? body : JSON.stringify(body) }), env: w.env, waitUntil: (p) => later.push(p) });
+    await Promise.all(later);
+    return [res.status, await res.json()];
+  };
+  w.state = (i = 0) => [w.rows[i].p['Reach 상태'].select.name, w.rows[i].p['Reach 횟수'].number];
+  return w;
+}
+
+test('이메일 모양과 두 동의를 검사한다', () => {
+  assert.deepEqual(check(good), { email: 'reader@example.com', place: '공개 시험 jcj-2', version: 'v1' });
+  for (const email of ['a+b@mail.example.co.kr', "o'neil_1@example.com", 'x@xn--9t4b11yi5a.xn--3e0b707e']) assert.equal(check({ ...good, email }).email, email);
+  for (const email of [undefined, 5, '', 'a@b', 'a b@example.com', 'a@example..com', '.a@example.com', 'a.@example.com', 'a@-example.com', 'a@example.com, b@example.com', '홍길동@example.com', 'a@example.c', 'a'.repeat(65) + '@example.com', 'a@' + 'b.'.repeat(100) + 'com']) assert.deepEqual(check({ ...good, email }), { error: 'email' }, String(email));
+  for (const d of [{ privacy: false }, { marketing: undefined }, { privacy: 'true' }]) assert.deepEqual(check({ ...good, ...d }), { error: 'consent' });
+  for (const d of [{ version: 'v0' }, { exam: 'toString' }, { exam: undefined }]) assert.deepEqual(check({ ...good, ...d }), { error: 'request' });
+  assert.deepEqual(check(null), { error: 'request' });
+});
+
+test('노션에 동의 기록과 함께 저장하고 Reach로 넘긴다', async () => {
+  const w = world(), before = Date.now();
+  assert.deepEqual(await w.post(good), [200, { ok: true }]);
+  const p = w.rows[0].p;
+  assert.equal(p['이메일'].email, 'reader@example.com');
+  assert.equal(p['신청한 곳'].title[0].text.content, '공개 시험 jcj-2');
+  for (const k of ['수집·이용 동의', '소식 수신 동의']) { assert.equal(p[k].checkbox, true); assert.ok(Date.parse(p[k + ' 시각'].date.start) >= before); }
+  assert.equal(p['동의 문구 버전'].rich_text[0].plain_text, 'v1');
+  assert.deepEqual(w.state(), ['넘김', 1]);
+  assert.deepEqual(w.sent, [{ email: 'reader@example.com', tag_uuids: ['tag'] }]);
+});
+
+test('이미 있는 주소도 응답이 같고, 하루 안에는 다시 넘기지 않으며 처음 동의 기록을 지킨다', async () => {
+  const w = world();
+  const first = await w.post(good), then = w.rows[0].p['수집·이용 동의 시각'].date.start = '2026-01-01T00:00:00.000Z';
+  assert.deepEqual(await w.post(good), first);
+  assert.equal(w.rows.length, 1);
+  assert.equal(w.sent.length, 1);
+  assert.equal(w.rows[0].p['수집·이용 동의 시각'].date.start, then);
+  w.rows[0].p['동의 문구 버전'].rich_text[0].plain_text = 'v0';
+  await w.post(good);
+  assert.notEqual(w.rows[0].p['수집·이용 동의 시각'].date.start, then);
+  assert.equal(w.rows[0].p['동의 문구 버전'].rich_text[0].plain_text, 'v1');
+});
+
+test('같은 주소는 하루 간격으로 모두 세 번까지만 넘긴다', async () => {
+  const w = world();
+  for (let i = 0; i < 5; i++) { await w.post(good); w.rows[0].p['Reach 시각'].date.start = new Date(Date.now() - 25 * HOUR).toISOString(); }
+  assert.equal(w.sent.length, 3);
+  const now = Date.now(), row = { state: '넘김', at: now - 23 * HOUR, count: 1 };
+  assert.ok(!due(row, now));
+  assert.ok(due({ ...row, at: now - 24 * HOUR }, now));
+  assert.ok(due({ ...row, state: '실패' }, now));
+});
+
+test('주소를 바꿔 가며 보내도 하루 서른 번에서 멈추고 신청은 남는다', async () => {
+  const w = world();
+  await Promise.all(Array.from({ length: 35 }, (_, i) => w.post({ ...good, email: `r${i}@example.com` })));
+  assert.equal(w.rows.length, 35);
+  assert.equal(w.sent.length, 30);
+  assert.equal(w.rows.filter((r) => r.p['Reach 상태'].select.name === '대기').length, 5);
+  const db = d1(), day = Date.UTC(2026, 0, 1);
+  for (let i = 0; i < 30; i++) assert.ok(await takeTurn(db, day));
+  assert.ok(!(await takeTurn(db, day + 23 * HOUR)));
+  assert.ok(await takeTurn(db, day + 24 * HOUR));
+});
+
+test('Reach가 실패해도 신청은 남고 응답은 같다', async () => {
+  for (const [reach, state] of [[422, ['실패', 0]], [429, ['실패', 0]], [500, ['대기', 1]], ['timeout', ['대기', 1]]]) {
+    const w = world({ reach });
+    assert.deepEqual(await w.post(good), [200, { ok: true }]);
+    assert.deepEqual(w.state(), state, String(reach));
+    assert.ok(w.logs.length && !w.logs.join().includes('reader'), w.logs.join());
+  }
+  // 받지 않은 것이 분명하면 다시 신청했을 때 바로 넘긴다
+  const w = world({ reach: 401 });
+  await w.post(good);
+  w.reach = 200;
+  await w.post(good);
+  assert.deepEqual(w.state(), ['넘김', 1]);
+});
+
+test('Reach 키가 없으면 노션에만 남긴다', async () => {
+  const w = world({ env: { REACH_TOKEN: '' } });
+  assert.deepEqual(await w.post(good), [200, { ok: true }]);
+  assert.deepEqual(w.state(), ['대기', 0]);
+  assert.equal(w.sent.length, 0);
+});
+
+test('노션에 저장하지 못하면 넘기지 않고, 오류 내용을 내보내지 않는다', async () => {
+  for (const notion of [400, 401, 429, 503]) {
+    const w = world({ notion });
+    assert.deepEqual(await w.post(good), [503, { error: 'unavailable' }]);
+    assert.equal(w.sent.length, 0);
+    assert.deepEqual(w.logs, ['subscribe notion ' + notion]);
+  }
+  assert.deepEqual(await world({ env: { NOTION_TOKEN: '' } }).post(good), [503, { error: 'unavailable' }]);
+});
+
+test('다른 출처와 엉뚱한 요청은 저장하기 전에 거른다', async () => {
+  const w = world();
+  assert.deepEqual(await w.post(good, 'https://example.com'), [403, { error: 'origin' }]);
+  assert.deepEqual(await w.post('{'), [400, { error: 'request' }]);
+  assert.deepEqual(await w.post('null'), [400, { error: 'request' }]);
+  assert.deepEqual(await w.post({ ...good, extra: 'x'.repeat(1000) }), [413, { error: 'request' }]);
+  assert.deepEqual(await w.post({ ...good, email: 'x' }), [400, { error: 'email' }]);
+  assert.equal(w.rows.length + w.sent.length, 0);
+});
+
+test('활동 기록의 mail에는 주소가 남지 않는다', () => {
+  assert.equal(clean({ visit: 'a'.repeat(32), n: 3, exam: 'jcj-2', kind: 'mail', data: { email: 'reader@example.com' } }).data, '{}');
+});
