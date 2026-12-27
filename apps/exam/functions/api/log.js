@@ -7,7 +7,7 @@ export async function onRequestPost({ request, env }) {
   if (request.headers.get('Origin') !== new URL(request.url).origin) return reply(403);
   if (isBot(request.headers.get('User-Agent'))) return reply(204);
   const raw = await request.text();
-  if (raw.length > 1000) return reply(413);
+  if (raw.length > 10000) return reply(413);
   let body;
   try { body = JSON.parse(raw); } catch { return reply(400); }
   const e = clean(body, request.cf?.country);
