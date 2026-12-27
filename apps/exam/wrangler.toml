@@ -2,3 +2,10 @@
 name = "haeon-exam"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-01"
+
+# 활동 기록. 표는 migrations/, 받는 값은 server/event.js
+[[d1_databases]]
+binding = "DB"
+database_name = "haeon-exam"
+database_id = "1513c5a9-fa43-461d-9969-0f514bed34d6"
+migrations_dir = "migrations"
