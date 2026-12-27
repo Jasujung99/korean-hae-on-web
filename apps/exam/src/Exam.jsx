@@ -1,4 +1,5 @@
 import { Component } from 'preact';
+import { typed } from './answers.js';
 import { arrival, log } from './log.js';
 import { castAt } from './timeline.js';
 import { Track } from './track.js';
@@ -50,15 +51,16 @@ export class Exam extends Component {
     else if (t !== this.state.t) this.setState({ t });
   };
   guard = (e) => { if (this.state.mode === 'exam') e.preventDefault(); };
-  // 활동 기록(log.js)에는 고른 번호와 맞았는지만 남긴다. 직접 쓴 글은 넣지 않는다.
+  // 답은 제출할 때만 활동 기록(log.js)에 남긴다. 표지에 적은 이름은 보내지 않는다.
   get all() { return this.T.flatMap((s) => s.q).sort((a, b) => a.no - b.no); }
   leave = () => { const { mode, t, ans } = this.state; if (mode === 'exam') log('leave', { no: this.here, t, done: this.all.filter((q) => this.isDone(q, ans[q.no])).length }); };
   record(late) {
-    const { ans, t } = this.state, all = this.all, right = all.map((q) => this.isRight(q, ans[q.no]));
+    const { ans, t, who } = this.state, all = this.all, right = all.map((q) => this.isRight(q, ans[q.no]));
     log('submit', {
       late: late ? 1 : 0, t: late ? LIMIT : t, score: right.filter((x) => x === true).length * 4,
       picks: all.map((q) => (q.f === 'choice' ? ans[q.no] ?? 0 : this.isDone(q, ans[q.no]) ? 1 : 0)).join(''),
-      right: right.map((x) => (x === null ? '-' : x ? 1 : 0)).join('')
+      right: right.map((x) => (x === null ? '-' : x ? 1 : 0)).join(''),
+      wrote: typed(all, ans, who)
     });
   }
   toggleSound = () => {
