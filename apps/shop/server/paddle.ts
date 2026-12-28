@@ -14,7 +14,7 @@ export type PaddleTransaction = {
   id?: string;
   status?: string;
   custom_data?: { order_id?: unknown } | null;
-  items?: Array<{ quantity?: number; price?: { id?: string; unit_price?: { amount?: string; currency_code?: string } } }>;
+  items?: Array<{ quantity?: number; price?: { id?: string; tax_mode?: string; unit_price?: { amount?: string; currency_code?: string } } }>;
   details?: { totals?: { discount?: string; total?: string } };
   adjustments?: Array<{ action?: string; status?: string; totals?: { total?: string } }>;
 };

@@ -23,7 +23,8 @@ function load(token: string): Promise<PaddleJs> {
     script.onload = () => {
       if (!window.Paddle) return reject(new Error("paddle missing"));
       window.Paddle.Environment.set("sandbox");
-      window.Paddle.Initialize({ token, checkout: { settings: { displayMode: "overlay", locale: "ko", showAddDiscounts: false } }, eventCallback: (event) => onEvent(event) });
+      // 해외 구매자가 쓰는 창이라 말을 정하지 않는다. 패들이 브라우저 언어에 맞춘다.
+      window.Paddle.Initialize({ token, checkout: { settings: { displayMode: "overlay", showAddDiscounts: false } }, eventCallback: (event) => onEvent(event) });
       resolve(window.Paddle);
     };
     document.head.append(script);

@@ -7,7 +7,7 @@ export type Product = {
   name: string;
   /** 원 */
   price: number;
-  /** 패들 가격(센트). 패들에 등록한 가격과 같아야 한다. 세금은 결제창에서 더해질 수 있다. */
+  /** 패들 가격(센트). 패들에 등록한 가격과 같아야 하고, 세금이 포함된 가격이어야 한다. */
   usdCents: number;
 };
 
@@ -18,8 +18,7 @@ export const products: readonly Product[] = [
     id: "hangul-workbook",
     name: "한글 쓰기 워크북",
     price: 11900,
-    // 패들 시험용(sandbox)에 등록해 둔 가격. 실제 달러 가격은 패들 계약 뒤에 정한다.
-    usdCents: 500,
+    usdCents: 1200,
   },
 ];
 
@@ -33,4 +32,4 @@ export const findProduct = (id: unknown): Product | null => products.find((item)
 
 export type Currency = "KRW" | "USD";
 export const won = (amount: number) => `${amount.toLocaleString("ko-KR")}원`;
-export const money = (amount: number, currency: Currency) => (currency === "USD" ? `US$${(amount / 100).toFixed(2)}` : won(amount));
+export const money = (amount: number, currency: Currency) => (currency === "USD" ? `US$${(amount / 100).toFixed(amount % 100 ? 2 : 0)}` : won(amount));

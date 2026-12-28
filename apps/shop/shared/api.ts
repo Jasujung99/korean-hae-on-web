@@ -15,7 +15,14 @@ export type OrderView = { id: string; productId: string; name: string; amount: n
 /** 고를 수 있는 결제사. blockedCards는 테스트에서 안 되는 카드. */
 export type PayChannel = { id: string; name: string; blockedCards: string; kind: "portone" | "paddle" };
 
-export type ShopView = { mode: PayMode; products: readonly Product[]; channels: PayChannel[] };
+/** 접속한 곳. 처음에 보여 줄 가격만 고른다. 나라를 모르면 abroad. */
+export type Place = "korea" | "abroad";
+
+export type ShopView = { mode: PayMode; products: readonly Product[]; channels: PayChannel[]; place: Place };
+
+/** 처음에 보여 줄 결제 방법. 해외에서는 달러(패들), 한국에서는 원(포트원). 한쪽만 있으면 있는 쪽. */
+export const firstChannel = ({ channels, place }: ShopView): PayChannel | undefined =>
+  channels.find((item) => (item.kind === "paddle") === (place === "abroad")) ?? channels[0];
 
 /** 결제창을 여는 데 필요한 값. storeId와 channelKey는 화면에 나와도 되는 값이다. */
 export type PortOneRequest = {

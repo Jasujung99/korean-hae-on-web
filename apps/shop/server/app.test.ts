@@ -298,6 +298,16 @@ describe("앱 경계", () => {
   });
 });
 
+describe("접속한 나라", () => {
+  it.each([["KR", "korea"], ["ID", "abroad"], ["T1", "abroad"], [null, "abroad"], [undefined, "abroad"]])("%s → %s", async (country, place) => {
+    const request = Object.assign(new Request(`${ORIGIN}/api/shop`, { headers: { "cf-ipcountry": "KR" } }), { cf: { country } });
+    expect(await (await setup().app.fetch(request)).json()).toMatchObject({ place });
+  });
+  it("나라와 상관없이 금액은 고른 결제사로 정한다", async () => {
+    expect((await setup().order({ ...good, place: "abroad", currency: "USD" })).order).toMatchObject({ amount: 11900, currency: "KRW" });
+  });
+});
+
 describe("패들", () => {
   const PRICE = `pri_${"a".repeat(26)}`;
   const HOOK = "pdl_ntfset_test";
@@ -324,7 +334,7 @@ describe("패들", () => {
     expect(judgePaddle(order, { ...done, ...over }, PRICE).status).toBe(result);
   });
 
-  function shop(amount = "500") {
+  function shop(amount = "1200", taxMode = "internal") {
     const calls: Array<{ url: string; auth: string | null; body: string }> = [];
     let saved: PaddleTransaction = {};
     const remote: PaddleTransaction = {};
@@ -332,7 +342,7 @@ describe("패들", () => {
       apiKey: "k3y", clientToken: "test_x", priceId: PRICE,
       fetch: (async (url: string, init: RequestInit) => {
         calls.push({ url, auth: new Headers(init.headers).get("authorization"), body: String(init.body ?? "") });
-        if (init.method === "POST") saved = { ...done, status: "draft", custom_data: JSON.parse(String(init.body)).custom_data, items: [{ quantity: 1, price: { id: PRICE, unit_price: { amount, currency_code: "USD" } } }] };
+        if (init.method === "POST") saved = { ...done, status: "draft", custom_data: JSON.parse(String(init.body)).custom_data, items: [{ quantity: 1, price: { id: PRICE, tax_mode: taxMode, unit_price: { amount, currency_code: "USD" } } }] };
         else saved = { ...saved, status: "completed", ...remote };
         return Response.json({ data: saved }, { status: init.method === "POST" ? 201 : 200 });
       }) as typeof fetch,
@@ -423,8 +433,10 @@ describe("패들", () => {
     expect(await repo.find(sample.id)).toEqual(sample);
   });
 
-  it("등록한 가격이 화면과 다르면 열지 않는다", async () => {
-    expect((await shop("900").post("/api/orders", { productId: "hangul-workbook", channel: "paddle" })).status).toBe(502);
+  it("등록한 가격이 화면과 다르거나 세금이 따로 붙으면 열지 않는다", async () => {
+    const order = { productId: "hangul-workbook", channel: "paddle" };
+    expect((await shop("900").post("/api/orders", order)).status).toBe(502);
+    expect((await shop("1200", "external").post("/api/orders", order)).status).toBe(502);
   });
 
   it("시험용 키만 받는다", () => {

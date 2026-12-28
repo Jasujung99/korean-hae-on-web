@@ -37,6 +37,8 @@ export type ShopDeps = {
   /** 상품의 파일. 없으면 null */
   readFile: (productId: string, paper: Paper) => Promise<Uint8Array | null>;
   secureCookies: boolean;
+  /** 접속한 나라(두 글자). 주지 않으면 Cloudflare가 알려 준 값을 쓴다. */
+  countryOf?: (request: Request) => string | null | undefined;
   now?: () => Date;
   log?: (message: string) => void;
 };
@@ -55,9 +57,13 @@ export function newOrderId(now: Date): string {
 
 const view = (order: Order): OrderView => ({ id: order.id, productId: order.productId, name: order.name, amount: order.amount, currency: order.currency, status: order.status, createdAt: order.createdAt.toISOString() });
 
+/** Cloudflare가 요청에 붙이는 값이라 방문자가 바꿀 수 없다. https://developers.cloudflare.com/workers/runtime-apis/request/ */
+const cloudflareCountry = (request: Request) => (request as Request & { cf?: { country?: string | null } }).cf?.country;
+
 export function createShopApp(deps: ShopDeps) {
   const now = deps.now ?? (() => new Date());
   const log = deps.log ?? ((message: string) => console.warn(`[shop] ${message}`));
+  const countryOf = deps.countryOf ?? cloudflareCountry;
   const cookieName = deps.secureCookies ? "__Host-shop_buyer" : "shop_buyer";
   const app = new Hono();
 
@@ -98,7 +104,7 @@ export function createShopApp(deps: ShopDeps) {
     return order && order.ownerHash === hash(owner) ? order : null;
   }
 
-  app.get("/api/shop", (c) => c.json({ mode: deps.mode, products, channels: deps.channels.map(({ id, name, blockedCards, kind }) => ({ id, name, blockedCards, kind })) } satisfies ShopView));
+  app.get("/api/shop", (c) => c.json({ mode: deps.mode, products, channels: deps.channels.map(({ id, name, blockedCards, kind }) => ({ id, name, blockedCards, kind })), place: countryOf(c.req.raw) === "KR" ? "korea" : "abroad" } satisfies ShopView));
 
   app.post("/api/orders", async (c) => {
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
@@ -121,9 +127,10 @@ export function createShopApp(deps: ShopDeps) {
     if (paddle) {
       try {
         const made = await paddle.create(order.id);
-        const price = made.items?.[0]?.price?.unit_price;
-        // 패들에 등록한 가격이 화면에 보여 준 가격과 다르면 결제창을 열지 않는다.
+        const { unit_price: price, tax_mode: taxMode } = made.items?.[0]?.price ?? {};
+        // 패들에 등록한 가격이 화면에 보여 준 가격과 다르거나 세금이 따로 붙으면 결제창을 열지 않는다.
         if (price?.amount !== String(product.usdCents) || price.currency_code !== "USD") throw new Error(`패들 가격이 다름: ${price?.amount} ${price?.currency_code}`);
+        if (taxMode !== "internal") throw new Error(`패들 가격에 세금이 포함되지 않음: ${taxMode}`);
         order.paddleId = made.id!;
       } catch (error) {
         log(`${order.id} ${error instanceof Error ? error.message : "패들 거래 실패"}`);

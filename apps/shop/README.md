@@ -29,13 +29,13 @@ npm test
 | `SHOP_PORTONE_NICE_CHANNEL_KEY` (없어도 됨) | `portone_nice_channel_key.txt` | 테스트 채널(나이스정보통신 V2, iamport00m)의 채널 키. 있으면 결제사 선택 칸이 나온다 |
 | `SHOP_PORTONE_API_SECRET` | `portone_api_secret.txt` | V2 API Secret |
 
-패들 시험용(sandbox)은 셋을 모두 주면 선택 칸에 나온다. 실제 판매용 키는 받지 않는다.
+결제는 **한국 카드**(포트원, 원)와 **해외 카드·PayPal**(패들, 달러) 두 갈래다. 화면은 접속한 나라의 가격 하나만 보여 준다(한국은 원, 그 밖이나 모르면 달러). 나라는 `/api/shop`이 Cloudflare의 `request.cf.country`로 정하고, 주문 화면의 링크로 다른 쪽을 고를 수 있다. 금액은 나라가 아니라 고른 결제 방법으로 서버가 정한다. 내 컴퓨터에서는 화면 위 "접속한 나라 (테스트용)" 단추로 바꿔 본다. 패들 시험용(sandbox)은 셋을 모두 줘야 해외 쪽이 나온다. PayPal은 패들 Checkout settings > Payment methods에서 켠다(원화 가격에는 나오지 않는다). 실제 판매용 키는 받지 않는다.
 
 | 환경 변수 | `SHOP_KEYS_DIR` 폴더의 파일 | 패들 시험용 화면 |
 |---|---|---|
 | `SHOP_PADDLE_CLIENT_TOKEN` | `paddle_client_token.txt` | Client-side token (`test_`) |
 | `SHOP_PADDLE_API_KEY` | `paddle_api_key.txt` | API key (`pdl_sdbx_apikey_`), 권한 `transaction.write`·`adjustment.read` |
-| `SHOP_PADDLE_PRICE_ID` | `paddle_price_id.txt` | 한 번 결제 US$5.00 가격의 ID (`pri_`), 수량 제한은 최소 1·최대 1. `shared/products.ts`의 `usdCents`와 같아야 한다 |
+| `SHOP_PADDLE_PRICE_ID` | `paddle_price_id.txt` | 한 번 결제 US$12 가격의 ID (`pri_`), 세금 포함(tax inclusive), 수량 제한은 최소 1·최대 1. `shared/products.ts`의 `usdCents`와 같아야 한다 |
 
 주문은 기본으로 메모리에만 있다. `SHOP_USE_DB=1`이면 Supabase(`shop_orders`)에 테스트 주문으로 저장한다(`supabase_url.txt`, `supabase_secret_key.txt`). 운영 DB이므로 마이그레이션 `20261226000000_shop_orders.sql`과 `20261226010000_shop_orders_paddle.sql`을 먼저 적용한다.
 
@@ -61,6 +61,7 @@ wrangler pages deploy --branch main     # apps/shop에서. wrangler는 apps/exam
 
 ## 결제를 열기 전에 할 것
 
+- 해외 판매: 이용약관의 "가격은 원화로 표시"에 달러 가격을 더하고, 개인정보처리방침의 결제사 목록에 Paddle을 넣기. 배포본이 나라를 알려면 서버(`/api/shop`)를 함께 올려야 한다. 해외 접속에서 달러가 나오는지 실제 주소에서 확인한다.
 - 결제 알림 등록: 포트원 콘솔 [결제알림(Webhook) 관리]의 V2 테스트에 `https://<주소>/api/webhooks/portone`(버전 2024-04-25, JSON)을 넣고, 시크릿을 `SHOP_PORTONE_WEBHOOK_SECRET`(파일 `portone_webhook_secret.txt`)으로 준다. 포트원이 닿을 수 있는 공개 주소가 있어야 한다.
 - 환불: KG이니시스·나이스는 결제사 화면이 아니라 포트원 관리자콘솔에서 취소한다. 결제사 화면에서 취소하면 포트원에 반영되지 않아 자료가 막히지 않는다. 세 결제사 모두 전액 환불일 때만 자료를 막고, 일부 환불은 막지 않는다.
 - 패들 알림 등록: 패들 Events > Notifications > New destination에 `https://<주소>/api/webhooks/paddle`과 이벤트 `transaction.completed`·`adjustment.created`·`adjustment.updated`를 넣고, 시크릿(`pdl_ntfset_`)을 `SHOP_PADDLE_WEBHOOK_SECRET`(파일 `paddle_webhook_secret.txt`)으로 준다. 환불액 합계가 결제액에 닿으면 자료 받기를 막는다. 일부 환불은 막지 않는다.

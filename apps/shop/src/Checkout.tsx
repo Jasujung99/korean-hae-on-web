@@ -1,6 +1,6 @@
 // 주문하기. 결제를 열지 않은 배포본에서는 칸과 버튼을 막아 두고 서버를 부르지 않는다.
 import { lazy, Suspense, useState, type FormEvent } from "react";
-import type { PayChannel, PortOneRequest, ShopView } from "../shared/api.ts";
+import { firstChannel, type PayChannel, type PortOneRequest, type ShopView } from "../shared/api.ts";
 import { readBuyer, type Buyer, type BuyerErrors } from "../shared/buyer.ts";
 import { money, won, type Product } from "../shared/products.ts";
 import { ApiError, checkOrder, createOrder, noticeOf } from "./api.ts";
@@ -25,9 +25,19 @@ export function Checkout({ product, shop, onPaid }: { product: Product; /** 없�
   const [busy, setBusy] = useState(false);
   const [channelId, setChannelId] = useState("");
   const [fakePay, setFakePay] = useState<PortOneRequest | null>(null);
-  const channel: PayChannel | undefined = shop?.channels.find((item) => item.id === channelId) ?? shop?.channels[0];
+  const channel: PayChannel | undefined = shop?.channels.find((item) => item.id === channelId) ?? (shop ? firstChannel(shop) : undefined);
   const paddle = channel?.kind === "paddle";
+  // 접속한 나라와 가진 카드가 다를 수 있어서 다른 쪽으로 바꾸는 링크를 둔다.
+  const other = shop?.channels.find((item) => item.kind !== channel?.kind);
+  // 같은 길에 결제사가 둘이면(시험할 때 KG와 나이스) 그 안에서 고른다.
+  const sameWay = shop?.channels.filter((item) => item.kind === channel?.kind) ?? [];
   const price = paddle ? money(product.usdCents, "USD") : won(product.price);
+
+  function choose(id: string) {
+    setChannelId(id);
+    setErrors({});
+    setNotice("");
+  }
 
   async function finish(id: string, result: PayResult) {
     if (result.kind === "left") return;
@@ -88,8 +98,33 @@ export function Checkout({ product, shop, onPaid }: { product: Product; /** 없�
 
         <div className="sh-details">
           <section>
+            <Small ko="결제 방법" en="Payment" />
+            {paddle ? (
+              <div>
+                <p>해외에서 발급한 카드나 PayPal로 결제할 수 있어요. 세금이 포함된 가격이에요. 결제하기를 누르면 Paddle의 결제창이 열려요. 카드 번호는 해온에 저장되지 않아요.</p>
+                <p><En>Pay with an international card or PayPal. Tax is included. Paddle handles the payment, and haeon never stores your card number.</En></p>
+              </div>
+            ) : <p>한국에서 발급한 신용카드와 체크카드로 결제할 수 있어요. 결제하기를 누르면 결제창이 열려요. 카드 번호는 해온에 저장되지 않아요.</p>}
+            {other && (
+              <button type="button" className="sh-switch" disabled={busy} onClick={() => choose(other.id)}>
+                {paddle ? <><b>한국 카드로 결제하기</b> <En>Pay with a Korean card</En></> : <><b>해외 카드나 PayPal로 결제하기</b> <En>Pay with an international card or PayPal</En></>}
+              </button>
+            )}
+            {sameWay.length > 1 && (
+              <fieldset className="sh-channels" disabled={busy}>
+                <legend>결제사 (테스트용)</legend>
+                {sameWay.map((item) => (
+                  <label key={item.id}>
+                    <input type="radio" name="channel" value={item.id} checked={item.id === channel?.id} onChange={() => choose(item.id)} />
+                    {item.name}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+          </section>
+          <section>
             <Small ko="구매자 정보" en="Your details" />
-            {paddle ? <p>이메일과 나라는 패들 결제창에서 적어요. 세금이 더해질 수 있어요.</p> : (
+            {paddle ? <div><p>이메일과 나라는 다음에 열리는 결제창에서 적어요.</p><p><En>You’ll enter your email and country in the payment window.</En></p></div> : (
               <fieldset className="sh-fields" disabled={!shop}>
                 {FIELDS.map((field) => (
                   <div className={`sh-field is-${field.name}`} key={field.name}>
@@ -111,21 +146,6 @@ export function Checkout({ product, shop, onPaid }: { product: Product; /** 없�
             )}
             <p className="sh-fine">이 정보는 결제와 주문 확인, 문의 답변에만 써요. 만 14세 미만은 보호자가 주문해 주세요. <a href="/privacy">개인정보처리방침</a></p>
           </section>
-          <section>
-            <Small ko="결제 방법" en="Payment" />
-            <p>신용카드와 체크카드로 결제할 수 있어요. 결제하기를 누르면 {shop && channel ? channel.name : "KG이니시스"}의 결제창이 열려요. 카드 번호는 해온에 저장되지 않아요.</p>
-            {shop && shop.channels.length > 1 && (
-              <fieldset className="sh-channels" disabled={busy}>
-                <legend>결제사 (테스트용)</legend>
-                {shop.channels.map((item) => (
-                  <label key={item.id}>
-                    <input type="radio" name="channel" value={item.id} checked={item.id === channel?.id} onChange={() => setChannelId(item.id)} />
-                    {item.name}
-                  </label>
-                ))}
-              </fieldset>
-            )}
-          </section>
           <section className="sh-box is-lavender">
             <Small ko="결제 전에 확인해 주세요" en="Before you pay" />
             <ul className="sh-dots">
@@ -140,8 +160,8 @@ export function Checkout({ product, shop, onPaid }: { product: Product; /** 없�
         </div>
 
         <div className="sh-pay">
-          <label className="sh-agree"><input type="checkbox" checked={agreed} disabled={!shop} onChange={(event) => { setAgreed(event.target.checked); setNotice(""); }} /><span>주문 내용과 환불 안내를 확인했고, 이용약관과 환불 규정에 동의해요. (필수)</span></label>
-          <button type="submit" className="sh-btn is-main" disabled={busy || !shop}>{!shop ? "결제 준비 중이에요" : busy ? "결제창을 여는 중" : `${price} 결제하기`}</button>
+          <label className="sh-agree"><input type="checkbox" checked={agreed} disabled={!shop} onChange={(event) => { setAgreed(event.target.checked); setNotice(""); }} /><span>주문 내용과 환불 안내를 확인했고, 이용약관과 환불 규정에 동의해요. (필수){paddle && <En>I’ve checked my order and agree to the terms and refund policy. (Required)</En>}</span></label>
+          <button type="submit" className="sh-btn is-main" disabled={busy || !shop}>{!shop ? "결제 준비 중이에요" : busy ? "결제창을 여는 중" : <span>{price} 결제하기{paddle && <> · <span lang="en">Pay now</span></>}</span>}</button>
           <p className="sh-status" role="status">{notice}</p>
         </div>
       </form>

@@ -159,6 +159,15 @@ a.sh-btn:hover { color: var(--on-olive); }
 .sh-channels legend { padding: 0 0 6px; font-size: 14px; font-weight: 500; }
 .sh-channels label { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); cursor: pointer; }
 .sh-channels label:has(:checked) { border-color: var(--olive); background: var(--wash-sage); }
+.sh-page .sh-switch { align-self: flex-start; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; min-height: 44px; padding: 10px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sh-switch b { font-weight: 500; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+.sh-agree .en { display: block; font-size: 16px; line-height: 23px; font-weight: 400; }
+.is-waiting { visibility: hidden; }
+.sh-cost-en { margin: -4px 0 6px !important; }
+.sh-page .is-place { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.is-place span { margin: 0; }
+.sh-page .is-place a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; cursor: pointer; }
+.sh-page .is-place a[aria-current] { border-color: var(--olive); background: var(--wash-sage); font-weight: 500; }
 .sh-channels input, .sh-agree input { accent-color: var(--olive); }
 .sh-page .sh-dots { padding-left: 18px; list-style: disc; display: flex; flex-direction: column; gap: 6px; }
 .sh-agree { display: flex; gap: 12px; min-height: 44px; font-weight: 500; cursor: pointer; }

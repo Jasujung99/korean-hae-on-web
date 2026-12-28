@@ -1,6 +1,6 @@
 // 상품 페이지. 글은 src/content/workbook.json에 있다.
 import { useRef, useState } from "react";
-import { won, type Product as ProductInfo } from "../shared/products.ts";
+import { money, type Currency, type Product as ProductInfo } from "../shared/products.ts";
 import handEP from "./assets/hand-EP.svg";
 import handGS from "./assets/hand-GS.svg";
 import copy from "./content/workbook.json";
@@ -61,8 +61,10 @@ function Marks({ items, mark }: { items: readonly string[]; mark: "can" | "cant"
 
 const rows = (list: string[][]) => list.map(([name, value]) => [name!, fill(value!)] as const);
 
-export function Product({ product }: { product: ProductInfo }) {
-  const price = won(product.price);
+export function Product({ product, currency }: { product: ProductInfo; /** 접속한 곳을 아직 모르면 null. 다른 가격이 잠깐 보이지 않게 자리만 비워 둔다. */ currency: Currency | null }) {
+  const usd = currency === "USD";
+  const price = <strong className={currency ? undefined : "is-waiting"}>{money(usd ? product.usdCents : product.price, currency ?? "KRW")}</strong>;
+  const buy = usd ? <span>구매하기 · <span lang="en">Buy now</span></span> : "구매하기";
   return (
     <>
       <main className="sh-main sh-product">
@@ -77,8 +79,9 @@ export function Product({ product }: { product: ProductInfo }) {
             <div><p className="sh-lead">{copy.lead}</p><p><En>{copy.leadEn}</En></p></div>
             <Rows className="is-facts" rows={rows(copy.facts)} />
             <div>
-              <p className="sh-cost"><strong>{price}</strong> <span>PDF 2개를 함께 받아요.</span></p>
-              <a className="sh-btn is-main" href="/checkout">구매하기</a>
+              <p className="sh-cost">{price} <span>{usd && "세금이 포함된 가격이에요. "}PDF 2개를 함께 받아요.</span></p>
+              {usd && <p className="sh-cost-en"><En>Tax included. You get both the A4 and Letter PDFs.</En></p>}
+              <a className="sh-btn is-main" href="/checkout">{buy}</a>
             </div>
             <section className="sh-box is-lavender" aria-label="환불 안내">
               <p><strong>결제 전에 확인해 주세요</strong></p>
@@ -147,10 +150,10 @@ export function Product({ product }: { product: ProductInfo }) {
           <svg viewBox="0 0 420 300" aria-hidden="true"><path d="M206 300C232 196 300 82 420 6V84C334 132 262 206 206 300Z" /></svg>
           <p className="sh-made">{copy.made}</p>
           <p lang="en">{copy.madeEn}</p>
-          <div><strong>{price}</strong><a className="sh-btn is-main" href="/checkout">구매하기</a></div>
+          <div>{price}<a className="sh-btn is-main" href="/checkout">{buy}</a></div>
         </section>
       </main>
-      <div className="sh-bar"><p><span>{product.name}</span><strong>{price}</strong></p><a className="sh-btn" href="/checkout">구매하기</a></div>
+      <div className="sh-bar"><p><span>{product.name}</span>{price}</p><a className="sh-btn" href="/checkout">{buy}</a></div>
     </>
   );
 }
