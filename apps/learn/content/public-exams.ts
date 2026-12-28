@@ -33,3 +33,6 @@ export const PUBLIC_EXAMS: Partial<Record<string, PublicExam>> = {
     ],
   },
 };
+
+/** 주소에서 온 id로 찾는다. constructor처럼 모든 객체에 있는 이름은 시험이 아니다. */
+export const publicExam = (id: string): PublicExam | undefined => (Object.hasOwn(PUBLIC_EXAMS, id) ? PUBLIC_EXAMS[id] : undefined);

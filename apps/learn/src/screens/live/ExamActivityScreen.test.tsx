@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ExamActivityView, ExamAttempt } from "../../../server/exam-activity.ts";
@@ -29,7 +29,7 @@ const example: ExamActivityView = {
     { device: "tablet", visits: 2, starts: 1, submits: 0, score: null, seconds: null },
   ],
   sources: [{ name: "스레드", n: 15 }, { name: "바로 들어옴", n: 5 }],
-  countries: [{ code: "ID", n: 13 }, { code: "TW", n: 6 }, { code: "T1", n: 1 }],
+  countries: [{ code: "ID", n: 13 }, { code: "TW", n: 5 }, { code: "T1", n: 1 }, { code: "", n: 1 }],
   attempts: [
     attempt({ state: "submitted", score: 20, seconds: 460, zone: 6 }),
     attempt({ state: "open", country: "TW", device: "tablet" }),
@@ -112,6 +112,52 @@ it("opens the side windows and closes them", async () => {
   const list = screen.getByRole("dialog", { name: "응시 기록" });
   fireEvent.click(within(list).getByRole("button", { name: "중간에 나감" }));
   expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+});
+
+it("closes once and clears the address when the browser closes the window by itself", async () => {
+  show();
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: "들어온 곳 보기" }));
+  const dialog = screen.getByRole<HTMLDialogElement>("dialog");
+  fireEvent(dialog, new Event("cancel"));
+  dialog.close();
+  fireEvent(dialog, new Event("close"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  // 두 번 뒤로 가지 않고 활동 화면에 남는다
+  expect(screen.getByRole("heading", { name: "공개 시험 활동" })).toBeTruthy();
+  expect(document.documentElement.classList.contains("ea-locked")).toBe(false);
+});
+
+it("does not keep a side window over an error or an empty span", async () => {
+  const api = show();
+  api.mockRejectedValueOnce(new Error("x"));
+  open("/teach/test/jcj-test-02/activity?win=flow");
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  // 주소에서 창을 지우는 이동이 끝나기를 기다린다
+  await act(() => new Promise((done) => setTimeout(done, 20)));
+  fireEvent.click(screen.getByRole("button", { name: "최근 7일" }));
+  expect(await screen.findByText(/최근 7일 동안 20회/)).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("closes the chart bubble when something else is touched, and groups a long list", async () => {
+  show({ sources: Array.from({ length: 14 }, (_, index) => ({ name: `site${index}.com`, n: 1 })) });
+  open();
+  await screen.findByText("그중 답안지 제출");
+  expect(screen.getByText("12월 28일 (월), 방문 20회, 제출 1회")).toBeTruthy();
+  fireEvent.pointerEnter(document.querySelector(".ea-columns > div")!);
+  expect(document.querySelector(".ea-tip")).toBeTruthy();
+  fireEvent.pointerDown(document.body);
+  expect(document.querySelector(".ea-tip")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "들어온 곳 보기" }));
+  expect(screen.getByText("그 밖의 곳 4곳")).toBeTruthy();
+});
+
+it("says so when the address is not a public exam", () => {
+  const api = show();
+  open("/teach/test/constructor/activity");
+  expect(screen.getByText("공개한 시험이 아니에요.")).toBeTruthy();
+  expect(api).not.toHaveBeenCalled();
 });
 
 it("reads again when the span changes, and stays calm with no records or an error", async () => {

@@ -2,7 +2,7 @@
 // 숫자는 서버(server/exam-activity.ts)가 이름 없는 기록에서 센다. 날짜와 시각은 한국 시각이다.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { PUBLIC_EXAMS, type PublicExam } from "../../../content/public-exams.ts";
+import { publicExam, type PublicExam } from "../../../content/public-exams.ts";
 import type { ExamActivityView, ExamAttempt, ExamDevice, ExamSpan } from "../../../server/exam-activity.ts";
 import { teacherApi } from "../../preview/api";
 import { ScreenTitle } from "../../ui";
@@ -17,7 +17,7 @@ type WindowKey = keyof typeof WINDOWS;
 const DEVICE: Record<ExamDevice, string> = { phone: "휴대폰", pc: "PC", tablet: "태블릿" };
 /** 이보다 적으면 %로 적지 않는다. 한두 명의 결과가 크게 보인다. */
 const FEW = 10;
-const LANDS_MAX = 10;
+const RANKS_MAX = 10;
 const PAGE = 20;
 
 const regions = new Intl.DisplayNames(["ko"], { type: "region" });
@@ -138,8 +138,20 @@ function chartRows(daily: ExamActivityView["daily"]) {
   return rows;
 }
 
+const rowText = (row: { from: string; to: string }) => (row.from === row.to ? dayText(row.to) : `${dayText(row.from)} ~ ${dayText(row.to)}`);
+
 function DailyChart({ view }: { view: ExamActivityView }) {
   const [tip, setTip] = useState<number | null>(null);
+  const columns = useRef<HTMLDivElement>(null);
+  // 손가락으로 연 말풍선은 막대 밖을 누르면 닫는다
+  useEffect(() => {
+    if (tip === null) return;
+    const away = (event: PointerEvent) => {
+      if (!columns.current?.contains(event.target as Node)) setTip(null);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [tip]);
   const rows = chartRows(view.daily);
   const top = Math.ceil(Math.max(...rows.map((row) => row.visits)) / 10) * 10;
   const every = rows.length <= 7 ? 1 : 5;
@@ -150,6 +162,14 @@ function DailyChart({ view }: { view: ExamActivityView }) {
         <span className="is-visit">방문</span>
         <span className="is-submit">그중 답안지 제출</span>
       </p>
+      {/* 그림은 화면 낭독기가 읽지 못해 같은 숫자를 글로도 둔다 */}
+      <ul className="visually-hidden">
+        {rows.map((row) => (
+          <li key={row.from}>
+            {rowText(row)}, 방문 {row.visits}회, 제출 {row.submits}회
+          </li>
+        ))}
+      </ul>
       <div className={rows.length > 31 ? "ea-chart is-dense" : "ea-chart"}>
         <div className="ea-plot" aria-hidden="true">
           <span className="ea-grid" style={{ bottom: "100%" }}>
@@ -158,7 +178,7 @@ function DailyChart({ view }: { view: ExamActivityView }) {
           <span className="ea-grid" style={{ bottom: "50%" }}>
             <i>{top / 2}</i>
           </span>
-          <div className="ea-columns">
+          <div className="ea-columns" ref={columns}>
             {rows.map((row, index) => (
               <div key={row.from} data-day={row.to} onPointerEnter={() => setTip(index)} onPointerLeave={(event) => event.pointerType === "mouse" && setTip(null)}>
                 <span className={tip === index ? "is-on" : undefined} style={{ height: `${(row.visits / top) * 100}%` }}>
@@ -184,8 +204,8 @@ function DailyChart({ view }: { view: ExamActivityView }) {
           })}
         </div>
         {now ? (
-          <div className="ea-tip" role="status" style={{ left: `${Math.max(14, Math.min(84, ((tip! + 0.5) / rows.length) * 94))}%` }}>
-            <p>{now.from === now.to ? dayText(now.to) : `${dayText(now.from)} ~ ${dayText(now.to)}`}</p>
+          <div className="ea-tip" aria-hidden="true" style={{ left: `${Math.max(14, Math.min(84, ((tip! + 0.5) / rows.length) * 94))}%` }}>
+            <p>{rowText(now)}</p>
             <p>
               방문 <strong>{now.visits}회</strong>
             </p>
@@ -229,7 +249,7 @@ function Attempts({ exam, rows }: { exam: PublicExam; rows: ExamAttempt[] }) {
         <li key={`${row.at}-${index}`}>
           <span>{whenText(row.at)}</span>
           <strong>{row.state === "submitted" ? `${row.score}점` : row.state === "open" ? "푸는 중" : "나감"}</strong>
-          <small>{[land(row.country), DEVICE[row.device], how(row)].join(" · ")}</small>
+          <small>{[land(row.country), row.device ? DEVICE[row.device] : "기기 모름", how(row)].join(" · ")}</small>
         </li>
       ))}
     </ul>
@@ -308,7 +328,7 @@ function FlowWindow({ exam, view }: { exam: PublicExam; view: ExamActivityView }
           </tbody>
         </table>
         <p className="ea-note">
-          나간 곳은 마지막으로 펼친 문항으로 세요. 걸린 시간은 다음 문항으로 넘어간 응시의 가운데 값이에요. {exam.listeningTo}번까지는 듣기라서 음성 길이의 영향을 받아요.
+          나간 곳은 마지막으로 펼친 문항으로 세요. 걸린 시간은 바로 다음 문항으로 넘어간 응시의 가운데 값이에요. {exam.listeningTo}번까지는 듣기라서 음성 길이의 영향을 받아요.
         </p>
       </section>
       <section>
@@ -367,11 +387,23 @@ function Ranks({ title, rows, rest, of, note }: { title: string; rows: { name: s
   );
 }
 
+/** 많은 것부터 열 줄. 나머지는 한 줄로 묶는다. */
+function topRanks(rows: { name: string; n: number }[], restName: string) {
+  const rest = rows.slice(RANKS_MAX);
+  if (rest.length < 2) return { rows };
+  return { rows: rows.slice(0, RANKS_MAX), rest: { name: `${restName} ${rest.length}곳`, n: rest.reduce((sum, row) => sum + row.n, 0) } };
+}
+
+/** 코드가 달라도 이름이 같으면(나라 모름 등) 한 줄로 모은다 */
+function landRows(countries: ExamActivityView["countries"]) {
+  const count = new Map<string, number>();
+  for (const row of countries) count.set(land(row.code), (count.get(land(row.code)) ?? 0) + row.n);
+  return [...count].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n);
+}
+
 function VisitWindow({ view }: { view: ExamActivityView }) {
   const [open, setOpen] = useState(false);
   const { visits } = view.steps;
-  const lands = view.countries.map((row) => ({ name: land(row.code), n: row.n }));
-  const rest = lands.slice(LANDS_MAX);
   return (
     <>
       <header>
@@ -380,13 +412,8 @@ function VisitWindow({ view }: { view: ExamActivityView }) {
           {visits}회 · 하루 평균 {(visits / view.days).toFixed(1)}회
         </p>
       </header>
-      <Ranks title="들어온 곳" rows={view.sources} of={visits} note="앱 안에서 누른 링크는 앞 사이트를 알 수 없어 '바로 들어옴'으로 잡히기도 해요." />
-      <Ranks
-        title="나라"
-        rows={rest.length > 1 ? lands.slice(0, LANDS_MAX) : lands}
-        rest={rest.length > 1 ? { name: `그 밖의 나라 ${rest.length}곳`, n: rest.reduce((sum, row) => sum + row.n, 0) } : undefined}
-        of={visits}
-      />
+      <Ranks title="들어온 곳" {...topRanks(view.sources, "그 밖의 곳")} of={visits} note="앱 안에서 누른 링크는 앞 사이트를 알 수 없어 '바로 들어옴'으로 잡히기도 해요." />
+      <Ranks title="나라" {...topRanks(landRows(view.countries), "그 밖의 나라")} of={visits} />
       <Ranks title="기기" rows={view.devices.map((row) => ({ name: DEVICE[row.device], n: row.visits })).sort((a, b) => b.n - a.n)} of={visits} />
       <section>
         <button type="button" className="ea-more" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -469,6 +496,13 @@ function Choices<T extends string>({ label, options, value, onPick }: { label: s
 /** 오른쪽에서 여는 창. 초점 가두기와 Esc는 브라우저의 dialog가 맡는다. */
 function SideWindow({ name, span, onClose, children }: { name: string; span: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // 빠르게 두 번 닫아도 뒤로 가기는 한 번만 한다
+  const closed = useRef(false);
+  const close = () => {
+    if (closed.current) return;
+    closed.current = true;
+    onClose();
+  };
   // 화면에서 빠지기 전에 닫아야 초점이 눌렀던 버튼으로 돌아간다
   useLayoutEffect(() => {
     const dialog = ref.current!;
@@ -486,16 +520,20 @@ function SideWindow({ name, span, onClose, children }: { name: string; span: str
       aria-label={name}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        close();
+      }}
+      // 새로 고침한 바로 뒤의 Esc처럼 막을 수 없이 닫히는 때가 있다. 주소와 스크롤 잠금도 함께 되돌린다.
+      onClose={() => {
+        if (!ref.current?.open) close();
       }}
       onClick={(event) => {
-        if (event.target === ref.current) onClose();
+        if (event.target === ref.current) close();
       }}
     >
       <div className="ea-window-body">
         <div className="ea-window-bar">
           <span>{span}</span>
-          <button type="button" className="ea-pill" onClick={onClose}>
+          <button type="button" className="ea-pill" onClick={close}>
             닫기
           </button>
         </div>
@@ -553,7 +591,7 @@ function Sheet({ exam, view, open }: { exam: PublicExam; view: ExamActivityView;
 
 export function ExamActivityScreen() {
   const { id = "" } = useParams();
-  const exam = PUBLIC_EXAMS[id];
+  const exam = publicExam(id);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const inApp = (useLocation().state as { opened?: boolean } | null)?.opened === true;
@@ -591,6 +629,12 @@ export function ExamActivityScreen() {
   const close = () => (inApp ? void navigate(-1) : change("win", null, { replace: true }));
 
   const view = loaded?.view;
+  // 보여 줄 숫자가 없으면 창을 주소에서도 지운다. 남겨 두면 기간을 바꿀 때 저절로 열린다.
+  const stale = win !== undefined && (failed || (!busy && !view?.steps.visits));
+  useEffect(() => {
+    if (stale) close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stale]);
   return (
     <div className="ea">
       <ScreenTitle title="공개 시험 활동" />
@@ -623,7 +667,7 @@ export function ExamActivityScreen() {
           ) : (
             <p className="tc-label">기록을 불러오는 중이에요…</p>
           )}
-          {win && loaded && view?.steps.visits ? (
+          {win && !failed && loaded && view?.steps.visits ? (
             <SideWindow key={win} name={WINDOWS[win]} span={SPANS.find((row) => row.key === loaded.span)!.label} onClose={close}>
               {win === "flow" ? <FlowWindow exam={exam} view={view} /> : win === "visit" ? <VisitWindow view={view} /> : <ListWindow exam={exam} view={view} />}
             </SideWindow>
