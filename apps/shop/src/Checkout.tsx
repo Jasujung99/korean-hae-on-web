@@ -160,7 +160,7 @@ export function Checkout({ product, shop, onPaid }: { product: Product; /** 없�
         </div>
 
         <div className="sh-pay">
-          <label className="sh-agree"><input type="checkbox" checked={agreed} disabled={!shop} onChange={(event) => { setAgreed(event.target.checked); setNotice(""); }} /><span>주문 내용과 환불 안내를 확인했고, 이용약관과 환불 규정에 동의해요. (필수){paddle && <En>I’ve checked my order and agree to the terms and refund policy. (Required)</En>}</span></label>
+          <label className="sh-agree"><input type="checkbox" checked={agreed} disabled={!shop} onChange={(event) => { setAgreed(event.target.checked); setNotice(""); }} /><span>주문 내용과 환불 안내를 확인했고, 이용약관과 환불 규정에 동의해요. (필수)<En>I’ve checked my order and agree to the terms and refund policy. (Required)</En></span></label>
           <button type="submit" className="sh-btn is-main" disabled={busy || !shop}>{!shop ? "결제 준비 중이에요" : busy ? "결제창을 여는 중" : <span>{price} 결제하기{paddle && <> · <span lang="en">Pay now</span></>}</span>}</button>
           <p className="sh-status" role="status">{notice}</p>
         </div>

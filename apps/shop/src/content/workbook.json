@@ -1,189 +1,274 @@
 {
+  "tag": "인쇄용 PDF · 33쪽 · A4와 Letter · 결제하면 바로 받기",
+  "tagEn": "Printable PDF · 33 pages · A4 & US Letter · Instant download",
+  "big": "반듯한 기본 글자부터 자연스러운 손글씨까지, 한 권으로 익혀요.",
+  "bigEn": "Build clear Hangul shapes and natural Korean handwriting together.",
+  "lead": "곧은 획과 흐르는 붓글씨 획을 나란히 따라 써요. 첫 모음부터 원고지·줄노트 문장까지 33쪽에 담았어요.",
+  "leadEn": "Practice side by side in two contrasting styles, from your very first stroke to full sentences on Korean grid and lined paper.",
+  "who": [
+    "처음 한글을 배우는 분께",
+    "한국어 교육기관 원장 제작",
+    "한 학급 수업 인쇄 가능"
+  ],
+  "whoEn": "For first-time learners. Made by the director of a Korean language school. Printable for one class you teach.",
+  "stop": "파일을 받기 시작하면 단순 변심 환불이 되지 않아요. 미리보기 8장을 먼저 살펴봐 주세요.",
+  "stopEn": "Once a download starts, change-of-mind refunds aren’t available. Please check the sample pages first.",
+  "stopShort": "파일을 받기 시작하면 단순 변심 환불이 되지 않아요.",
+  "stopShortEn": "Once a download starts, change-of-mind refunds aren’t available.",
+  "noteEn": "Full refund within 7 days if you have not downloaded the file. Once a download starts, we can’t refund a change of mind, so please check the sample pages first.",
   "pages": [
     {
-      "id": "p01",
-      "name": "표지",
-      "no": "1"
+      "id": "p05",
+      "tab": "획순",
+      "no": "5",
+      "name": "두 서체의 자음 획순",
+      "en": "Stroke order in two styles"
     },
     {
       "id": "p03",
-      "name": "기본 모음, 사가독서체",
-      "no": "3"
-    },
-    {
-      "id": "p05",
-      "name": "자음 획순 안내",
-      "no": "5"
+      "tab": "모음",
+      "no": "3",
+      "name": "기본 모음",
+      "en": "Basic vowels"
     },
     {
       "id": "p08",
+      "tab": "자음",
+      "no": "8",
       "name": "기본 자음, 궁서체",
-      "no": "8"
+      "en": "Basic consonants"
     },
     {
       "id": "p14",
-      "name": "자음·모음 조합, 사가독서체",
-      "no": "14"
+      "tab": "글자 1",
+      "no": "14",
+      "name": "자음·모음 조합",
+      "en": "Your first syllables"
     },
     {
       "id": "p17",
+      "tab": "글자 2",
+      "no": "17",
       "name": "자음·모음 조합, 궁서체",
-      "no": "17"
+      "en": "Syllables, flowing style"
     },
     {
       "id": "p22",
+      "tab": "단어",
+      "no": "22",
       "name": "받침 단어, 두 서체",
-      "no": "22"
+      "en": "Words in both styles"
     },
     {
       "id": "p28",
-      "name": "문장 쓰기, 원고지",
-      "no": "28"
-    }
-  ],
-  "lead": "획순을 보고, 회색 글자를 따라 쓰고, 빈칸에 직접 써요. 낱자부터 문장까지 두 가지 서체로 연습해요.",
-  "leadEn": "Check the stroke order, trace the gray letters, then write on your own. From letters to sentences, in two styles.",
-  "facts": [
-    [
-      "파일",
-      "A4 PDF와 Letter PDF, 각 33쪽"
-    ],
-    [
-      "받는 방법",
-      "결제하면 바로 내려받아요. 배송은 없어요."
-    ],
-    [
-      "받는 기간",
-      "결제한 날부터 1년 동안 다시 받을 수 있어요."
-    ]
-  ],
-  "note": [
-    "파일을 받기 전에는 결제한 날부터 7일 안에 전액 환불돼요.",
-    "A4와 Letter 중 하나라도 받기 시작하면 단순 변심으로는 환불되지 않아요. 쪽 그림 8장을 먼저 확인해 주세요."
-  ],
-  "noteEn": "Full refund within 7 days if you have not downloaded the file. Once a download starts, we can’t refund a change of mind, so please check the sample pages first.",
-  "info": [
-    [
-      [
-        "제작·판매",
-        "해온한국어 (상호 해움한국어)"
-      ],
-      [
-        "파일",
-        "PDF 2개. A4와 Letter, 각 33쪽, 약 4.6MB예요. 내용은 같고 종이 크기만 달라요."
-      ],
-      [
-        "언어",
-        "한국어 설명과 영어 번역"
-      ],
-      [
-        "필요한 것",
-        "PDF를 여는 프로그램이나 웹 브라우저, 프린터"
-      ],
-      [
-        "발행일",
-        "2026년 12월"
-      ],
-      [
-        "사용 서체",
-        "은평사가독서체 (은평구, 공공누리 제1유형)\n조선궁서체 (조선일보사)"
-      ]
-    ],
-    [
-      [
-        "받는 방법",
-        "결제가 끝나면 받기 화면에서 바로 내려받아요."
-      ],
-      [
-        "이용 기간",
-        "받은 파일은 기간 제한 없이 쓸 수 있어요. 다시 받기는 결제한 날부터 1년이에요."
-      ],
-      [
-        "이용 조건",
-        "구매한 사람의 개인 학습, 또는 본인이 맡은 한 학급의 수업"
-      ],
-      [
-        "환불",
-        "받기 전에는 7일 안에 전액 환불, 받기 시작한 뒤에는 단순 변심 환불 불가"
-      ],
-      [
-        "상담",
-        "{{phone}}\n{{email}}"
-      ]
-    ]
-  ],
-  "styles": [
-    {
-      "id": "EP",
-      "ko": "은평사가독서체",
-      "en": "Eunpyeong Saga Dokseo",
-      "text": "《훈민정음》의 글자 구조를 본뜬 서체예요. 곧은 획으로 글자의 기본 모양을 익혀요.",
-      "textEn": "A clean style with straight, steady strokes. Learn the basic shape of each Hangul letter."
+      "tab": "문장",
+      "no": "28",
+      "name": "원고지 문장",
+      "en": "Sentences on grid paper"
     },
     {
-      "id": "GS",
-      "ko": "궁서체",
-      "en": "Gungseo",
-      "text": "전통 붓글씨에서 이어진 서체예요. 부드럽게 흐르는 획으로 손글씨의 자연스러운 리듬을 익혀요.",
-      "textEn": "A brush style with soft, flowing strokes. Feel the natural rhythm of Korean handwriting."
+      "id": "p01",
+      "tab": "표지",
+      "no": "1",
+      "name": "표지",
+      "en": "Cover"
     }
   ],
+  "styles": {
+    "ko": "두 서체로 함께 써요.",
+    "en": "Two styles, side by side.",
+    "text": "교과서 글꼴만 보면 사람이 쓴 글씨가 낯설 수 있어요. 그래서 같은 글자를 곧은 획과 흐르는 획으로 나란히 써요. 서체가 달라지면 획의 수와 방향도 달라져요.",
+    "textEn": "If you only see textbook fonts, real handwriting can look unfamiliar. Here you write the same letters both ways, and see how the number and direction of strokes change.",
+    "list": [
+      {
+        "id": "straight",
+        "ko": "사가독서체",
+        "en": "Straight strokes",
+        "text": "곧은 획으로 글자의 뼈대를 익혀요.",
+        "textEn": "Steady, straight lines show how each letter is built.",
+        "hand": "사가독서체로 쓴 한글",
+        "strokes": [
+          [
+            "ㅈ",
+            "세 획"
+          ],
+          [
+            "ㅊ",
+            "네 획"
+          ],
+          [
+            "ㅎ",
+            "꼭지는 아래로"
+          ]
+        ],
+        "alt": "곧은 획으로 쓴 ㅈ, ㅊ, ㅎ의 획순",
+        "word": "사가독서체 사랑을 세 번 따라 쓰는 칸"
+      },
+      {
+        "id": "flowing",
+        "ko": "궁서체",
+        "en": "Flowing strokes",
+        "text": "붓글씨처럼 흐르는 획으로 손글씨의 리듬을 익혀요.",
+        "textEn": "Flowing, brush-like lines bring in the rhythm of handwriting.",
+        "hand": "궁서체로 쓴 한글",
+        "strokes": [
+          [
+            "ㅈ",
+            "두 획"
+          ],
+          [
+            "ㅊ",
+            "세 획"
+          ],
+          [
+            "ㅎ",
+            "꼭지는 옆으로"
+          ]
+        ],
+        "alt": "흐르는 획으로 쓴 ㅈ, ㅊ, ㅎ의 획순",
+        "word": "궁서체 사랑을 세 번 따라 쓰는 칸"
+      }
+    ],
+    "note": "5쪽과 22쪽에서 골랐어요. 28~29쪽의 네 문장만 한 가지 서체로 써요."
+  },
+  "sounds": {
+    "ko": "로마자 없이, 실제 소리를 한글로 적었어요.",
+    "en": "Real sounds, written in Hangul.",
+    "text": "받침은 글자와 소리가 다를 때가 많아 헷갈리기 쉬워요. 끝소리가 같은 단어끼리 묶고, 실제 발음을 [ ] 안에 한글로 적었어요. 글자 모양에 온전히 집중할 수 있도록 로마자는 넣지 않았어요.",
+    "textEn": "Final consonants often sound different from how they’re spelled. Words are grouped by ending sound, with the real pronunciation written in Hangul. Romanization is left out on purpose so your eyes focus on real Hangul shapes.",
+    "pairs": [
+      [
+        "읽다",
+        "익따",
+        "to read"
+      ],
+      [
+        "많다",
+        "만타",
+        "many · a lot"
+      ],
+      [
+        "꽃",
+        "꼳",
+        "flower"
+      ]
+    ],
+    "alt": "끝소리 [ㄱ] 묶음. 수박, 밖 [박], 부엌 [부억], 몫 [목], 닭 [닥], 읽다 [익따]와 따라 쓰는 칸",
+    "from": "24쪽의 일부예요.",
+    "less": "복합 모음과 쌍자음 글자는 실제로 쓰는 것 위주로 골랐어요. 거의 안 쓰는 조합은 덜어 냈어요. (18~21쪽)",
+    "lessEn": "For compound vowels and double consonants, rarely used combinations are left out (pages 18–21)."
+  },
+  "path": {
+    "ko": "첫 모음에서 원고지와 줄노트 문장까지 써요.",
+    "en": "From your first vowel to full sentences.",
+    "text": "33쪽이라 집에서 인쇄해 끝까지 써 보기 좋아요. 보조선이 있는 칸에서 시작해, 마지막에는 보조선 없는 줄에 긴 문장을 써요.",
+    "textEn": "At 33 pages, it’s easy to print at home and finish. You start in guided boxes and end with longer sentences on plain ruled lines.",
+    "note": "3·14·24·28·31쪽의 일부예요."
+  },
   "parts": [
     {
-      "id": "cut1",
+      "id": "part-letters",
       "ko": "낱자",
       "en": "Letters",
-      "pages": "3–13쪽",
-      "text": "모음과 자음을 획순에 맞춰 따라 써요. 쌍자음과 복합 모음도 있어요.",
+      "pages": "3~13쪽",
+      "text": "모음과 자음을 획순에 맞춰 써요. 쌍자음과 복합 모음도 있어요.",
+      "textEn": "Vowels and consonants in stroke order, with double consonants and compound vowels.",
       "alt": "모음 ㅏ와 ㅑ의 획순과 따라 쓰는 칸"
     },
     {
-      "id": "cut2",
+      "id": "part-blocks",
       "ko": "글자",
       "en": "Syllables",
-      "pages": "14–21쪽",
+      "pages": "14~21쪽",
       "text": "자음과 모음을 합쳐 한 글자를 만들어 써요.",
+      "textEn": "Put consonants and vowels together to build syllables.",
       "alt": "ㄱ과 ㅏ를 합쳐 가를 만드는 표"
     },
     {
-      "id": "cut3",
+      "id": "part-words",
       "ko": "단어",
       "en": "Words",
-      "pages": "22–25쪽",
-      "text": "받침이 들어간 단어 48개를 영어 뜻과 함께 써요.",
-      "alt": "눈, 산, 돈을 따라 쓰는 칸"
+      "pages": "22~25쪽",
+      "text": "받침 단어 48개를 영어 뜻과 함께 써요. 24쪽부터는 실제 발음도 보여요.",
+      "textEn": "48 words with final consonants and English meanings. From page 24, you also see how they really sound.",
+      "alt": "앞 [압], 값 [갑], 없다 [업따]와 영어 뜻, 따라 쓰는 칸"
     },
     {
-      "id": "cut4",
+      "id": "part-sentences",
       "ko": "문장",
       "en": "Sentences",
-      "pages": "26–32쪽",
-      "text": "짧은 문장 8개를 따라 쓰고, 조금 긴 문장 7개를 원고지와 줄노트에 써요.",
-      "alt": "한국어를 배워요를 두 서체로 따라 쓰는 줄"
+      "pages": "26~32쪽",
+      "text": "짧은 문장 8개를 쓴 다음, 원고지에서 띄어쓰기를 익히고 줄노트에 긴 문장을 써요.",
+      "textEn": "Eight short sentences, then spacing on grid paper, then longer sentences on lined paper.",
+      "alt": "원고지에 따라 쓰는 문장과 줄노트에 따라 쓰는 문장"
     }
   ],
+  "maker": {
+    "ko": "만든 사람",
+    "en": "Who made it",
+    "text": "한국어 교육기관을 운영하는 원장이 처음 한글을 만나는 분을 위해 만들었어요.",
+    "textEn": "Made by the director of a Korean language school for first-time Hangul learners."
+  },
   "check": [
     {
-      "title": "종이책이 아니라 PDF예요.",
-      "text": "내려받아 직접 인쇄해서 써요.",
-      "en": "It’s a PDF to print at home, not a printed book."
+      "title": "인쇄해서 쓰는 PDF예요.",
+      "text": "종이책은 보내지 않아요. 내 종이에 맞는 파일을 골라 인쇄해 주세요.",
+      "en": "A PDF to print yourself. No printed book is shipped."
     },
     {
-      "title": "소리 파일은 없어요.",
-      "text": "글자 쓰기에 맞춘 자료예요. 소리는 수업이나 다른 소리 자료와 함께 익혀 주세요.",
+      "title": "소리 파일은 들어 있지 않아요.",
+      "text": "쓰기에 맞춘 자료예요. 소리는 수업이나 다른 소리 자료와 함께 익혀 주세요.",
       "en": "No audio is included. Learn the sounds in class or with audio elsewhere."
     },
     {
-      "title": "로마자 발음 표기가 없어요.",
-      "text": "글자 모양에 온전히 집중할 수 있도록 넣지 않았어요.",
-      "en": "Romanization is left out on purpose so your eyes focus on real Hangul shapes."
-    },
-    {
-      "title": "설명은 한국어와 영어로 적었어요.",
-      "text": "쓰는 방법과 단어 뜻을 영어로도 볼 수 있어요.",
-      "en": "Instructions and word meanings are in Korean and English."
+      "title": "파일을 공유하거나 다시 팔 수 없어요.",
+      "text": "다른 사람에게 보내거나 온라인에 올리지 말아 주세요.",
+      "en": "Please don’t resell, share or upload the file."
     }
   ],
+  "made": "처음 한글을 만나는 분이 반듯한 글자 모양과 자연스러운 손글씨를 함께 익힐 수 있도록 해온에서 만들었어요.",
+  "madeEn": "Made by haeon to help first-time learners build clear letter shapes and natural handwriting.",
+  "info": {
+    "file": {
+      "name": "파일",
+      "main": "PDF 2개예요. A4와 Letter, 각 33쪽이고 약 4.6MB예요.",
+      "more": [
+        "내용은 같고 종이 크기만 달라요.",
+        "설명은 한국어와 영어로 적었어요."
+      ],
+      "en": "Two PDFs, A4 and US Letter, 33 pages and about 4.6 MB each. Same content, two paper sizes."
+    },
+    "need": {
+      "name": "필요한 것",
+      "main": "PDF를 여는 프로그램이나 웹 브라우저, 프린터"
+    },
+    "get": {
+      "name": "받기",
+      "main": "결제하면 바로 내려받아요. 결제한 날부터 1년 동안 다시 받을 수 있어요.",
+      "more": [
+        "결제가 끝나면 받기 화면이 열려요. 배송은 없어요.",
+        "받은 파일은 기간 제한 없이 쓸 수 있어요."
+      ],
+      "en": "Download right after payment, and again for one year from purchase. The files you save don’t expire."
+    },
+    "refund": {
+      "name": "환불",
+      "main": "받기 전에는 7일 안에 전액 환불돼요. 받기 시작하면 단순 변심으로는 환불되지 않아요."
+    },
+    "use": {
+      "name": "이용 범위",
+      "main": "혼자 공부하거나 직접 맡은 한 학급에서 필요한 만큼 인쇄해 쓸 수 있어요."
+    },
+    "maker": {
+      "name": "제작·판매",
+      "main": "해온한국어 (상호 해움한국어)\n문의 {{phone}} · {{email}}",
+      "more": [
+        "2026년 12월에 발행했어요.",
+        "은평사가독서체(은평구, 공공누리 제1유형)와 조선궁서체(조선일보사)를 썼어요."
+      ],
+      "en": "Published by haeon in December 2026. Typefaces: Eunpyeong Saga Dokseo (Eunpyeong-gu, KOGL Type 1) and Chosun Gungseo (The Chosun Ilbo)."
+    }
+  },
   "refund": [
     {
       "when": "파일을 받기 전",
@@ -201,21 +286,15 @@
       "when": "파일에 문제가 있거나 설명과 다를 때",
       "what": "받은 뒤에도 전액 환불. 받은 날부터 3개월, 알게 된 날부터 30일 안에 알려 주세요.",
       "whenEn": "Faulty or not as described",
-      "whatEn": "Full refund, even after download"
+      "whatEn": "Full refund, even after download. Tell us within 3 months of receiving the file and within 30 days of noticing the problem."
     }
   ],
   "refundNote": "환불은 신청한 날부터 3영업일 안에 처리해요. {{email}}으로 주문 번호를 보내 주세요. 미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 주문을 취소할 수 있어요.",
-  "can": [
-    "혼자 공부할 때 인쇄해서 쓰기",
-    "본인이 맡은 한 학급의 수업에서 인쇄해서 쓰기",
-    "필요한 만큼 여러 번 인쇄하기"
-  ],
+  "refundNoteEn": "Email your order number to {{email}}. We process refunds within 3 business days of your request. If a minor pays without a legal guardian’s consent, the minor or the guardian may cancel the order.",
   "cant": [
     "파일이나 그 일부를 다시 팔거나 나눠 주기",
     "다른 사람과 공유하거나 온라인에 올리기",
     "내용을 고쳐 다른 자료처럼 배포하기"
   ],
-  "useEn": "For your own study or your own single class. Please don’t resell, share or upload the file.",
-  "made": "처음 한글을 만나는 분이 반듯한 글자 모양과 자연스러운 손글씨를 함께 익힐 수 있도록 해온에서 만들었어요.",
-  "madeEn": "Made by haeon to help first-time learners build clear letter shapes and natural handwriting."
+  "cantEn": "Please don’t resell, share or upload the file or any part of it. You may not edit it and distribute it as a new resource."
 }

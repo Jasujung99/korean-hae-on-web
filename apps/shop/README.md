@@ -52,6 +52,7 @@ wrangler pages deploy --branch main     # apps/shop에서. wrangler는 apps/exam
 
 - 저장소가 공개라서 사업자 정보(상호, 대표자, 등록번호, 신고번호, 주소, 전화, 이메일)는 코드에 적지 않는다. 키 폴더의 `shop_business.json`에서 읽어 배포본에 넣는다. 통신판매업 신고번호가 나오면 그 파일의 `mailOrder`를 고치고 다시 올린다.
 - 상품 글은 `src/content/workbook.json`, 규정은 `src/content/*.html`. 규정의 시행일은 2027년 1월 4일로 적혀 있다(판매를 여는 날에 맞춰 고친다).
+- 상품 그림(`src/assets`)은 A4 PDF의 쪽을 그대로 쓰거나 잘라 만든 것이다. `p??` 여덟 장은 환불을 제한하는 근거인 미리보기라 빼지 않는다. 자른 조각은 `strokes-*` 5쪽, `word-*` 22쪽, `sound` 24쪽, `part-*` 3·14·24·28·31쪽이다. 워크북을 고치면 같은 쪽을 다시 자른다.
 - 결제를 여는 스위치는 `vite.config.ts`의 `__SHOP_OPEN__`. 서버(Worker)와 아래 할 일을 마친 뒤에만 바꾼다.
 
 ## 테스트 결제에서 조심할 것
