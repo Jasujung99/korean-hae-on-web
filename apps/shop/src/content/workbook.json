@@ -1,0 +1,221 @@
+{
+  "pages": [
+    {
+      "id": "p01",
+      "name": "표지",
+      "no": "1"
+    },
+    {
+      "id": "p03",
+      "name": "기본 모음, 사가독서체",
+      "no": "3"
+    },
+    {
+      "id": "p05",
+      "name": "자음 획순 안내",
+      "no": "5"
+    },
+    {
+      "id": "p08",
+      "name": "기본 자음, 궁서체",
+      "no": "8"
+    },
+    {
+      "id": "p14",
+      "name": "자음·모음 조합, 사가독서체",
+      "no": "14"
+    },
+    {
+      "id": "p17",
+      "name": "자음·모음 조합, 궁서체",
+      "no": "17"
+    },
+    {
+      "id": "p22",
+      "name": "받침 단어, 두 서체",
+      "no": "22"
+    },
+    {
+      "id": "p28",
+      "name": "문장 쓰기, 원고지",
+      "no": "28"
+    }
+  ],
+  "lead": "획순을 보고, 회색 글자를 따라 쓰고, 빈칸에 직접 써요. 낱자부터 문장까지 두 가지 서체로 연습해요.",
+  "leadEn": "Check the stroke order, trace the gray letters, then write on your own. From letters to sentences, in two styles.",
+  "facts": [
+    [
+      "파일",
+      "A4 PDF와 Letter PDF, 각 33쪽"
+    ],
+    [
+      "받는 방법",
+      "결제하면 바로 내려받아요. 배송은 없어요."
+    ],
+    [
+      "받는 기간",
+      "결제한 날부터 1년 동안 다시 받을 수 있어요."
+    ]
+  ],
+  "note": [
+    "파일을 받기 전에는 결제한 날부터 7일 안에 전액 환불돼요.",
+    "A4와 Letter 중 하나라도 받기 시작하면 단순 변심으로는 환불되지 않아요. 쪽 그림 8장을 먼저 확인해 주세요."
+  ],
+  "noteEn": "Full refund within 7 days if you have not downloaded the file. Once a download starts, we can’t refund a change of mind, so please check the sample pages first.",
+  "info": [
+    [
+      [
+        "제작·판매",
+        "해온한국어 (상호 해움한국어)"
+      ],
+      [
+        "파일",
+        "PDF 2개. A4와 Letter, 각 33쪽, 약 4.6MB예요. 내용은 같고 종이 크기만 달라요."
+      ],
+      [
+        "언어",
+        "한국어 설명과 영어 번역"
+      ],
+      [
+        "필요한 것",
+        "PDF를 여는 프로그램이나 웹 브라우저, 프린터"
+      ],
+      [
+        "발행일",
+        "2026년 12월"
+      ],
+      [
+        "사용 서체",
+        "은평사가독서체 (은평구, 공공누리 제1유형)\n조선궁서체 (조선일보사)"
+      ]
+    ],
+    [
+      [
+        "받는 방법",
+        "결제가 끝나면 받기 화면에서 바로 내려받아요."
+      ],
+      [
+        "이용 기간",
+        "받은 파일은 기간 제한 없이 쓸 수 있어요. 다시 받기는 결제한 날부터 1년이에요."
+      ],
+      [
+        "이용 조건",
+        "구매한 사람의 개인 학습, 또는 본인이 맡은 한 학급의 수업"
+      ],
+      [
+        "환불",
+        "받기 전에는 7일 안에 전액 환불, 받기 시작한 뒤에는 단순 변심 환불 불가"
+      ],
+      [
+        "상담",
+        "{{phone}}\n{{email}}"
+      ]
+    ]
+  ],
+  "styles": [
+    {
+      "id": "EP",
+      "ko": "은평사가독서체",
+      "en": "Eunpyeong Saga Dokseo",
+      "text": "《훈민정음》의 글자 구조를 본뜬 서체예요. 곧은 획으로 글자의 기본 모양을 익혀요.",
+      "textEn": "A clean style with straight, steady strokes. Learn the basic shape of each Hangul letter."
+    },
+    {
+      "id": "GS",
+      "ko": "궁서체",
+      "en": "Gungseo",
+      "text": "전통 붓글씨에서 이어진 서체예요. 부드럽게 흐르는 획으로 손글씨의 자연스러운 리듬을 익혀요.",
+      "textEn": "A brush style with soft, flowing strokes. Feel the natural rhythm of Korean handwriting."
+    }
+  ],
+  "parts": [
+    {
+      "id": "cut1",
+      "ko": "낱자",
+      "en": "Letters",
+      "pages": "3–13쪽",
+      "text": "모음과 자음을 획순에 맞춰 따라 써요. 쌍자음과 복합 모음도 있어요.",
+      "alt": "모음 ㅏ와 ㅑ의 획순과 따라 쓰는 칸"
+    },
+    {
+      "id": "cut2",
+      "ko": "글자",
+      "en": "Syllables",
+      "pages": "14–21쪽",
+      "text": "자음과 모음을 합쳐 한 글자를 만들어 써요.",
+      "alt": "ㄱ과 ㅏ를 합쳐 가를 만드는 표"
+    },
+    {
+      "id": "cut3",
+      "ko": "단어",
+      "en": "Words",
+      "pages": "22–25쪽",
+      "text": "받침이 들어간 단어 48개를 영어 뜻과 함께 써요.",
+      "alt": "눈, 산, 돈을 따라 쓰는 칸"
+    },
+    {
+      "id": "cut4",
+      "ko": "문장",
+      "en": "Sentences",
+      "pages": "26–32쪽",
+      "text": "짧은 문장 8개를 따라 쓰고, 조금 긴 문장 7개를 원고지와 줄노트에 써요.",
+      "alt": "한국어를 배워요를 두 서체로 따라 쓰는 줄"
+    }
+  ],
+  "check": [
+    {
+      "title": "종이책이 아니라 PDF예요.",
+      "text": "내려받아 직접 인쇄해서 써요.",
+      "en": "It’s a PDF to print at home, not a printed book."
+    },
+    {
+      "title": "소리 파일은 없어요.",
+      "text": "글자 쓰기에 맞춘 자료예요. 소리는 수업이나 다른 소리 자료와 함께 익혀 주세요.",
+      "en": "No audio is included. Learn the sounds in class or with audio elsewhere."
+    },
+    {
+      "title": "로마자 발음 표기가 없어요.",
+      "text": "글자 모양에 온전히 집중할 수 있도록 넣지 않았어요.",
+      "en": "Romanization is left out on purpose so your eyes focus on real Hangul shapes."
+    },
+    {
+      "title": "설명은 한국어와 영어로 적었어요.",
+      "text": "쓰는 방법과 단어 뜻을 영어로도 볼 수 있어요.",
+      "en": "Instructions and word meanings are in Korean and English."
+    }
+  ],
+  "refund": [
+    {
+      "when": "파일을 받기 전",
+      "what": "결제한 날부터 7일 안에 전액 환불",
+      "whenEn": "Before you download",
+      "whatEn": "Full refund within 7 days"
+    },
+    {
+      "when": "파일을 받기 시작한 뒤",
+      "what": "단순 변심으로는 환불되지 않아요",
+      "whenEn": "After a download starts",
+      "whatEn": "No refund for a change of mind"
+    },
+    {
+      "when": "파일에 문제가 있거나 설명과 다를 때",
+      "what": "받은 뒤에도 전액 환불. 받은 날부터 3개월, 알게 된 날부터 30일 안에 알려 주세요.",
+      "whenEn": "Faulty or not as described",
+      "whatEn": "Full refund, even after download"
+    }
+  ],
+  "refundNote": "환불은 신청한 날부터 3영업일 안에 처리해요. {{email}}으로 주문 번호를 보내 주세요. 미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 주문을 취소할 수 있어요.",
+  "can": [
+    "혼자 공부할 때 인쇄해서 쓰기",
+    "본인이 맡은 한 학급의 수업에서 인쇄해서 쓰기",
+    "필요한 만큼 여러 번 인쇄하기"
+  ],
+  "cant": [
+    "파일이나 그 일부를 다시 팔거나 나눠 주기",
+    "다른 사람과 공유하거나 온라인에 올리기",
+    "내용을 고쳐 다른 자료처럼 배포하기"
+  ],
+  "useEn": "For your own study or your own single class. Please don’t resell, share or upload the file.",
+  "made": "처음 한글을 만나는 분이 반듯한 글자 모양과 자연스러운 손글씨를 함께 익힐 수 있도록 해온에서 만들었어요.",
+  "madeEn": "Made by haeon to help first-time learners build clear letter shapes and natural handwriting."
+}

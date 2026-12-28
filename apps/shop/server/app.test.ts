@@ -18,7 +18,7 @@ const STORE = "store-t";
 const CHANNEL = "channel-key-t";
 const NICE = "channel-key-n";
 const WEBHOOK_SECRET = `whsec_${Buffer.from("test-webhook-secret").toString("base64")}`;
-const good = { productId: "vowel-writing", name: "김해온", email: "test@example.com", phone: "010-1234-5678" };
+const good = { productId: "hangul-workbook", name: "김해온", email: "test@example.com", phone: "010-1234-5678" };
 
 function setup() {
   const payments = new Map<string, PortOnePayment>();
@@ -46,7 +46,7 @@ function setup() {
     const data = (await response.json()) as { order: { id: string; amount: number }; pay: Record<string, unknown> };
     return { response, ...data, cookie: (response.headers.get("set-cookie") ?? "").split(";")[0]! };
   }
-  const paid = (id: string, over: Partial<PortOnePayment> = {}): PortOnePayment => ({ status: "PAID", id, storeId: STORE, currency: "KRW", amount: { total: 3900 }, channel: { type: "TEST", key: CHANNEL }, ...over });
+  const paid = (id: string, over: Partial<PortOnePayment> = {}): PortOnePayment => ({ status: "PAID", id, storeId: STORE, currency: "KRW", amount: { total: 11900 }, channel: { type: "TEST", key: CHANNEL }, ...over });
   const status = async (response: Response) => ((await response.json()) as { order: { status: string } }).order.status;
   return { app, payments, state, orders, post, order, paid, status };
 }
@@ -56,7 +56,7 @@ describe("주문과 결제 확인", () => {
     const { order } = setup();
     const made = await order({ ...good, amount: 1, price: 1, totalAmount: 1 });
     expect(made.response.status).toBe(201);
-    expect(made.pay).toMatchObject({ totalAmount: 3900, paymentId: made.order.id, storeId: STORE, channelKey: CHANNEL, customer: { phoneNumber: "01012345678" } });
+    expect(made.pay).toMatchObject({ totalAmount: 11900, paymentId: made.order.id, storeId: STORE, channelKey: CHANNEL, customer: { phoneNumber: "01012345678" } });
   });
 
   it("포트원이 결제됐다고 해야 파일을 준다", async () => {
@@ -151,7 +151,7 @@ describe("결제 알림", () => {
     expect((await send(app, bodyOf(made.id))).status).toBe(200);
     expect((await orders.find(made.id))!.status).toBe("paid");
     expect((await app.request(`/api/orders/${made.id}/file`, { headers: { cookie } })).status).toBe(200);
-    payments.set(made.id, paid(made.id, { status: "PARTIAL_CANCELLED", amount: { total: 3900, cancelled: 1000 } }));
+    payments.set(made.id, paid(made.id, { status: "PARTIAL_CANCELLED", amount: { total: 11900, cancelled: 1000 } }));
     expect((await send(app, bodyOf(made.id, "Transaction.PartialCancelled"))).status).toBe(200);
     expect((await app.request(`/api/orders/${made.id}/file`, { headers: { cookie } })).status).toBe(200);
     payments.set(made.id, paid(made.id, { status: "CANCELLED" }));
@@ -188,7 +188,7 @@ describe("결제 알림", () => {
 });
 
 describe("주문 상태와 DB", () => {
-  const sample: Order = { id: "haeon-20261226-0123456789abcdef", productId: "vowel-writing", name: "상품", amount: 3900, channelKey: CHANNEL, currency: "KRW", buyer: { name: "김해온", email: "a@b.kr", phone: "01012345678" }, ownerHash: "a".repeat(64), status: "waiting", createdAt: new Date("2026-12-26T00:00:00Z") };
+  const sample: Order = { id: "haeon-20261226-0123456789abcdef", productId: "hangul-workbook", name: "상품", amount: 11900, channelKey: CHANNEL, currency: "KRW", buyer: { name: "김해온", email: "a@b.kr", phone: "01012345678" }, ownerHash: "a".repeat(64), status: "waiting", createdAt: new Date("2026-12-26T00:00:00Z") };
 
   it("늦게 온 답이 결제나 취소를 되돌리지 않는다", async () => {
     const repo = createMemoryOrderRepo();
@@ -220,9 +220,9 @@ describe("주문 상태와 DB", () => {
 });
 
 describe("결제 판정", () => {
-  const order = { id: "o1", amount: 3900, channelKey: CHANNEL };
+  const order = { id: "o1", amount: 11900, channelKey: CHANNEL };
   const expected = { storeId: STORE };
-  const base: PortOnePayment = { status: "PAID", id: "o1", storeId: STORE, currency: "KRW", amount: { total: 3900 }, channel: { type: "TEST", key: CHANNEL } };
+  const base: PortOnePayment = { status: "PAID", id: "o1", storeId: STORE, currency: "KRW", amount: { total: 11900 }, channel: { type: "TEST", key: CHANNEL } };
   it.each<[string, Partial<PortOnePayment>, string]>([
     ["paymentId", { id: "o2" }, "paymentId"],
     ["상점", { storeId: "store-x" }, "storeId"],
@@ -236,8 +236,8 @@ describe("결제 판정", () => {
   it.each([["READY", "waiting"], ["PAY_PENDING", "waiting"], ["SOMETHING_NEW", "waiting"], ["FAILED", "failed"], ["CANCELLED", "cancelled"]])("%s → %s", (status, result) => {
     expect(judge(order, { ...base, status }, expected).status).toBe(result);
   });
-  it.each([[1000, "paid"], [3899, "paid"], [3900, "cancelled"]])("3900원 중 %d원 환불 → %s", (cancelled, result) => {
-    expect(judge(order, { ...base, status: "PARTIAL_CANCELLED", amount: { total: 3900, cancelled } }, expected).status).toBe(result);
+  it.each([[1000, "paid"], [11899, "paid"], [11900, "cancelled"]])("11900원 중 %d원 환불 → %s", (cancelled, result) => {
+    expect(judge(order, { ...base, status: "PARTIAL_CANCELLED", amount: { total: 11900, cancelled } }, expected).status).toBe(result);
   });
   it("일부 환불된 결제도 주문과 다르면 mismatch", () => {
     expect(judge(order, { ...base, status: "PARTIAL_CANCELLED", amount: { total: 100, cancelled: 50 } }, expected)).toEqual({ status: "mismatch", problems: ["amount"] });
@@ -352,7 +352,7 @@ describe("패들", () => {
 
   it("서버가 거래를 만들고, 완료를 확인한 뒤 파일을 준다", async () => {
     const { app, calls, post } = shop();
-    const response = await post("/api/orders", { productId: "vowel-writing", channel: "paddle" });
+    const response = await post("/api/orders", { productId: "hangul-workbook", channel: "paddle" });
     expect(response.status).toBe(201);
     const data = (await response.json()) as { order: { id: string }; pay: unknown };
     expect(data.pay).toEqual({ kind: "paddle", paymentId: data.order.id, transactionId: "txn_1", clientToken: "test_x" });
@@ -366,7 +366,7 @@ describe("패들", () => {
 
   it("화면이 닫혀도 결제 알림으로 열리고, 환불 알림으로 막힌다", async () => {
     const { app, post, hook, remote } = shop();
-    const response = await post("/api/orders", { productId: "vowel-writing", channel: "paddle" });
+    const response = await post("/api/orders", { productId: "hangul-workbook", channel: "paddle" });
     const { order: made } = (await response.json()) as { order: { id: string } };
     const cookie = response.headers.get("set-cookie")!.split(";")[0]!;
     const file = async () => (await app.request(`/api/orders/${made.id}/file`, { headers: { cookie } })).status;
@@ -393,7 +393,7 @@ describe("패들", () => {
 
   it("남이 만든 거래에 우리 주문 번호가 적혀 있어도 처리하지 않는다", async () => {
     const { post, hook, calls } = shop();
-    await post("/api/orders", { productId: "vowel-writing", channel: "paddle" });
+    await post("/api/orders", { productId: "hangul-workbook", channel: "paddle" });
     calls.length = 0;
     expect((await hook({ event_type: "transaction.completed", data: { id: "txn_other" } })).status).toBe(200);
     expect(calls).toHaveLength(1);
@@ -417,14 +417,14 @@ describe("패들", () => {
       row = JSON.parse(String(init.body));
       return new Response(null, { status: 201 });
     }) as typeof fetch);
-    const sample: Order = { id: "haeon-20261226-0123456789abcdef", productId: "vowel-writing", name: "상품", amount: 500, currency: "USD", paddleId: `txn_${"a".repeat(26)}`, channelKey: PRICE, buyer: null, ownerHash: "a".repeat(64), status: "waiting", createdAt: new Date("2026-12-26T00:00:00Z") };
+    const sample: Order = { id: "haeon-20261226-0123456789abcdef", productId: "hangul-workbook", name: "상품", amount: 500, currency: "USD", paddleId: `txn_${"a".repeat(26)}`, channelKey: PRICE, buyer: null, ownerHash: "a".repeat(64), status: "waiting", createdAt: new Date("2026-12-26T00:00:00Z") };
     await repo.add(sample);
     expect(row).toMatchObject({ currency: "USD", paddle_id: sample.paddleId, buyer_name: null, buyer_email: null, buyer_phone: null });
     expect(await repo.find(sample.id)).toEqual(sample);
   });
 
   it("등록한 가격이 화면과 다르면 열지 않는다", async () => {
-    expect((await shop("900").post("/api/orders", { productId: "vowel-writing", channel: "paddle" })).status).toBe(502);
+    expect((await shop("900").post("/api/orders", { productId: "hangul-workbook", channel: "paddle" })).status).toBe(502);
   });
 
   it("시험용 키만 받는다", () => {

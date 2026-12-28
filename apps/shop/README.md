@@ -1,6 +1,6 @@
 # 해온 자료 판매 (apps/shop)
 
-자료(PDF)를 포트원 + KG이니시스로 파는 앱. 주소는 `https://shop.haeonkorean.com` 예정이고, 지금은 내 컴퓨터에서 테스트 결제만 확인한다. 배포 설정은 아직 없다.
+자료(PDF)를 포트원 + KG이니시스로 파는 앱. 주소는 `https://shop.haeonkorean.com`. 공개 주소에는 상품·주문·규정 화면만 있고 결제는 닫혀 있다(서버도 올리지 않음). 결제는 내 컴퓨터에서 테스트만 확인한다.
 
 ## 흐름
 
@@ -41,17 +41,32 @@ npm test
 
 API Secret은 저장소·화면·기록에 남기지 않는다.
 
+## 배포
+
+Cloudflare Pages `haeon-shop`. main에 병합해도 저절로 올라가지 않고 손으로 올린다.
+
+```sh
+SHOP_KEYS_DIR=<키 폴더> npm run build   # shop_business.json이 없으면 멈춘다
+wrangler pages deploy --branch main     # apps/shop에서. wrangler는 apps/exam에 설치된 것을 쓴다
+```
+
+- 저장소가 공개라서 사업자 정보(상호, 대표자, 등록번호, 신고번호, 주소, 전화, 이메일)는 코드에 적지 않는다. 키 폴더의 `shop_business.json`에서 읽어 배포본에 넣는다. 통신판매업 신고번호가 나오면 그 파일의 `mailOrder`를 고치고 다시 올린다.
+- 상품 글은 `src/content/workbook.json`, 규정은 `src/content/*.html`. 규정의 시행일은 2027년 1월 4일로 적혀 있다(판매를 여는 날에 맞춰 고친다).
+- 결제를 여는 스위치는 `vite.config.ts`의 `__SHOP_OPEN__`. 서버(Worker)와 아래 할 일을 마친 뒤에만 바꾼다.
+
 ## 테스트 결제에서 조심할 것
 
 - KG이니시스 테스트 결제는 실제로 출금되고 매일 23:00~23:50에 자동 취소된다. 간편결제는 자동 취소되지 않을 수 있어 직접 환불한다. KG이니시스는 KB국민·카카오뱅크, 나이스는 KB국민·NH농협 카드가 안 된다.
 - 구매자 이메일은 문서대로 `@`와 `.` 말고는 막았다. 실제 결제창이 `-`나 `_`를 받는지 확인되면 `shared/buyer.ts`를 푼다.
 
-## 배포 전에 할 것
+## 결제를 열기 전에 할 것
 
 - 결제 알림 등록: 포트원 콘솔 [결제알림(Webhook) 관리]의 V2 테스트에 `https://<주소>/api/webhooks/portone`(버전 2024-04-25, JSON)을 넣고, 시크릿을 `SHOP_PORTONE_WEBHOOK_SECRET`(파일 `portone_webhook_secret.txt`)으로 준다. 포트원이 닿을 수 있는 공개 주소가 있어야 한다.
 - 환불: KG이니시스·나이스는 결제사 화면이 아니라 포트원 관리자콘솔에서 취소한다. 결제사 화면에서 취소하면 포트원에 반영되지 않아 자료가 막히지 않는다. 세 결제사 모두 전액 환불일 때만 자료를 막고, 일부 환불은 막지 않는다.
 - 패들 알림 등록: 패들 Events > Notifications > New destination에 `https://<주소>/api/webhooks/paddle`과 이벤트 `transaction.completed`·`adjustment.created`·`adjustment.updated`를 넣고, 시크릿(`pdl_ntfset_`)을 `SHOP_PADDLE_WEBHOOK_SECRET`(파일 `paddle_webhook_secret.txt`)으로 준다. 환불액 합계가 결제액에 닿으면 자료 받기를 막는다. 일부 환불은 막지 않는다.
-- 결제하지 않고 남은 주문의 구매자 정보를 언제 지울지 정한다.
+- 주문 확인 메일(계약 내용을 적은 메일은 법에서 요구한다)과 그 메일의 링크로 1년 동안 다시 받기. 화면과 규정에는 이미 이렇게 적혀 있다. 지금은 쿠키가 남아 있는 30일 동안 같은 브라우저에서만 받을 수 있다.
+- 결제하지 않은 주문의 이름·이메일·휴대폰 번호를 30일 뒤 지우기.
+- 파일을 처음 받은 때를 주문에 남기기(단순 변심 환불을 가르는 기준).
+- 통신판매업 신고번호, 확정한 결제사와 메일 업체를 개인정보처리방침에 맞추기.
 - 파일: 공개 저장소의 `hangeul_worksheet_1.pdf`를 테스트로 쓴다. 팔 파일은 저장소에 넣지 않고 비공개 R2에 둔다.
-- 주문을 만든 브라우저가 아니어도 자료를 받을 방법(이메일 등), 주문 요청 수 제한.
-- 약관·개인정보처리방침·환불 규정·사업자 정보. 카드사 심사에도 필요하다.
+- 주문 요청 수 제한.

@@ -13,7 +13,7 @@ import { bodyLimit } from "hono/body-limit";
 import { getCookie, setCookie } from "hono/cookie";
 import type { OrderView, PayChannel, PayMode, PayRequest, ShopView } from "../shared/api.ts";
 import { readBuyer } from "../shared/buyer.ts";
-import { findProduct, products } from "../shared/products.ts";
+import { findPaper, findProduct, paperName, products, type Paper } from "../shared/products.ts";
 import { judge } from "./judge.ts";
 import type { Order, OrderRepo } from "./orders.ts";
 import { judgePaddle, verifyPaddleWebhook, type PaddleGateway } from "./paddle.ts";
@@ -35,7 +35,7 @@ export type ShopDeps = {
   /** 패들 알림 대상의 시크릿. 없으면 패들 알림을 받지 않는다. */
   paddleWebhookSecret?: string | null;
   /** 상품의 파일. 없으면 null */
-  readFile: (productId: string) => Promise<Uint8Array | null>;
+  readFile: (productId: string, paper: Paper) => Promise<Uint8Array | null>;
   secureCookies: boolean;
   now?: () => Date;
   log?: (message: string) => void;
@@ -53,7 +53,7 @@ export function newOrderId(now: Date): string {
   return `haeon-${day}-${randomBytes(8).toString("hex")}`;
 }
 
-const view = (order: Order): OrderView => ({ id: order.id, productId: order.productId, name: order.name, amount: order.amount, currency: order.currency, status: order.status });
+const view = (order: Order): OrderView => ({ id: order.id, productId: order.productId, name: order.name, amount: order.amount, currency: order.currency, status: order.status, createdAt: order.createdAt.toISOString() });
 
 export function createShopApp(deps: ShopDeps) {
   const now = deps.now ?? (() => new Date());
@@ -207,13 +207,15 @@ export function createShopApp(deps: ShopDeps) {
     const order = await ownOrder(c);
     if (!order) return c.json({ error: "no_order" }, 404);
     if (order.status !== "paid") return c.json({ error: "not_paid" }, 402);
-    const file = await deps.readFile(order.productId);
+    const paper = findPaper(c.req.query("paper") ?? "a4");
+    if (!paper) return c.json({ error: "no_paper" }, 400);
+    const file = await deps.readFile(order.productId, paper);
     if (!file) {
       log(`${order.id} 파일 없음: ${order.productId}`);
       return c.json({ error: "no_file" }, 500);
     }
     c.header("Content-Type", "application/pdf");
-    c.header("Content-Disposition", `attachment; filename="haeon-${order.productId}.pdf"; filename*=UTF-8''${encodeURIComponent(`${order.name}.pdf`)}`);
+    c.header("Content-Disposition", `attachment; filename="haeon-${order.productId}-${paper}.pdf"; filename*=UTF-8''${encodeURIComponent(`${order.name}-${paperName[paper]}.pdf`)}`);
     return c.body(file as Uint8Array<ArrayBuffer>);
   });
 

@@ -1,5 +1,5 @@
 // 파는 자료 목록. 가격은 서버가 이 표에서만 정한다(화면이 보낸 금액은 쓰지 않는다).
-// 지금 것은 결제 흐름을 보려는 테스트용 상품이다. 실제 상품과 가격은 정해지면 바꾼다.
+// 상품 설명 글은 src/content/workbook.json에 있다.
 
 export type Product = {
   id: string;
@@ -9,22 +9,25 @@ export type Product = {
   price: number;
   /** 패들 가격(센트). 패들에 등록한 가격과 같아야 한다. 세금은 결제창에서 더해질 수 있다. */
   usdCents: number;
-  summary: string;
-  format: string;
 };
 
 export const ORDER_NAME_MAX_BYTES = 40;
 
 export const products: readonly Product[] = [
   {
-    id: "vowel-writing",
-    name: "한글 기본 모음 쓰기",
-    price: 3900,
+    id: "hangul-workbook",
+    name: "한글 쓰기 워크북",
+    price: 11900,
+    // 패들 시험용(sandbox)에 등록해 둔 가격. 실제 달러 가격은 패들 계약 뒤에 정한다.
     usdCents: 500,
-    summary: "모음이 만들어지는 원리를 보고, ㅏ ㅓ ㅗ ㅜ ㅡ ㅣ를 따라 쓰는 학습지예요.",
-    format: "PDF · 결제하면 바로 받기",
   },
 ];
+
+/** 상품 하나에 종이 크기만 다른 파일 두 개 */
+export const papers = ["a4", "letter"] as const;
+export type Paper = (typeof papers)[number];
+export const paperName: Record<Paper, string> = { a4: "A4", letter: "Letter" };
+export const findPaper = (value: unknown): Paper | null => papers.find((item) => item === value) ?? null;
 
 export const findProduct = (id: unknown): Product | null => products.find((item) => item.id === id) ?? null;
 

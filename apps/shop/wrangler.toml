@@ -1,0 +1,4 @@
+# Cloudflare Pages 프로젝트 설정 (해온 자료 판매 shop.haeonkorean.com)
+name = "haeon-shop"
+pages_build_output_dir = "dist/client"
+compatibility_date = "2026-11-01"

@@ -15,8 +15,8 @@ import { createPortOneLookup } from "./portone.ts";
 import { createSupabaseOrderRepo } from "./supabase-orders.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-/** 테스트로 받아 볼 파일. 공개 저장소에 이미 있는 학습지라 실제로 팔 파일은 아니다. */
-const TEST_FILES: Record<string, string> = { "vowel-writing": resolve(repoRoot, "hangeul_worksheet_1.pdf") };
+/** 테스트로 받아 볼 파일. 공개 저장소에 이미 있는 학습지라 실제로 팔 파일은 아니다. A4와 Letter 모두 이 파일을 준다. */
+const TEST_FILE = resolve(repoRoot, "hangeul_worksheet_1.pdf");
 
 export function shopApiPlugin(): Plugin {
   return {
@@ -42,7 +42,7 @@ export function shopApiPlugin(): Plugin {
         orders: db ? createSupabaseOrderRepo({ ...db, environment: "test" }) : createMemoryOrderRepo(),
         webhookSecret: readWebhookSecret(process.env),
         paddleWebhookSecret: readPaddleWebhookSecret(process.env),
-        readFile: async (id) => (TEST_FILES[id] ? new Uint8Array(await readFile(TEST_FILES[id])) : null),
+        readFile: async () => new Uint8Array(await readFile(TEST_FILE)),
         secureCookies: false,
       });
       const listener = getRequestListener(async (request) => {

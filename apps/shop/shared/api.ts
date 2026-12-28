@@ -10,7 +10,7 @@ export type PayMode = "fake" | "test";
  */
 export type OrderStatus = "waiting" | "paid" | "failed" | "cancelled" | "mismatch";
 
-export type OrderView = { id: string; productId: string; name: string; amount: number; currency: Currency; status: OrderStatus };
+export type OrderView = { id: string; productId: string; name: string; amount: number; currency: Currency; status: OrderStatus; /** 주문한 때(ISO) */ createdAt: string };
 
 /** 고를 수 있는 결제사. blockedCards는 테스트에서 안 되는 카드. */
 export type PayChannel = { id: string; name: string; blockedCards: string; kind: "portone" | "paddle" };
