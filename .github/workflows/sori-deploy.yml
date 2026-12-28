@@ -11,6 +11,9 @@ on:
     branches: [main]
     paths:
       - "apps/learn/**"
+      # 공개 시험 활동 화면이 읽는 기록의 모양. 바뀌면 여기 시험도 돌린다.
+      - "apps/exam/server/event.js"
+      - "apps/exam/migrations/**"
       - ".github/workflows/sori-deploy.yml"
   workflow_dispatch:
 

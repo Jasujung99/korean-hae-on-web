@@ -2,7 +2,7 @@
 // 공개 시험 사이트(apps/exam)가 쌓은 D1 기록을 읽기만 한다. 기록의 모양은 apps/exam/server/event.js가 정한다.
 // 이름과 이메일 주소는 기록에 없다. 직접 쓴 답(wrote)은 여기서 읽지 않는다.
 import { Hono } from "hono";
-import { PUBLIC_EXAMS, type PublicExam } from "../content/public-exams.ts";
+import { publicExam, type PublicExam } from "../content/public-exams.ts";
 
 /** Cloudflare D1에서 쓰는 부분 */
 export type ExamDb = {
@@ -16,13 +16,14 @@ export type ExamSpan = "7" | "30" | "all";
 export type ExamAttempt = {
   at: number;
   country: string;
-  device: ExamDevice;
+  /** 들어온 기록이 빠졌으면 null */
+  device: ExamDevice | null;
   /** open: 시작한 지 60분이 안 됐고 나갔다는 신호도 없다 */
   state: "submitted" | "left" | "open";
   score: number | null;
   /** 제출하거나 나갈 때까지 걸린 초. 나갔다는 신호가 빠졌으면 null */
   seconds: number | null;
-  /** 마지막으로 처음 펼친 구간(zones의 차례) */
+  /** 마지막으로 보던 구간(zones의 차례) */
   zone: number;
 };
 
@@ -82,15 +83,28 @@ const tally = (xs: string[]): [string, number][] => {
 };
 
 /** 종류마다 있는 값이 다르다(apps/exam/server/event.js) */
-type EventData = { device: ExamDevice; from: string; country: string; no: number; t: number; late: number; score: number };
+type EventData = Partial<{ device: ExamDevice; from: string; country: string; no: number; t: number; late: number; score: number }>;
+
+/** 읽을 수 없는 줄은 빈 값으로 본다. 한 줄 때문에 화면 전체가 멈추면 안 된다. */
+function dataOf(row: ExamEvent): EventData {
+  try {
+    return (JSON.parse(row.data) as EventData | null) ?? {};
+  } catch {
+    return {};
+  }
+}
 
 type Visit = {
   at: number;
-  device: ExamDevice;
-  from: string;
+  /** device와 from은 들어온 기록이 빠졌으면 null */
+  device: ExamDevice | null;
+  from: string | null;
   country: string;
   startedAt: number | null;
+  /** 처음 펼친 차례대로. 이미 본 쪽으로 돌아간 것은 기록에 없다. */
   pages: { zone: number; at: number }[];
+  /** 마지막으로 보던 구간 */
+  zone: number;
   leftAfter: number | null;
   submit: { at: number; late: number; t: number; score: number } | null;
   review: boolean;
@@ -100,40 +114,56 @@ type Visit = {
 
 const zoneOf = (exam: PublicExam, no: number): number => Math.max(0, exam.zones.findLastIndex((zone) => zone.from <= no));
 
-/** 방문마다 한 줄로 모은다. 한 방문에서 다시 풀었으면 처음 제출한 것만 센다. rows는 visit, n 차례여야 한다. */
+/**
+ * 방문마다 한 줄로 모은다. 한 방문에서 다시 풀었으면 처음 제출한 것만 센다. rows는 visit, n 차례여야 한다.
+ * 화면은 기록을 다시 보내지 않으므로 어느 줄이든 빠질 수 있다.
+ */
 function visitsOf(exam: PublicExam, rows: ExamEvent[]): Visit[] {
   const visits: Visit[] = [];
-  let id = "";
-  let v: Visit | null = null;
+  let id: string | null = null;
+  let v!: Visit;
   for (const row of rows) {
     if (row.visit !== id) {
       id = row.visit;
-      v = null;
-    }
-    const data = JSON.parse(row.data) as EventData;
-    if (row.kind === "visit") {
-      const { device, from, country } = data;
-      v = { at: row.at, device, from, country, startedAt: null, pages: [], leftAfter: null, submit: null, review: false, end: false, kofi: false };
+      v = { at: row.at, device: null, from: null, country: "", startedAt: null, pages: [], zone: 0, leftAfter: null, submit: null, review: false, end: false, kofi: false };
       visits.push(v);
-    } else if (!v) continue;
+    }
+    const data = dataOf(row);
+    if (row.kind === "visit") Object.assign(v, { at: row.at, device: data.device ?? null, from: data.from ?? null, country: data.country ?? "" });
     else if (row.kind === "review" || row.kind === "end" || row.kind === "kofi") v[row.kind] = true;
     else if (v.submit) continue;
-    else if (row.kind === "start") Object.assign(v, { startedAt: row.at, pages: [], leftAfter: null });
-    else if (row.kind === "page") {
-      v.pages.push({ zone: zoneOf(exam, data.no), at: row.at });
+    else if (row.kind === "start") Object.assign(v, { startedAt: row.at, pages: [], zone: 0, leftAfter: null });
+    else if (row.kind === "page" && data.no !== undefined) {
+      v.startedAt ??= row.at;
+      v.zone = zoneOf(exam, data.no);
+      v.pages.push({ zone: v.zone, at: row.at });
       // 나갔다가 돌아와서 이어 푼 것이다
       v.leftAfter = null;
-    } else if (row.kind === "leave") v.leftAfter = data.t;
-    else if (row.kind === "submit") v.submit = { at: row.at, late: data.late, t: data.t, score: data.score };
+    } else if (row.kind === "leave" && data.no !== undefined && data.t !== undefined) {
+      v.startedAt ??= row.at - data.t * 1000;
+      v.zone = zoneOf(exam, data.no);
+      v.leftAfter = data.t;
+    } else if (row.kind === "submit" && data.t !== undefined && data.score !== undefined && data.score <= exam.fullScore) {
+      v.submit = { at: row.at, late: data.late ?? 0, t: data.t, score: data.score };
+    }
   }
   return visits;
 }
 
-/** 구간마다 머문 시간(초). 다음 구간을 펼쳤거나 제출한 때까지만 잰다. */
-function zoneSeconds(visit: Visit, zone: number): number | null {
-  const from = visit.pages.find((page) => page.zone === zone)?.at;
-  const to = visit.pages.find((page) => page.zone > zone)?.at ?? visit.submit?.at;
-  return from !== undefined && to !== undefined && to > from ? Math.round((to - from) / 1000) : null;
+/**
+ * 구간마다 머문 시간(초). 바로 다음 구간으로 넘어갔거나 마지막 구간에서 제출한 때만 잰다.
+ * 건너뛰어 본 응시는 돌아온 때를 알 수 없어 그 구간을 재지 않는다. 제한 시간이 지난 뒤는 세지 않는다.
+ */
+function zoneSeconds(exam: PublicExam, visit: Visit, zone: number): number | null {
+  const index = visit.pages.findIndex((page) => page.zone === zone);
+  if (index < 0) return null;
+  const next = visit.pages.slice(index).find((page) => page.zone !== zone);
+  const to = next ? (next.zone === zone + 1 ? next.at : undefined) : zone === exam.zones.length - 1 ? visit.submit?.at : undefined;
+  if (to === undefined) return null;
+  const from = visit.pages[index]!.at;
+  const limit = (visit.startedAt ?? from) + exam.minutes * 60_000;
+  const seconds = Math.round((Math.min(to, limit) - from) / 1000);
+  return seconds > 0 ? seconds : null;
 }
 
 export function summarizeExam(
@@ -141,8 +171,11 @@ export function summarizeExam(
   input: { events: ExamEvent[]; mails: { day: string; n: number }[]; first: number | null; now: number; span: ExamSpan },
 ): ExamActivityView {
   const { now, first } = input;
-  const visits = visitsOf(exam, input.events).sort((a, b) => b.at - a.at);
-  const reach = (v: Visit): number => Math.max(0, ...v.pages.map((page) => page.zone));
+  const since = spanStart(input.span, now);
+  // 기간 앞에서 시작해 기간 안까지 이어진 방문은 앞 기간의 것이다
+  const visits = visitsOf(exam, input.events)
+    .filter((v) => v.at >= since)
+    .sort((a, b) => b.at - a.at);
   const stateOf = (v: Visit): ExamAttempt["state"] =>
     v.submit ? "submitted" : v.leftAfter === null && now - v.startedAt! < exam.minutes * 60_000 ? "open" : "left";
 
@@ -153,7 +186,7 @@ export function summarizeExam(
   const times = (xs: Visit[]) => median(xs.flatMap((v) => (v.submit ? [v.submit.t] : [])));
 
   const today = dayStart(now);
-  const from = Math.max(spanStart(input.span, now), dayStart(first ?? now));
+  const from = Math.max(since, dayStart(first ?? now));
   // 기록을 시작한 지 며칠 안 됐어도 한 주는 그린다
   const chartFrom = Math.min(from, today - 6 * DAY);
   const daily = Array.from({ length: Math.round((today - chartFrom) / DAY) + 1 }, (_, i) => ({ day: dayOf(chartFrom + i * DAY), visits: 0, submits: 0 }));
@@ -174,20 +207,21 @@ export function summarizeExam(
       visits: visits.length,
       starts: started.length,
       submits: submitted.length,
-      reviews: visits.filter((v) => v.review).length,
-      ends: visits.filter((v) => v.end).length,
+      // 제출 기록이 빠진 방문까지 세면 제출보다 많아질 수 있다
+      reviews: submitted.filter((v) => v.review).length,
+      ends: submitted.filter((v) => v.end).length,
     },
     left: left.length,
     open: started.length - submitted.length - left.length,
     late: submitted.filter((v) => v.submit!.late).length,
     score: scores(submitted),
     seconds: times(submitted),
-    kofi: visits.filter((v) => v.kofi).length,
+    kofi: submitted.filter((v) => v.kofi).length,
     mail: input.mails.reduce((sum, row) => sum + row.n, 0),
     zones: exam.zones.map((_, k) => ({
-      reached: started.filter((v) => v.submit || reach(v) >= k).length,
-      left: left.filter((v) => reach(v) === k).length,
-      seconds: median(started.map((v) => zoneSeconds(v, k)).filter((x) => x !== null)),
+      reached: started.filter((v) => v.submit || v.zone >= k).length,
+      left: left.filter((v) => v.zone === k).length,
+      seconds: median(started.map((v) => zoneSeconds(exam, v, k)).filter((x) => x !== null)),
     })),
     devices: DEVICES.map((device) => {
       const mine = started.filter((v) => v.device === device);
@@ -200,7 +234,7 @@ export function summarizeExam(
         seconds: times(mine),
       };
     }),
-    sources: tally(visits.map((v) => sourceName(v.from))).map(([name, n]) => ({ name, n })),
+    sources: tally(visits.map((v) => (v.from === null ? "알 수 없음" : sourceName(v.from)))).map(([name, n]) => ({ name, n })),
     countries: tally(visits.map((v) => v.country)).map(([code, n]) => ({ code, n })),
     attempts: started.slice(0, ATTEMPTS_MAX).map((v) => ({
       at: v.at,
@@ -209,7 +243,7 @@ export function summarizeExam(
       state: stateOf(v),
       score: v.submit?.score ?? null,
       seconds: v.submit?.t ?? v.leftAfter,
-      zone: reach(v),
+      zone: v.submit ? exam.zones.length - 1 : v.zone,
     })),
   };
 }
@@ -218,11 +252,12 @@ export async function readExamActivity(db: ExamDb, exam: PublicExam, span: ExamS
   const since = spanStart(span, now);
   const all = async <T>(sql: string, ...values: unknown[]) => (await db.prepare(sql).bind(...values).all<T>()).results;
   const [events, mails, first] = await Promise.all([
+    // 들어온 기록(visit)이 빠진 방문도 찾는다.
     // 직접 쓴 답은 길고 여기서 쓰지 않으니 빼고 읽는다
     all<ExamEvent>(
-      `SELECT visit, n, at, kind, CASE kind WHEN 'submit' THEN json_remove(data, '$.wrote') ELSE data END AS data
+      `SELECT visit, n, at, kind, CASE WHEN kind = 'submit' AND json_valid(data) THEN json_remove(data, '$.wrote') WHEN kind = 'submit' THEN '' ELSE data END AS data
        FROM events
-       WHERE visit IN (SELECT visit FROM events WHERE exam = ?1 AND kind = 'visit' AND at >= ?2) AND kind <> 'self'
+       WHERE visit IN (SELECT visit FROM events WHERE exam = ?1 AND kind IN ('visit', 'start', 'page', 'submit') AND at >= ?2) AND kind <> 'self'
        ORDER BY visit, n`,
       exam.exam,
       since,
@@ -237,7 +272,7 @@ export function createExamActivityRoutes(deps: { db: ExamDb | null; now: () => D
   const app = new Hono();
 
   app.get("/:id", async (c) => {
-    const exam = PUBLIC_EXAMS[c.req.param("id")];
+    const exam = publicExam(c.req.param("id"));
     if (!exam) return c.json({ error: "not_found" }, 404);
     const span = c.req.query("span") ?? "30";
     if (span !== "7" && span !== "30" && span !== "all") return c.json({ error: "bad_span" }, 400);

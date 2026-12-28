@@ -1,6 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { expect, it } from "vitest";
+// @ts-expect-error 공개 시험 앱의 코드는 타입이 없는 JS다
+import { clean } from "../../exam/server/event.js";
 import { PUBLIC_EXAMS } from "../content/public-exams.ts";
 import { createTestAccounts } from "./accounts/test-kit.ts";
 import { createAssetsInventoryAudio } from "./content/runtime.ts";
@@ -13,22 +15,24 @@ const NOW = kst("2026-12-28T12:00:00");
 /** 공개 시험의 실제 표(apps/exam/migrations)를 메모리에 만든다 */
 function openDb() {
   const sqlite = new DatabaseSync(":memory:");
-  for (const file of ["0001_events", "0002_mail_turns"]) {
-    sqlite.exec(readFileSync(new URL(`../../exam/migrations/${file}.sql`, import.meta.url), "utf8"));
-  }
+  const folder = new URL("../../exam/migrations/", import.meta.url);
+  for (const file of readdirSync(folder).sort()) sqlite.exec(readFileSync(new URL(file, folder), "utf8"));
   const db: ExamDb = {
     prepare: (sql) => ({
       bind: (...values) => ({ all: async <T>() => ({ results: sqlite.prepare(sql).all(...(values as SQLInputValue[])) as T[] }) }),
     }),
   };
   let visits = 0;
-  /** steps: [들어온 뒤 초, 종류, 값] */
+  /** steps: [들어온 뒤 초, 종류, 값]. 실제로 저장할 때와 같은 검사(event.js)를 거친다. */
   const visit = (at: string, seen: object, steps: [number, string, object?][] = [], id = "jcj-2") => {
-    const key = String(++visits);
+    const key = String(++visits).padStart(32, "0");
     const add = sqlite.prepare("INSERT INTO events VALUES (?, ?, ?, ?, ?, ?)");
-    [[0, "visit", { device: "phone", from: "", country: "KR", ...seen }] as const, ...steps].forEach(([sec, kind, data], n) =>
-      add.run(key, n, kst(at) + sec * 1000, id, kind, JSON.stringify(data ?? {})),
-    );
+    [[0, "visit", { device: "phone", from: "", country: "KR", ...seen }] as const, ...steps].forEach(([sec, kind, data], n) => {
+      const event = clean({ visit: key, n, exam: id, kind, data }, (data as { country?: string } | undefined)?.country);
+      expect(event, `${kind} 기록의 모양이 바뀌었다`).not.toBeNull();
+      add.run(event.visit, event.n, kst(at) + sec * 1000, event.exam, event.kind, event.data);
+    });
+    return key;
   };
   return { db, visit, sqlite };
 }
@@ -49,7 +53,7 @@ it("counts each step and finds where people stopped", async () => {
   expect([view.left, view.open, view.late, view.kofi, view.score, view.seconds]).toEqual([2, 0, 0, 1, 20, 460]);
   expect(view.zones.map((zone) => zone.reached)).toEqual([3, 2, 1, 1, 1, 1, 1]);
   expect(view.zones.map((zone) => zone.left)).toEqual([1, 1, 0, 0, 0, 0, 0]);
-  expect(view.zones.map((zone) => zone.seconds)).toEqual([120, 70, null, null, null, null, 270]);
+  expect(view.zones.map((zone) => zone.seconds)).toEqual([120, null, null, null, null, null, 270]);
   expect(view.sources).toEqual([{ name: "스레드", n: 2 }, { name: "바로 들어옴", n: 1 }, { name: "example.com", n: 1 }]);
   expect(view.countries[0]).toEqual({ code: "ID", n: 2 });
   expect(view.devices.map((row) => [row.device, row.visits, row.starts, row.submits])).toEqual([["phone", 3, 2, 1], ["pc", 0, 0, 0], ["tablet", 1, 1, 0]]);
@@ -93,6 +97,56 @@ it("tells people still taking the exam from people who left, and keeps the first
   expect([view.open, view.left, view.score]).toEqual([2, 1, 40]);
 });
 
+it("follows people who look ahead and come back", async () => {
+  const { db, visit } = openDb();
+  const peek: [number, string, object?][] = [[0, "start"], [0, "page", { no: 1 }], [5, "page", { no: 22 }], [240, "page", { no: 5 }]];
+  visit("2026-12-28T09:00:00", {}, [...peek, [500, "page", { no: 9 }], [700, "page", { no: 13 }], [900, "page", { no: 17 }], [1100, "page", { no: 19 }], [1500, "submit", submit({ t: 1500 })]]);
+  visit("2026-12-28T08:00:00", {}, [...peek, [300, "leave", { no: 5, t: 300, done: 3 }]]);
+  // 앞쪽으로 돌아간 것은 나갈 때의 문항 번호로만 알 수 있다
+  visit("2026-12-28T07:00:00", {}, [[0, "start"], [0, "page", { no: 1 }], [60, "page", { no: 5 }], [90, "leave", { no: 1, t: 90, done: 0 }]]);
+  const view = await read(db);
+  expect(view.zones.map((zone) => zone.seconds)).toEqual([60, 260, 200, 200, 200, null, null]);
+  expect(view.zones.map((zone) => zone.left)).toEqual([1, 1, 0, 0, 0, 0, 0]);
+  expect(view.zones.map((zone) => zone.reached)).toEqual([3, 2, 1, 1, 1, 1, 1]);
+});
+
+it("does not count the time after the limit when a paper is handed in late", async () => {
+  const { db, visit } = openDb();
+  visit("2026-12-28T06:00:00", {}, [[0, "start"], [1200, "page", { no: 22 }], [10800, "submit", submit({ late: 1, t: 3600 })]]);
+  const view = await read(db);
+  expect([view.zones[6]!.seconds, view.seconds, view.late]).toEqual([2400, 3600, 1]);
+});
+
+it("still counts a visit when one of its records is lost", async () => {
+  const { db, visit, sqlite } = openDb();
+  const steps: [number, string, object?][] = [[5, "start"], [5, "page", { no: 1 }]];
+  const lose = (key: string, kind: string) => sqlite.prepare("DELETE FROM events WHERE visit = ? AND kind = ?").run(key, kind);
+  lose(visit("2026-12-28T08:00:00", {}, [...steps, [900, "submit", submit()]]), "visit");
+  lose(visit("2026-12-28T07:00:00", {}, [...steps, [65, "leave", { no: 1, t: 60, done: 0 }]]), "start");
+  lose(visit("2026-12-28T06:00:00", {}, [...steps, [900, "submit", submit()], [950, "review"], [960, "end"], [970, "kofi"]]), "submit");
+  // 기간이 시작되기 전에 들어와 기간 안까지 이어진 방문
+  visit("2026-12-21T23:59:50", {}, [[20, "start"], [20, "page", { no: 1 }]]);
+  const view = await read(db, "7");
+  expect(view.steps).toEqual({ visits: 3, starts: 3, submits: 1, reviews: 0, ends: 0 });
+  expect([view.left, view.kofi, view.attempts[0]!.device, view.attempts[1]!.seconds]).toEqual([2, 0, null, 60]);
+  expect(view.sources).toEqual([{ name: "바로 들어옴", n: 2 }, { name: "알 수 없음", n: 1 }]);
+});
+
+it("skips broken records and impossible scores instead of failing", async () => {
+  const { db, visit, sqlite } = openDb();
+  visit("2026-12-28T08:00:00", {}, [[5, "start"], [5, "page", { no: 1 }], [900, "submit", submit({ score: 100 })]]);
+  const broken = visit("2026-12-28T07:00:00", {}, [[5, "start"], [5, "page", { no: 1 }], [900, "submit", submit()]]);
+  sqlite.prepare("UPDATE events SET data = '{bad' WHERE visit = ?").run(broken);
+  const view = await read(db);
+  expect([view.steps.visits, view.steps.starts, view.steps.submits, view.score]).toEqual([2, 2, 0, null]);
+});
+
+it("matches the exam id and time limit in the exam app", () => {
+  const source = (file: string) => readFileSync(new URL(`../../exam/src/${file}`, import.meta.url), "utf8");
+  expect(source("log.js")).toContain(`const EXAM = '${exam.exam}';`);
+  expect(source("Exam.jsx")).toContain(`const LIMIT = ${exam.minutes * 60};`);
+});
+
 it("answers with zeros before the first record", async () => {
   const view = await read(openDb().db);
   expect([view.since, view.steps.visits, view.score, view.attempts.length, view.daily.length]).toEqual([null, 0, null, 0, 7]);
@@ -108,6 +162,6 @@ it("needs a teacher login and a connected database", async () => {
   const ok = await kit.teacher.request(`${path}?span=all`);
   expect(((await ok.json()) as { steps: { visits: number } }).steps.visits).toBe(1);
   expect((await kit.teacher.request(`${path}?span=9`)).status).toBe(400);
-  expect((await kit.teacher.request("/api/teacher/exam-activity/jcj-test-03")).status).toBe(404);
+  for (const id of ["jcj-test-03", "constructor", "toString", "__proto__"]) expect((await kit.teacher.request(`/api/teacher/exam-activity/${id}`)).status).toBe(404);
   expect((await (await createTestAccounts({ audio })).teacher.request(path)).status).toBe(503);
 });
