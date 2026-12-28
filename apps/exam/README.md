@@ -10,7 +10,7 @@
 `private/`는 커밋하지 않는다. 원본은 해온 드라이브의 `학습자료/ㅈ,ㅊ,ㅉ/공개 시험 2`에 있다.
 
 - `exam.json` 문제, 정답, 해설, 대본
-- `clips/<묶음>-<조각>.wav` 묶음별 음성(24kHz 모노), `clips/check.wav` 소리 확인용
+- `clips/<묶음>-<조각>.wav` 묶음별 음성(24kHz 모노), `clips/intro.wav` 시험 시작 안내, `clips/check.wav` 소리 확인용
 - `audio/` 위 음성으로 만든 m4a
 
 배포한 사이트에서는 누구나 이 내용을 볼 수 있다.
@@ -25,7 +25,7 @@
 
 ## 듣기
 
-쉬는 시간까지 이어 붙인 음성 하나(`track.m4a`)를 끝까지 튼다. 순서와 길이는 `src/timeline.js` 한 곳에 있고, 음성을 만들 때와 화면 안내가 같은 표를 쓴다. 남은 시간은 실제 시각으로 잰다.
+시작 안내와 쉬는 시간까지 이어 붙인 음성 하나(`track.m4a`)를 끝까지 튼다. 순서와 길이는 `src/timeline.js` 한 곳에 있고, 음성을 만들 때와 화면 안내가 같은 표를 쓴다. 남은 시간은 실제 시각으로 잰다.
 
 ## 활동 기록
 
@@ -40,6 +40,8 @@
 - 표를 바꿀 때는 `migrations/`에 파일을 더하고, 내 PC는 `npx wrangler d1 migrations apply haeon-exam --local`, 운영은 `--remote`로 적용한 뒤 배포한다.
 
 ## 뉴스레터 신청
+
+신청 칸은 제출 직후 화면과 마치는 화면에 있고 상태를 함께 쓴다. 한쪽에서 신청하면 다른 쪽에서 다시 묻지 않는다.
 
 `/api/subscribe`(`functions/api/subscribe.js`)가 신청을 노션 표에 저장하고, 응답한 뒤 Hostinger Reach로 넘긴다. 발송과 수신 거부는 Reach가 맡는다.
 

@@ -1,10 +1,10 @@
-// 묶음별 음성(private/clips/<묶음>-<조각>.wav, 24kHz 모노)을 시간표대로 이어 붙여 private/audio/track.m4a를 만든다.
+// 시작 안내(private/clips/intro.wav)와 묶음별 음성(<묶음>-<조각>.wav, 24kHz 모노)을 시간표대로 이어 붙여 private/audio/track.m4a를 만든다.
 // 조각 길이는 실제 파일 길이로 exam.json에 다시 적는다. Windows 내장 인코더를 쓴다.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { timeline } from '../src/timeline.js';
+import { LEAD, TAIL, timeline } from '../src/timeline.js';
 
 const dir = resolve(fileURLToPath(new URL('../private', import.meta.url))), RATE = 24000;
 const exam = JSON.parse(readFileSync(join(dir, 'exam.json'), 'utf8'));
@@ -20,7 +20,9 @@ function pcm(file) {
 }
 const clips = exam.sets.map((s, i) => s.clips?.map((_, k) => pcm(join(dir, 'clips', `${i + 1}-${k + 1}.wav`))));
 exam.sets.forEach((s, i) => { if (s.clips) s.clips = clips[i].map((b) => b.length / 2 / RATE); });
-const parts = timeline(exam.sets).map((s) => (s.kind === 'play' ? clips[s.i][s.k] : Buffer.alloc(Math.round(s.d * RATE) * 2)));
+const intro = pcm(join(dir, 'clips', 'intro.wav')), silence = (d) => Buffer.alloc(Math.round(d * RATE) * 2);
+exam.intro = intro.length / 2 / RATE;
+const parts = timeline(exam.sets, exam.intro).flatMap((s) => (s.kind === 'play' ? clips[s.i][s.k] : s.kind === 'intro' ? [silence(LEAD), intro, silence(TAIL)] : silence(s.d)));
 const data = Buffer.concat(parts), head = Buffer.alloc(44);
 head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
 head.writeUInt32LE(RATE, 24); head.writeUInt32LE(RATE * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(data.length, 40);

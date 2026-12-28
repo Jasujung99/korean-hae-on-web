@@ -1,11 +1,9 @@
-import { timeline } from './timeline.js';
-
 // 듣기 전체를 이어 붙인 음성 하나를 튼다. 응시 중에는 멈춤·되감기가 없고, 채점 뒤에는 묶음별로 다시 듣는다.
 export class Track {
   replaying = -1;
   running = false;
-  constructor(url, sets, changed) {
-    this.url = url; this.steps = timeline(sets); this.changed = changed;
+  constructor(url, steps, changed) {
+    this.url = url; this.steps = steps; this.changed = changed;
     const el = (this.el = new Audio());
     el.onplay = el.onpause = changed;
     el.onended = () => { this.running = false; this.done = true; changed(); };

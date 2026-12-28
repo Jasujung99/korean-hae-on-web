@@ -506,7 +506,7 @@ function SideWindow({ name, span, onClose, children }: { name: string; span: str
 }
 
 function Sheet({ exam, view, open }: { exam: PublicExam; view: ExamActivityView; open: (key: WindowKey) => void }) {
-  const { submits, ends } = view.steps;
+  const { submits } = view.steps;
   const [time, timeUnit] = longParts(view.seconds);
   const more = (key: WindowKey, text: string) => (
     <button type="button" className="ea-more" onClick={() => open(key)}>
@@ -529,10 +529,10 @@ function Sheet({ exam, view, open }: { exam: PublicExam; view: ExamActivityView;
               <Big name="보통 걸린 시간" value={time} unit={timeUnit} note={`${exam.minutes}분 가운데`} />
             </div>
           </Section>
-          <Section title="마무리 화면에서">
+          <Section title="이메일과 후원">
             <div className="ea-pair">
-              <Big name="이메일 신청" value={view.mail} unit="회" note={`마무리 화면 ${ends}회 가운데`} />
-              <Big name="후원 버튼" value={view.kofi} unit="회" note={`마무리 화면 ${ends}회 가운데`} />
+              <Big name="이메일 신청" value={view.mail} unit="회" note={`답안지 제출 ${submits}회 가운데`} />
+              <Big name="후원 버튼" value={view.kofi} unit="회" note={`답안지 제출 ${submits}회 가운데`} />
             </div>
           </Section>
         </div>

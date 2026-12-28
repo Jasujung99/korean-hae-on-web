@@ -1,7 +1,8 @@
 import { Component } from 'preact';
 import { typed } from './answers.js';
 import { arrival, log } from './log.js';
-import { castAt } from './timeline.js';
+import { BLANK } from './Mail.jsx';
+import { castAt, timeline } from './timeline.js';
 import { Track } from './track.js';
 import { View } from './View.jsx';
 
@@ -13,8 +14,8 @@ const toTop = () => { document.scrollingElement.scrollTop = 0; };
 // 문제·정답·음성은 저장소에 없다. exam.json과 audio/는 배포할 때만 들어간다(README 참고).
 export class Exam extends Component {
   T = this.props.sets;
-  state = { ...FRESH, mode: 'cover', who: '', en: false, sound: false, heard: false, audio: 'loading', size: sizeOf(document.documentElement.clientWidth) };
-  track = new Track('/audio/track.m4a', this.T, () => this.forceUpdate());
+  state = { ...FRESH, form: BLANK, mode: 'cover', who: '', en: false, sound: false, heard: false, audio: 'loading', size: sizeOf(document.documentElement.clientWidth) };
+  track = new Track('/audio/track.m4a', timeline(this.T, this.props.intro), () => this.forceUpdate());
 
   componentDidMount() {
     this.loadAudio();
@@ -37,6 +38,7 @@ export class Exam extends Component {
     window.removeEventListener('beforeunload', this.guard);
     window.removeEventListener('pagehide', this.leave);
   }
+  setForm = (x) => this.setState((s) => ({ form: { ...s.form, ...x } }));
   render() { return <View v={this.view()} />; }
 
   loadAudio() {
@@ -146,7 +148,7 @@ export class Exam extends Component {
     };
     const wrongNos = graded ? ALL.filter((q) => q.f !== 'write' && !this.isRight(q, ans[q.no])).map((q) => q.no) : [];
 
-    const c = castAt(T, this.track.time), castNo = c.i < 0 ? 0 : T[c.i].q[0].no;
+    const c = castAt(this.track.steps, this.track.time), castNo = c.i < 0 ? 0 : T[c.i].q[0].no;
     const auto = graded ? pageOf(wrongNos[0] ?? 1) : pageOf(castNo || 8);
     const at = st.at, page = at ? pageOf(at) : auto;
     const flip = (n) => { this.setState({ at: c.i >= 0 && isExam && n === auto ? 0 : pageNos[n][0] }); toTop(); };
@@ -255,11 +257,11 @@ export class Exam extends Component {
     const rest = pages.length - 1 - page;
 
     const L = phone
-      ? { coverPad: '16px 16px 28px', coverGap: '28px', bookMax: 'none', bookH: '500px', bookPad: '28px', leafW: '168px', leafH: '182px', logoW: '54px', reportH: '0', reportPad: '20px 22px', reportLeafW: '112px', reportLeafH: '121px', reportTitle: '26px/36px', reportGap: '16px', totalFont: '76px/76px', endOrder: 0, endMain: '12px 16px 28px', endGap: '12px', endStack: '12px', endH: '0', endPad: '16px 22px 18px', endLeafW: '80px', endLeafH: '87px', endLogoW: '46px', endTitleGap: '8px', endFont: '28px/38px', endScoreDir: 'row', endScoreGap: '6px', endScoreFont: '50px/54px', mailPad: '20px 20px 22px', mailTitle: '21px/31px', mailFormGap: '12px', mailNoteOrder: 1, mailBtn: '1 1 100%', mailBtnGap: '10px', supportPad: '20px 20px 22px', supportTitle: '19px/30px', supportSelf: 'stretch', supportBtn: '14px', titleFont: '36px/48px', startPos: 'sticky', startPad: '10px 0', startFlex: '1 1 100%',
+      ? { coverPad: '16px 16px 28px', coverGap: '28px', bookMax: 'none', bookH: '500px', bookPad: '28px', leafW: '168px', leafH: '182px', logoW: '54px', reportH: '0', reportPad: '20px 22px', reportLeafW: '112px', reportLeafH: '121px', reportTitle: '26px/36px', reportGap: '16px', reportMain: '16px 16px 28px', reportCols: '20px', reportBtn: '1 1 auto', slipPad: '20px 20px 22px', slipText: '100%', slipForm: '100%', slipTitle: '21px/31px', slipIcon: 2, slipGap: '12px', tipAlign: 'center', totalFont: '76px/76px', endOrder: 0, endMain: '12px 16px 28px', endGap: '12px', endStack: '12px', endH: '0', endPad: '16px 22px 18px', endLeafW: '80px', endLeafH: '87px', endLogoW: '46px', endTitleGap: '8px', endFont: '28px/38px', endScoreDir: 'row', endScoreGap: '6px', endScoreFont: '50px/54px', mailPad: '20px 20px 22px', mailTitle: '21px/31px', mailFormGap: '12px', mailNoteOrder: 1, mailBtn: '1 1 100%', mailBtnGap: '10px', supportPad: '20px 20px 22px', supportTitle: '19px/30px', supportSelf: 'stretch', supportBtn: '14px', titleFont: '36px/48px', startPos: 'sticky', startPad: '10px 0', startFlex: '1 1 100%',
           barPad: '8px 14px', barGap: '4px 12px', nameFont: '15px/24px', castOrder: 3, castFlex: '1 1 100%', castH: '36px', timeOrder: 2, dial: 26,
           deskPad: '14px 12px 24px', deskGap: '16px', sheetFlex: '1 1 100%', sheetPad: '14px 18px 46px', sheetTag: '', cols: 'minmax(0, 1fr)', maxW: '720px', sheetH: '0', choiceH: '44px', matchCols: 'minmax(0, 1fr)', pairW: '52px', blankH: '40px',
           asidePos: score.show ? 'static' : 'absolute', asideOrder: 1, asideFlex: '1 1 100%', askAlign: 'center', askPad: '16px' }
-      : { coverPad: '48px 40px', coverGap: '64px', bookMax: '440px', bookH: '620px', bookPad: '40px', leafW: '240px', leafH: '260px', logoW: '64px', reportH: '560px', reportPad: '40px', reportLeafW: '240px', reportLeafH: '260px', reportTitle: '44px/58px', reportGap: '20px', totalFont: '104px/104px', endOrder: 2, endMain: '32px 40px 40px', endGap: '64px', endStack: '20px', endH: '668px', endPad: '40px 40px 32px', endLeafW: '180px', endLeafH: '195px', endLogoW: '64px', endTitleGap: '72px', endFont: '40px/54px', endScoreDir: 'column', endScoreGap: '0', endScoreFont: '60px/68px', mailPad: '28px 32px', mailTitle: '26px/36px', mailFormGap: '16px', mailNoteOrder: 3, mailBtn: '0 0 auto', mailBtnGap: '0', supportPad: '24px 32px', supportTitle: '20px/30px', supportSelf: 'flex-start', supportBtn: '30px', titleFont: '44px/58px', startPos: 'static', startPad: '0', startFlex: '0 0 auto',
+      : { coverPad: '48px 40px', coverGap: '64px', bookMax: '440px', bookH: '620px', bookPad: '40px', leafW: '240px', leafH: '260px', logoW: '64px', reportH: '0', reportPad: '40px', reportLeafW: '240px', reportLeafH: '260px', reportTitle: '44px/58px', reportGap: '14px', reportMain: '32px 40px 28px', reportCols: '20px 64px', reportBtn: '0 0 auto', slipPad: '24px 32px', slipText: '300px', slipForm: '500px', slipTitle: '22px/32px', slipIcon: 0, slipGap: '20px', tipAlign: 'space-between', totalFont: '88px/88px', endOrder: 2, endMain: '32px 40px 40px', endGap: '64px', endStack: '20px', endH: '668px', endPad: '40px 40px 32px', endLeafW: '180px', endLeafH: '195px', endLogoW: '64px', endTitleGap: '72px', endFont: '40px/54px', endScoreDir: 'column', endScoreGap: '0', endScoreFont: '60px/68px', mailPad: '28px 32px', mailTitle: '26px/36px', mailFormGap: '16px', mailNoteOrder: 3, mailBtn: '0 0 auto', mailBtnGap: '0', supportPad: '24px 32px', supportTitle: '20px/30px', supportSelf: 'flex-start', supportBtn: '30px', titleFont: '44px/58px', startPos: 'static', startPad: '0', startFlex: '0 0 auto',
           barPad: '10px 24px', barGap: '8px 32px', nameFont: '16px/24px', castOrder: 2, castFlex: '1 1 320px', castH: '48px', timeOrder: 3, dial: 38,
           deskPad: '24px 24px 44px', deskGap: '32px', sheetFlex: '1 1 560px', sheetPad: '24px 36px 14px', sheetTag: 'ㅈ·ㅊ·ㅉ 듣기 시험 2', cols: two ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', maxW: '1360px', sheetH: '820px', choiceH: '34px', matchCols: 'repeat(2, minmax(0, 1fr))', pairW: '34px', blankH: '30px',
           asidePos: graded ? 'static' : 'sticky', asideOrder: 3, asideFlex: '0 0 300px', askAlign: 'flex-start', askPad: '200px 24px 24px' };
@@ -272,7 +274,7 @@ export class Exam extends Component {
       selfLeft, selfLeftText: '쓰기 ' + (waiting.length === 2 ? '21번과 25번' : waiting[0] + '번') + ' 채점이 남아 있어요.', selfKindText: '쓰기 ' + (waiting.length === 2 ? '21번과 25번' : waiting[0] + '번') + '은 직접 채점하는 문항이에요.', goSelf: () => go(waiting[0]),
       totalName: selfLeft ? '직접 채점 전 점수' : '최종 점수', endParts: '듣기 ' + hear + ' · 읽기·쓰기 ' + read + (selfs.length ? ' · 직접 채점 ' + self : ''),
       againTitle: wrongNos.length ? '다시 볼 문항' : self === 8 ? '모든 문항을 맞혔어요.' : '쓰기 외 모든 문항을 맞혔어요.',
-      toReview: () => this.show('result', wrongNos[0] ?? 1), finish: () => this.show('end'), kofi: KOFI, toKofi: () => log('kofi'),
+      toReview: () => this.show('result', wrongNos[0] ?? 1), finish: () => this.show('end'), form: st.form, setForm: this.setForm, kofi: KOFI, toKofi: () => log('kofi'),
       setRoot: this.setRoot,
       who, typeWho: (e) => this.setState({ who: e.target.value }),
       sound: st.sound, soundBg: st.sound ? '#eeefde' : '#fefcf3', soundLabel: st.sound ? '재생 멈추기' : '오디오 확인', soundText: st.heard ? '음성이 또렷하게 들리면 오디오 확인이 완료됐어요.' : '스피커나 이어폰을 준비한 후 아래 버튼을 눌러 주세요.', toggleSound: this.toggleSound,
