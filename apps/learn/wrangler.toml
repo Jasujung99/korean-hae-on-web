@@ -19,3 +19,9 @@ LISTEN_ORIGIN = "https://listen.haeonkorean.com"
 [[r2_buckets]]
 binding = "AUDIO"
 bucket_name = "haeon-sori-audio"
+
+# 공개 시험(apps/exam)의 활동 기록. 교사 화면에서 읽기만 한다. 표는 apps/exam/migrations에서 바꾼다.
+[[d1_databases]]
+binding = "EXAM_DB"
+database_name = "haeon-exam"
+database_id = "1513c5a9-fa43-461d-9969-0f514bed34d6"

@@ -1,5 +1,6 @@
 // 시험 도구: 메모리 저장소로 학습 앱을 띄우고, 교사 로그인·학습자 연결을 실제 API로 거친다.
 import { createLearnApp } from "../app.ts";
+import type { ExamDb } from "../exam-activity.ts";
 import { createMemoryListenInviteRepo } from "../listen-invites.ts";
 import type { LearnConfig } from "../config.ts";
 import type { PreviewAudio } from "../preview/audio.ts";
@@ -19,7 +20,7 @@ export function cookieFrom(response: Response, name: string): string | null {
   return match && match[1] ? match[1] : null;
 }
 
-export async function createTestAccounts(options: { audio: PreviewAudio; now?: () => Date }) {
+export async function createTestAccounts(options: { audio: PreviewAudio; now?: () => Date; examDb?: ExamDb }) {
   const now = options.now ?? (() => new Date());
   const repo = createMemoryRepo({
     now,
@@ -46,6 +47,7 @@ export async function createTestAccounts(options: { audio: PreviewAudio; now?: (
     now,
     listenInvites: listen,
     listenOrigin: TEST_LISTEN_ORIGIN,
+    examDb: options.examDb ?? null,
   });
 
   const client = (cookie: string | null): TestApp => ({

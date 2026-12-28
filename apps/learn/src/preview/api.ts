@@ -1,5 +1,6 @@
 // 학습 API 호출. 같은 origin의 /api/* 만 부른다. 키나 외부 주소를 쓰지 않는다.
 // 학습자·교사 구분은 서버가 HttpOnly 쿠키로 한다. 화면은 쿠키를 읽거나 저장하지 않는다.
+import type { ExamActivityView, ExamSpan } from "../../server/exam-activity.ts";
 import type { ListenInviteIssued, ListenInvitesView } from "../../server/listen-invites.ts";
 import type { ListeningTestView, TestSummary } from "../../server/content/listening-tests.ts";
 import type { ListenQuota } from "../../server/listen-quota.ts";
@@ -166,6 +167,8 @@ export const teacherApi = {
   deleteLearner: (id: string) => sendJson<{ deleted: boolean }>("DELETE", `/api/teacher/learners/${encodeURIComponent(id)}`, {}),
   listeningTests: () => getJson<{ tests: TestSummary[] }>("/api/teacher/tests"),
   listeningTest: (id: string) => getJson<ListeningTestView>(`/api/teacher/tests/${encodeURIComponent(id)}`),
+  examActivity: (id: string, span: ExamSpan) =>
+    getJson<ExamActivityView>(`/api/teacher/exam-activity/${encodeURIComponent(id)}?span=${span}`),
   voices: () => getJson<VoicesView>("/api/teacher/voices"),
   chooseVoice: (voice: string) => postJson<VoicesView>("/api/teacher/voice-choice", { voice }),
   audioInventory: () => getJson<AudioInventoryView>("/api/teacher/audio-inventory"),

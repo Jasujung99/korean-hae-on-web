@@ -1,6 +1,7 @@
 // 시험 목록(/teach/test). 하나를 고르면 그 시험의 듣고 채점하기·시험지·정답·해설지로 간다.
 import { useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
+import { PUBLIC_EXAMS } from "../../../content/public-exams.ts";
 import type { TestSummary } from "../../../server/content/listening-tests.ts";
 import { teacherApi } from "../../preview/api";
 import { ScreenTitle } from "../../ui";
@@ -50,6 +51,11 @@ export function TestListScreen() {
                   <strong>{row.title}</strong>
                   <span className="tc-label">{describe(row)}</span>
                 </Link>
+                {PUBLIC_EXAMS[row.id] ? (
+                  <Link className="ea-pill" to={`/teach/test/${row.id}/activity`}>
+                    공개 시험 활동 보기
+                  </Link>
+                ) : null}
               </li>
             ))}
           </ul>

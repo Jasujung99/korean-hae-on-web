@@ -6,6 +6,7 @@
 //   학습 기록은 요청마다 DB에서 다시 읽는다. 제한은 isolate마다 따로 센다.
 import { supabaseTeacherAuth } from "../accounts/auth.ts";
 import { createSupabaseRepo } from "../accounts/supabase-repo.ts";
+import type { ExamDb } from "../exam-activity.ts";
 import { createSupabaseListenInviteRepo } from "../listen-invites.ts";
 import { createLearnApp } from "../app.ts";
 import { readLearnConfig } from "../config.ts";
@@ -27,6 +28,8 @@ export type CloudEnv = {
   ASSETS: AssetFetcher;
   /** 음원 R2 버킷(haeon-sori-audio) */
   AUDIO: R2Bucket;
+  /** 공개 시험 활동 기록 D1(haeon-exam). 교사 화면에서 읽기만 한다. */
+  EXAM_DB?: ExamDb;
   LEARN_APP_ORIGIN?: string;
   LEARN_INVITE_ORIGIN?: string;
   /** pages.dev 주소처럼 같은 앱을 가리키는 다른 주소(쉼표로 여러 개). 쓰기 요청 Origin 확인에만 쓴다. */
@@ -95,7 +98,7 @@ function extraOrigins(value: string | undefined): string[] {
 }
 
 function buildApp(env: CloudEnv): ReadyApp {
-  const { ASSETS: _assets, AUDIO: _audio, ...vars } = env;
+  const { ASSETS: _assets, AUDIO: _audio, EXAM_DB: examDb, ...vars } = env;
   const config = readLearnConfig({ ...vars, NODE_ENV: "production", LEARN_SCREEN_PREVIEW: "0" });
   config.devOrigins = extraOrigins(env.LEARN_EXTRA_ORIGINS);
   const db = config.accounts;
@@ -121,6 +124,7 @@ function buildApp(env: CloudEnv): ReadyApp {
       reloadEventCache: true,
       listenInvites: createSupabaseListenInviteRepo({ url: db.dbUrl, secretKey: db.secretKey }),
       listenOrigin: config.listenOrigin ?? null,
+      examDb: examDb ?? null,
     }),
     refreshAudio: async (current) => {
       slot.current = await audioSource(current.AUDIO, db.sessionSecret);

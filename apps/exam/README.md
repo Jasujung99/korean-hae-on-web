@@ -36,6 +36,7 @@
 - 직접 쓴 답은 제출한 답안지만 남는다. 중간에 나가면 남지 않는다. 표지에 적은 이름과 똑같은 말이 답 안에 있으면 ○○로 바꿔 보내지만(`src/answers.js`), 별명이나 연락처까지 걸러 내지는 못한다.
 - 받는 값은 `server/event.js`에서 정한다. 항목을 바꾸면 표지 아래 안내 문구도 함께 고친다.
 - 기록이 실패해도 시험은 그대로 이어진다.
+- 교사는 소리 앱의 시험 목록에서 이 기록을 본다(`apps/learn/server/exam-activity.ts`). 표나 값의 모양을 바꾸면 그쪽도 함께 고친다.
 - 표를 바꿀 때는 `migrations/`에 파일을 더하고, 내 PC는 `npx wrangler d1 migrations apply haeon-exam --local`, 운영은 `--remote`로 적용한 뒤 배포한다.
 
 ## 뉴스레터 신청
