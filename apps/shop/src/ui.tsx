@@ -23,12 +23,20 @@ export function Rows({ rows, className = "" }: { rows: ReadonlyArray<readonly [s
   );
 }
 
-export function Header() {
+/** 오른쪽 전환은 말, 가격, 결제, 규정을 한꺼번에 바꾼다. path는 /en을 뺀 주소. */
+export function Header({ path, english }: { path: string; english: boolean }) {
+  const { search } = window.location;
+  const ko = path === "/" ? "/?lang=ko" : path + (path === "/done" ? search : "");
+  const en = (path === "/" ? "/en" : `/en${path}`) + (path === "/done" ? search : "");
   return (
     <header className="sh-header">
       <div>
-        <a href="/" aria-label="해온 자료 첫 화면"><img src={logo} alt="해온 haeon" /></a>
-        <span className="sh-app">자료</span>
+        <a href={english ? "/en" : "/"} aria-label={english ? "haeon materials, home" : "해온 자료 첫 화면"}><img src={logo} alt="해온 haeon" /></a>
+        <span className="sh-app">{english ? "Materials" : "자료"}</span>
+        <nav className="sh-lang" aria-label={english ? "Language and currency" : "말과 가격"}>
+          <a href={ko} lang="ko" aria-current={english ? undefined : "true"}>한국어 · 원</a>
+          <a href={en} lang="en" aria-current={english ? "true" : undefined}>English · US$</a>
+        </nav>
       </div>
     </header>
   );

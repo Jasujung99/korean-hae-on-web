@@ -29,7 +29,11 @@ npm test
 | `SHOP_PORTONE_NICE_CHANNEL_KEY` (없어도 됨) | `portone_nice_channel_key.txt` | 테스트 채널(나이스정보통신 V2, iamport00m)의 채널 키. 있으면 결제사 선택 칸이 나온다 |
 | `SHOP_PORTONE_API_SECRET` | `portone_api_secret.txt` | V2 API Secret |
 
-결제는 **한국 카드**(포트원, 원)와 **해외 카드·PayPal**(패들, 달러) 두 갈래다. 화면은 접속한 나라의 가격 하나만 보여 준다(한국은 원, 그 밖이나 모르면 달러). 나라는 `/api/shop`이 Cloudflare의 `request.cf.country`로 정하고, 주문 화면의 링크로 다른 쪽을 고를 수 있다. 금액은 나라가 아니라 고른 결제 방법으로 서버가 정한다. 내 컴퓨터에서는 화면 위 "접속한 나라 (테스트용)" 단추로 바꿔 본다. 패들 시험용(sandbox)은 셋을 모두 줘야 해외 쪽이 나온다. PayPal은 패들 Checkout settings > Payment methods에서 켠다(원화 가격에는 나오지 않는다). 실제 판매용 키는 받지 않는다.
+결제는 **한국 카드**(포트원, 원)와 **해외 카드·PayPal**(패들, 달러) 두 갈래이고, 주소가 말·가격·결제·규정을 함께 정한다. `/`, `/checkout`, `/done`, `/terms`, `/refund`, `/privacy`는 한국어와 원, 앞에 `/en`을 붙인 주소는 영어와 달러다. 화면 위의 "한국어 · 원 / English · US$"로 바꾼다.
+
+해외에서 첫 화면(`/`)으로 들어오면 `functions/index.ts`가 `/en`으로 보낸다. 나라는 Cloudflare의 `request.cf.country`로 알고 저장하지 않으며, 모르면 해외로 본다. `/?lang=ko`이거나 가게 안에서 누른 링크면 한국어 화면에 둔다. 다른 주소는 나라와 상관없이 그대로 열린다. 이 함수는 배포한 곳에서만 돌아서, 내 컴퓨터에서는 `/en`을 직접 연다.
+
+영어 화면은 `src/en`, 영어 규정은 `src/content/en`에 있다. 달러 주문은 패들이 판매자(Merchant of Record)라서 환불 기한이 14일이고, 원화 주문은 7일이다. 한쪽 규정을 고치면 다른 쪽도 맞는지 본다. 패들 시험용(sandbox)은 셋을 모두 줘야 영어 주문이 열린다. PayPal은 패들 Checkout settings > Payment methods에서 켠다(원화 가격에는 나오지 않는다). 실제 판매용 키는 받지 않는다.
 
 | 환경 변수 | `SHOP_KEYS_DIR` 폴더의 파일 | 패들 시험용 화면 |
 |---|---|---|
@@ -50,7 +54,7 @@ SHOP_KEYS_DIR=<키 폴더> npm run build   # shop_business.json이 없으면 멈
 wrangler pages deploy --branch main     # apps/shop에서. wrangler는 apps/exam에 설치된 것을 쓴다
 ```
 
-- 저장소가 공개라서 사업자 정보(상호, 대표자, 등록번호, 신고번호, 주소, 전화, 이메일)는 코드에 적지 않는다. 키 폴더의 `shop_business.json`에서 읽어 배포본에 넣는다. 통신판매업 신고번호가 나오면 그 파일의 `mailOrder`를 고치고 다시 올린다.
+- 저장소가 공개라서 사업자 정보(상호, 대표자, 등록번호, 신고번호, 주소, 전화, 이메일)는 코드에 적지 않는다. 키 폴더의 `shop_business.json`에서 읽어 배포본에 넣는다. 영어 화면의 대표자와 주소는 `ownerEn`, `addressEn`이다. 통신판매업 신고번호가 나오면 그 파일의 `mailOrder`를 고치고 다시 올린다.
 - 상품 글은 `src/content/workbook.json`, 규정은 `src/content/*.html`. 규정의 시행일은 2027년 1월 4일로 적혀 있다(판매를 여는 날에 맞춰 고친다).
 - 상품 그림(`src/assets`)은 A4 PDF의 쪽을 그대로 쓰거나 잘라 만든 것이다. `p??` 여덟 장은 환불을 제한하는 근거인 미리보기라 빼지 않는다. 자른 조각은 `strokes-*` 5쪽, `word-*` 22쪽, `sound` 24쪽, `part-*` 3·14·24·28·31쪽이다. 워크북을 고치면 같은 쪽을 다시 자른다.
 - 결제를 여는 스위치는 `vite.config.ts`의 `__SHOP_OPEN__`. 서버(Worker)와 아래 할 일을 마친 뒤에만 바꾼다.
@@ -62,13 +66,13 @@ wrangler pages deploy --branch main     # apps/shop에서. wrangler는 apps/exam
 
 ## 결제를 열기 전에 할 것
 
-- 해외 판매: 이용약관의 "가격은 원화로 표시"에 달러 가격을 더하고, 개인정보처리방침의 결제사 목록에 Paddle을 넣기. 배포본이 나라를 알려면 서버(`/api/shop`)를 함께 올려야 한다. 해외 접속에서 달러가 나오는지 실제 주소에서 확인한다.
+- 해외 판매: 패들 계정 확인과 도메인 심사를 마치고, 해외 접속이 `/en`으로 가는지 실제 주소에서 확인한다.
 - 결제 알림 등록: 포트원 콘솔 [결제알림(Webhook) 관리]의 V2 테스트에 `https://<주소>/api/webhooks/portone`(버전 2024-04-25, JSON)을 넣고, 시크릿을 `SHOP_PORTONE_WEBHOOK_SECRET`(파일 `portone_webhook_secret.txt`)으로 준다. 포트원이 닿을 수 있는 공개 주소가 있어야 한다.
 - 환불: KG이니시스·나이스는 결제사 화면이 아니라 포트원 관리자콘솔에서 취소한다. 결제사 화면에서 취소하면 포트원에 반영되지 않아 자료가 막히지 않는다. 세 결제사 모두 전액 환불일 때만 자료를 막고, 일부 환불은 막지 않는다.
 - 패들 알림 등록: 패들 Events > Notifications > New destination에 `https://<주소>/api/webhooks/paddle`과 이벤트 `transaction.completed`·`adjustment.created`·`adjustment.updated`를 넣고, 시크릿(`pdl_ntfset_`)을 `SHOP_PADDLE_WEBHOOK_SECRET`(파일 `paddle_webhook_secret.txt`)으로 준다. 환불액 합계가 결제액에 닿으면 자료 받기를 막는다. 일부 환불은 막지 않는다.
 - 주문 확인 메일(계약 내용을 적은 메일은 법에서 요구한다)과 그 메일의 링크로 1년 동안 다시 받기. 화면과 규정에는 이미 이렇게 적혀 있다. 지금은 쿠키가 남아 있는 30일 동안 같은 브라우저에서만 받을 수 있다.
 - 결제하지 않은 주문의 이름·이메일·휴대폰 번호를 30일 뒤 지우기.
 - 파일을 처음 받은 때를 주문에 남기기(단순 변심 환불을 가르는 기준).
-- 통신판매업 신고번호, 확정한 결제사와 메일 업체를 개인정보처리방침에 맞추기.
+- 통신판매업 신고번호, 확정한 결제사를 개인정보처리방침에 맞추기. 주문 메일은 호스팅어로 보낸다고 적었으니, 바꾸면 두 말의 방침을 함께 고친다.
 - 파일: 공개 저장소의 `hangeul_worksheet_1.pdf`를 테스트로 쓴다. 팔 파일은 저장소에 넣지 않고 비공개 R2에 둔다.
 - 주문 요청 수 제한.

@@ -44,8 +44,6 @@ export function shopApiPlugin(): Plugin {
         paddleWebhookSecret: readPaddleWebhookSecret(process.env),
         readFile: async () => new Uint8Array(await readFile(TEST_FILE)),
         secureCookies: false,
-        // 내 컴퓨터에는 접속 나라가 없어서, 화면 위의 단추(src/App.tsx)로 고른 값을 쓴다.
-        countryOf: (request) => /(?:^|;\s*)dev_country=([A-Z]{2})/.exec(request.headers.get("cookie") ?? "")?.[1] ?? "KR",
       });
       const listener = getRequestListener(async (request) => {
         const url = new URL(request.url);
@@ -53,11 +51,6 @@ export function shopApiPlugin(): Plugin {
           const body = (await request.json()) as { paymentId: string; channelKey: string; amount: number; outcome: FakeOutcome };
           fake.settle(body.paymentId, body.channelKey, body.amount, body.outcome);
           return Response.json({ ok: true });
-        }
-        if (url.pathname === "/api/dev/country") {
-          const back = request.headers.get("referer");
-          const country = url.searchParams.get("to") === "US" ? "US" : "KR";
-          return new Response(null, { status: 302, headers: { Location: back ? new URL(back).pathname : "/", "Set-Cookie": `dev_country=${country}; Path=/; SameSite=Lax; HttpOnly` } });
         }
         return app.fetch(request);
       });

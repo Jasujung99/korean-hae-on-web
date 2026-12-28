@@ -20,10 +20,10 @@ const PAPER: Record<Paper, { size: string; use: string }> = {
   a4: { size: "210 × 297mm · PDF 4.6MB", use: "한국을 비롯한 대부분의 나라에서 쓰는 종이예요." },
   letter: { size: "8.5 × 11인치 · PDF 4.6MB", use: "미국과 캐나다에서 쓰는 종이예요." },
 };
-const day = (iso: string, years = 0) => {
+export const day = (iso: string, years = 0, language = "ko-KR") => {
   const date = new Date(iso);
   date.setFullYear(date.getFullYear() + years);
-  return date.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric" });
+  return date.toLocaleDateString(language, { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric" });
 };
 
 function Files({ order }: { order: OrderView }) {
@@ -59,14 +59,17 @@ function Files({ order }: { order: OrderView }) {
   );
 }
 
-export function Done({ id, message }: { id: string; message?: string }) {
+export type Finding = { order: OrderView | null; problem: unknown; checking: boolean; check: () => void };
+
+/** 결제됐는지 서버에 묻는다. problem은 묻지 못한 까닭(없으면 null). */
+export function useOrder(id: string, message?: string): Finding {
   const [order, setOrder] = useState<OrderView | null>(null);
-  const [problem, setProblem] = useState("");
+  const [problem, setProblem] = useState<unknown>(null);
   const [checking, setChecking] = useState(true);
 
   const check = useCallback(async () => {
     setChecking(true);
-    setProblem("");
+    setProblem(null);
     try {
       let found = await checkOrder(id);
       // 방금 결제한 것이 결제사 기록에 늦게 나올 수 있어 몇 번 더 물어본다.
@@ -76,20 +79,25 @@ export function Done({ id, message }: { id: string; message?: string }) {
       }
       setOrder(found);
     } catch (error) {
-      setProblem(error instanceof ApiError && error.code === "no_order" ? "no_order" : noticeOf(error, "결제를 확인하지 못했어요. 다시 확인해 주세요."));
+      setProblem(error);
     } finally {
       setChecking(false);
     }
   }, [id, message]);
   useEffect(() => void check(), [check]);
+  return { order, problem, checking, check };
+}
+export const isMissing = (problem: unknown) => problem instanceof ApiError && problem.code === "no_order";
 
+export function Done({ id, message }: { id: string; message?: string }) {
+  const { order, problem, checking, check } = useOrder(id, message);
   const back = <a className="sh-btn is-quiet" href="/">상품으로 돌아가기</a>;
   const again = <button type="button" className="sh-btn" onClick={check}>다시 확인하기</button>;
   const number = <p className="sh-number">주문 번호 {id}</p>;
 
   if (checking) return <Message title="결제를 확인하고 있어요." />;
-  if (problem === "no_order") return <Message title="이 브라우저에서 주문을 찾지 못했어요."><p>결제한 기기와 브라우저에서 열어 주세요.</p>{back}</Message>;
-  if (problem) return <Message title="결제를 확인하지 못했어요."><p>{problem}</p>{number}{again}</Message>;
+  if (isMissing(problem)) return <Message title="이 브라우저에서 주문을 찾지 못했어요."><p>결제한 기기와 브라우저에서 열어 주세요.</p>{back}</Message>;
+  if (problem) return <Message title="결제를 확인하지 못했어요."><p>{noticeOf(problem, "결제를 확인하지 못했어요. 다시 확인해 주세요.")}</p>{number}{again}</Message>;
   switch (order?.status) {
     case "paid":
       return <Files order={order} />;

@@ -47,9 +47,9 @@ export async function openPaddleWindow(pay: Extract<PayRequest, { kind: "paddle"
     onEvent = (event) => {
       if (event.name === "checkout.loaded") loaded = true;
       if (event.name === "checkout.completed") finish({ kind: "done" });
-      if (event.name === "checkout.closed") finish({ kind: "done", message: "결제창을 닫았어요." });
+      if (event.name === "checkout.closed") finish({ kind: "done", message: "You closed the payment window." });
       // 창이 열린 뒤의 오류(이메일을 비움 등)는 창 안에서 고칠 수 있으므로 닫지 않는다.
-      if (event.name === "checkout.error" && !loaded) finish({ kind: "done", message: "패들 결제창에서 오류가 났어요." });
+      if (event.name === "checkout.error" && !loaded) finish({ kind: "done", message: "The payment window couldn’t open." });
     };
     paddle.Checkout.open({ transactionId: pay.transactionId });
   });

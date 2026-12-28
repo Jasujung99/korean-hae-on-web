@@ -298,13 +298,9 @@ describe("앱 경계", () => {
   });
 });
 
-describe("접속한 나라", () => {
-  it.each([["KR", "korea"], ["ID", "abroad"], ["T1", "abroad"], [null, "abroad"], [undefined, "abroad"]])("%s → %s", async (country, place) => {
-    const request = Object.assign(new Request(`${ORIGIN}/api/shop`, { headers: { "cf-ipcountry": "KR" } }), { cf: { country } });
-    expect(await (await setup().app.fetch(request)).json()).toMatchObject({ place });
-  });
-  it("나라와 상관없이 금액은 고른 결제사로 정한다", async () => {
-    expect((await setup().order({ ...good, place: "abroad", currency: "USD" })).order).toMatchObject({ amount: 11900, currency: "KRW" });
+describe("금액", () => {
+  it("화면이 보낸 통화와 상관없이 고른 결제사로 정한다", async () => {
+    expect((await setup().order({ ...good, currency: "USD" })).order).toMatchObject({ amount: 11900, currency: "KRW" });
   });
 });
 

@@ -37,8 +37,6 @@ export type ShopDeps = {
   /** 상품의 파일. 없으면 null */
   readFile: (productId: string, paper: Paper) => Promise<Uint8Array | null>;
   secureCookies: boolean;
-  /** 접속한 나라(두 글자). 주지 않으면 Cloudflare가 알려 준 값을 쓴다. */
-  countryOf?: (request: Request) => string | null | undefined;
   now?: () => Date;
   log?: (message: string) => void;
 };
@@ -57,13 +55,9 @@ export function newOrderId(now: Date): string {
 
 const view = (order: Order): OrderView => ({ id: order.id, productId: order.productId, name: order.name, amount: order.amount, currency: order.currency, status: order.status, createdAt: order.createdAt.toISOString() });
 
-/** Cloudflare가 요청에 붙이는 값이라 방문자가 바꿀 수 없다. https://developers.cloudflare.com/workers/runtime-apis/request/ */
-const cloudflareCountry = (request: Request) => (request as Request & { cf?: { country?: string | null } }).cf?.country;
-
 export function createShopApp(deps: ShopDeps) {
   const now = deps.now ?? (() => new Date());
   const log = deps.log ?? ((message: string) => console.warn(`[shop] ${message}`));
-  const countryOf = deps.countryOf ?? cloudflareCountry;
   const cookieName = deps.secureCookies ? "__Host-shop_buyer" : "shop_buyer";
   const app = new Hono();
 
@@ -104,7 +98,7 @@ export function createShopApp(deps: ShopDeps) {
     return order && order.ownerHash === hash(owner) ? order : null;
   }
 
-  app.get("/api/shop", (c) => c.json({ mode: deps.mode, products, channels: deps.channels.map(({ id, name, blockedCards, kind }) => ({ id, name, blockedCards, kind })), place: countryOf(c.req.raw) === "KR" ? "korea" : "abroad" } satisfies ShopView));
+  app.get("/api/shop", (c) => c.json({ mode: deps.mode, products, channels: deps.channels.map(({ id, name, blockedCards, kind }) => ({ id, name, blockedCards, kind })) } satisfies ShopView));
 
   app.post("/api/orders", async (c) => {
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;

@@ -1,79 +1,84 @@
 import { useCallback, useEffect, useState } from "react";
-import { firstChannel, type PayMode, type Place, type ShopView } from "../shared/api.ts";
+import type { PayMode, ShopView } from "../shared/api.ts";
 import { products } from "../shared/products.ts";
 import { getShop } from "./api.ts";
 import { Checkout } from "./Checkout.tsx";
 import { Doc, docs, type DocPath } from "./Doc.tsx";
 import { Done, Message } from "./Done.tsx";
+import { CheckoutEn } from "./en/Checkout.tsx";
+import { DoneEn } from "./en/Done.tsx";
+import { FooterEn } from "./en/parts.tsx";
+import { ProductEn } from "./en/Product.tsx";
 import { Product } from "./Product.tsx";
 import { En, Footer, Header, isOpen } from "./ui.tsx";
 
 const product = products[0]!;
 const pathNow = () => window.location.pathname.replace(/\/+$/, "") || "/";
-const TITLES: Record<string, string> = { "/": product.name, "/checkout": "주문하기", "/done": "파일 받기" };
+const TITLES: Record<string, { ko: string; en: string }> = {
+  "/": { ko: product.name, en: "Hangul Writing Workbook" },
+  "/checkout": { ko: "주문하기", en: "Checkout" },
+  "/done": { ko: "파일 받기", en: "Your files" },
+  ...docs,
+};
 
+/** 주소가 말과 결제를 함께 정한다. "/en…"은 영어·달러(패들), 나머지는 한국어·원(포트원). */
 export function App() {
-  const [path, setPath] = useState(pathNow);
+  const [address, setAddress] = useState(pathNow);
   const [shop, setShop] = useState<ShopView | null>(null);
   const [failed, setFailed] = useState(false);
+  const english = address === "/en" || address.startsWith("/en/");
+  const path = english ? address.slice(3) || "/" : address;
 
   useEffect(() => {
     if (isOpen) getShop().then(setShop, () => setFailed(true));
-    const onPop = () => setPath(pathNow());
+    const onPop = () => setAddress(pathNow());
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   useEffect(() => {
-    document.title = `${docs[path as DocPath]?.ko ?? TITLES[path] ?? "없는 주소"} · 해온`;
-  }, [path]);
+    document.documentElement.lang = english ? "en" : "ko";
+    document.title = english ? `${TITLES[path]?.en ?? "Page not found"} · haeon` : `${TITLES[path]?.ko ?? "없는 주소"} · 해온`;
+  }, [english, path]);
 
   const onPaid = useCallback((id: string) => {
-    window.history.pushState(null, "", `/done?paymentId=${encodeURIComponent(id)}`);
+    const done = english ? "/en/done" : "/done";
+    window.history.pushState(null, "", `${done}?paymentId=${encodeURIComponent(id)}`);
     window.scrollTo(0, 0);
-    setPath("/done");
-  }, []);
-
-  // 결제를 열지 않은 배포본은 서버가 없어 나라를 알 수 없다. 그때는 원화로 둔다.
-  const kind = !isOpen ? "portone" : shop ? firstChannel(shop)?.kind : failed ? "paddle" : null;
-  const currency = kind ? (kind === "paddle" ? "USD" : "KRW") : null;
+    setAddress(done);
+  }, [english]);
 
   function screen() {
-    if (path === "/") return <Product product={product} currency={currency} />;
-    if (path in docs) return <Doc path={path as DocPath} />;
+    if (path === "/") return english ? <ProductEn product={product} /> : <Product product={product} />;
+    if (path in docs) return <Doc path={path as DocPath} english={english} />;
     if (path === "/checkout") {
-      if (failed) return <Message title="화면을 불러오지 못했어요."><button type="button" className="sh-btn" onClick={() => window.location.reload()}>다시 불러오기</button></Message>;
-      return isOpen && !shop ? <Message title="불러오고 있어요." /> : <Checkout product={product} shop={shop} onPaid={onPaid} />;
+      if (failed) return <Message title={english ? "This page didn’t load." : "화면을 불러오지 못했어요."}><button type="button" className="sh-btn" onClick={() => window.location.reload()}>{english ? "Reload" : "다시 불러오기"}</button></Message>;
+      if (isOpen && !shop) return <Message title={english ? "Loading." : "불러오고 있어요."} />;
+      return english ? <CheckoutEn product={product} shop={shop} onPaid={onPaid} /> : <Checkout product={product} shop={shop} onPaid={onPaid} />;
     }
     if (path === "/done" && isOpen) {
       const query = new URLSearchParams(window.location.search);
-      return <Done id={query.get("paymentId") ?? ""} message={query.has("code") ? query.get("message") || "결제를 마치지 않았어요." : undefined} />;
+      const id = query.get("paymentId") ?? "";
+      const message = query.has("code") ? query.get("message") || (english ? "The payment wasn’t completed." : "결제를 마치지 않았어요.") : undefined;
+      return english ? <DoneEn id={id} message={message} /> : <Done id={id} message={message} />;
     }
-    return <Message title="없는 주소예요."><a className="sh-btn is-quiet" href="/">상품으로 돌아가기</a></Message>;
+    return <Message title={english ? "Page not found." : "없는 주소예요."}><a className="sh-btn is-quiet" href={english ? "/en" : "/"}>{english ? "Back to the workbook" : "상품으로 돌아가기"}</a></Message>;
   }
 
   return (
-    <div className="sh-page">
-      <Header />
-      {!isOpen && (path === "/" || path === "/checkout") && <p className="sh-note" role="note"><span>판매를 준비하고 있어요. 아직 결제할 수 없어요. <En>Coming soon. Orders aren’t open yet.</En></span></p>}
-      {import.meta.env.DEV && shop && (path === "/" || path === "/checkout") && <DevPlace place={shop.place} />}
-      {shop && path === "/checkout" && <TestNote mode={shop.mode} />}
+    <div className={`sh-page${english ? " is-en" : ""}`}>
+      <Header path={path in TITLES ? path : "/"} english={english} />
+      {!isOpen && (path === "/" || path === "/checkout") && <p className="sh-note" role="note"><span>{english ? "Coming soon. Orders aren’t open yet." : <>판매를 준비하고 있어요. 아직 결제할 수 없어요. <En>Coming soon. Orders aren’t open yet.</En></>}</span></p>}
+      {shop && path === "/checkout" && <TestNote mode={shop.mode} english={english} />}
       {screen()}
-      <Footer />
+      {english ? <FooterEn /> : <Footer />}
     </div>
   );
 }
 
-/** 내 컴퓨터에서만 나온다. 접속한 나라를 바꿔 본다. */
-const DevPlace = ({ place }: { place: Place }) => (
-  <nav className="sh-note is-place" aria-label="접속한 나라 바꿔 보기 (테스트용)">
-    <span>접속한 나라 (테스트용)</span>
-    <a href="/api/dev/country?to=KR" aria-current={place === "korea" || undefined}>한국</a>
-    <a href="/api/dev/country?to=US" aria-current={place === "abroad" || undefined}>해외</a>
-  </nav>
-);
-
-const TestNote = ({ mode }: { mode: PayMode }) => (
-  <p className="sh-note" role="note"><span>{mode === "fake"
-    ? "테스트 화면이에요. 포트원 키가 없어 가짜 결제창이 열리고, 돈은 나가지 않아요."
-    : "테스트 결제예요. 카드에서 실제로 출금되고, 밤 11시~11시 50분에 자동 취소돼요. 간편결제는 자동 취소되지 않으니 고르지 마세요. KG이니시스는 KB국민·카카오뱅크, 나이스는 KB국민·NH농협 카드를 쓸 수 없어요. 해외 결제창에는 시험용 카드만 쓰고, PayPal에는 로그인하지 마세요."}</span></p>
+const TestNote = ({ mode, english }: { mode: PayMode; english: boolean }) => (
+  <p className="sh-note" role="note"><span lang="ko">{english
+    ? "테스트 결제예요. 패들 결제창에는 시험용 카드만 쓰고, PayPal에는 로그인하지 마세요."
+    : mode === "fake"
+      ? "테스트 화면이에요. 포트원 키가 없어 가짜 결제창이 열리고, 돈은 나가지 않아요."
+      : "테스트 결제예요. 카드에서 실제로 출금되고, 밤 11시~11시 50분에 자동 취소돼요. 간편결제는 자동 취소되지 않으니 고르지 마세요. KG이니시스는 KB국민·카카오뱅크, 나이스는 KB국민·NH농협 카드를 쓸 수 없어요."}</span></p>
 );

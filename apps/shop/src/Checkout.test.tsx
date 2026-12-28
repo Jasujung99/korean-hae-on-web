@@ -1,70 +1,87 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { PayChannel, Place, ShopView } from "../shared/api.ts";
+import type { PayChannel, ShopView } from "../shared/api.ts";
 import { products } from "../shared/products.ts";
 
-vi.stubGlobal("__BUSINESS__", { number: "000-00-00000" });
+vi.stubGlobal("__BUSINESS__", { company: "해움한국어 (해온한국어)", number: "000-00-00000", mailOrder: "신고 후 표시", phone: "000-0000-0000", email: "shop@example.com", ownerEn: "Test Owner" });
 vi.stubGlobal("__SHOP_OPEN__", true);
 const { Checkout } = await import("./Checkout.tsx");
+const { CheckoutEn } = await import("./en/Checkout.tsx");
 const { App } = await import("./App.tsx");
 
 const kg: PayChannel = { id: "inicis", name: "KG이니시스", blockedCards: "", kind: "portone" };
 const nice: PayChannel = { id: "nice", name: "나이스정보통신", blockedCards: "", kind: "portone" };
 const paddle: PayChannel = { id: "paddle", name: "패들", blockedCards: "", kind: "paddle" };
-const view = (channels: PayChannel[], place: Place): ShopView => ({ mode: "test", products, channels, place });
+const view = (...channels: PayChannel[]): ShopView => ({ mode: "test", products, channels });
 const show = (shop: ShopView | null) => render(<Checkout product={products[0]!} shop={shop} onPaid={() => {}} />);
+const showEn = (shop: ShopView | null) => render(<CheckoutEn product={products[0]!} shop={shop} onPaid={() => {}} />);
 const pay = (name: string) => screen.queryByRole("button", { name });
-afterEach(cleanup);
+afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); });
 
-it("한국에서는 원화만 보이고, 링크로 해외 카드에 바꿨다가 돌아온다", () => {
-  const { container } = show(view([kg, nice, paddle], "korea"));
+it("한국어 주문은 원화만 보이고, 해외 카드는 영어 주문으로 보낸다", () => {
+  const { container } = show(view(kg, nice, paddle));
   expect(pay("11,900원 결제하기")).toBeTruthy();
   expect(container.textContent).not.toContain("US$");
-  expect(screen.getByRole("radio", { name: "나이스정보통신" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: /해외 카드나 PayPal로 결제하기/ }));
-  expect(pay("US$12 결제하기 · Pay now")).toBeTruthy();
-  expect(screen.queryByLabelText(/휴대폰 번호/)).toBeNull();
-  expect(screen.queryByRole("radio")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: /한국 카드로 결제하기/ }));
-  expect(pay("11,900원 결제하기")).toBeTruthy();
+  expect(screen.getAllByRole("radio")).toHaveLength(2);
   expect(screen.getByLabelText(/휴대폰 번호/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: /해외 카드나 PayPal로 결제하기/ }).getAttribute("href")).toBe("/en/checkout");
 });
 
-it("해외에서는 달러만 보이고, 구매자 칸 없이 패들 주문을 만든다", async () => {
+it("영어 주문은 달러만 보이고, 동의해야 구매자 칸 없이 패들 주문을 만든다", async () => {
   const send = vi.fn(async () => Response.json({ error: "pay_failed" }, { status: 502 }));
   vi.stubGlobal("fetch", send);
-  const { container } = show(view([kg, paddle], "abroad"));
+  const { container } = showEn(view(kg, paddle));
   expect(container.textContent).not.toContain("11,900");
+  expect(container.textContent).toContain("Merchant of Record");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.getByRole("link", { name: /Korean card/ }).getAttribute("href")).toBe("/checkout");
+  fireEvent.click(pay("Pay US$12")!);
+  expect(send).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("checkbox"));
-  fireEvent.click(pay("US$12 결제하기 · Pay now")!);
-  await vi.waitFor(() => expect(send).toHaveBeenCalled());
+  fireEvent.click(pay("Pay US$12")!);
+  await screen.findByText("The payment window couldn’t open. Please try again.");
   const [, init] = send.mock.calls[0] as unknown as [string, RequestInit];
   expect(JSON.parse(String(init.body))).toMatchObject({ productId: "hangul-workbook", channel: "paddle" });
 });
 
-it("한쪽 결제만 있거나 결제를 닫았으면 바꾸는 링크가 없다", () => {
-  show(view([kg], "abroad"));
-  expect(pay("11,900원 결제하기")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /카드/ })).toBeNull();
+it("그 말의 결제가 없거나 결제를 닫았으면 단추가 막힌다", () => {
+  show(view(kg));
+  expect(screen.queryByRole("link", { name: /PayPal/ })).toBeNull();
   cleanup();
   show(null);
-  expect(screen.queryByRole("button", { name: /카드/ })).toBeNull();
   expect(pay("결제 준비 중이에요")!.hasAttribute("disabled")).toBe(true);
+  cleanup();
+  for (const shop of [view(kg), null]) {
+    showEn(shop);
+    expect(pay("Orders aren’t open yet")!.hasAttribute("disabled")).toBe(true);
+    cleanup();
+  }
 });
 
-it.each<[string, () => Response, string, string]>([
-  ["한국", () => Response.json(view([kg, paddle], "korea")), "11,900원", "US$"],
-  ["해외", () => Response.json(view([kg, paddle], "abroad")), "US$12", "11,900"],
-  ["패들이 없는 해외", () => Response.json(view([kg], "abroad")), "11,900원", "US$"],
-  ["나라를 모름", () => Response.json({ error: "server" }, { status: 500 }), "US$12", "11,900"],
-])("상품 페이지 가격: %s", async (_name, answer, shown, hidden) => {
-  vi.stubGlobal("fetch", vi.fn(async () => answer()));
-  window.history.replaceState(null, "", "/");
+it.each([
+  ["/", "ko", "11,900원", "US$12", "/?lang=ko", "/en"],
+  ["/en", "en", "US$12", "11,900", "/?lang=ko", "/en"],
+  ["/en/", "en", "US$12", "11,900", "/?lang=ko", "/en"],
+  ["/refund", "ko", "결제한 날부터 7일", "14 days", "/refund", "/en/refund"],
+  ["/en/refund", "en", "14 days", "결제한 날부터 7일", "/refund", "/en/refund"],
+  ["/en/terms", "en", "Merchant of Record", "제1조", "/terms", "/en/terms"],
+  ["/en/privacy", "en", "Hostinger Pte. Ltd.", "개인정보 보호법", "/privacy", "/en/privacy"],
+  ["/en/nothing", "en", "Page not found.", "없는 주소", "/?lang=ko", "/en"],
+])("주소 %s의 말과 가격", (path, lang, shown, hidden, ko, en) => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json(view(kg, paddle))));
+  window.history.replaceState(null, "", path);
   const { container } = render(<App />);
-  // 나라를 알기 전에는 어느 가격도 보이지 않는다.
-  expect(container.querySelectorAll(".sh-cost strong:not(.is-waiting)")).toHaveLength(0);
-  await vi.waitFor(() => expect(container.querySelector(".is-waiting")).toBeNull());
-  expect(container.querySelector(".sh-cost")!.textContent).toContain(shown);
-  expect(container.textContent).not.toContain(hidden);
+  expect(document.documentElement.lang).toBe(lang);
+  const main = container.querySelector("main")!.textContent!;
+  expect(main).toContain(shown);
+  expect(main).not.toContain(hidden);
+  expect(container.textContent).not.toMatch(/undefined|\{\{/);
+  expect([...container.querySelectorAll(".sh-lang a")].map((link) => link.getAttribute("href"))).toEqual([ko, en]);
+  if (lang === "en") {
+    // 영어 화면의 안쪽 링크는 말을 바꾸는 것 말고 모두 영어 화면으로 간다.
+    const out = [...container.querySelectorAll('a[href^="/"]:not(.sh-lang a):not([href="/terms"])')].map((link) => link.getAttribute("href"));
+    expect(out.filter((href) => !/^\/en(\/|$)/.test(href!))).toEqual([]);
+    expect(container.querySelector("footer")!.textContent).toContain("Paddle.com is the Merchant of Record for all our orders.");
+  }
 });

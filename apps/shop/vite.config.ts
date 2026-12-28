@@ -14,7 +14,7 @@ const designSystem = fileURLToPath(new URL("../../src/design-system", import.met
  */
 function readBusiness(building: boolean) {
   const path = process.env.SHOP_KEYS_DIR ? join(process.env.SHOP_KEYS_DIR.trim(), "shop_business.json") : "";
-  const names = ["company", "owner", "number", "mailOrder", "address", "phone", "email", "hosting"];
+  const names = ["company", "owner", "number", "mailOrder", "address", "phone", "email", "hosting", "ownerEn", "addressEn"];
   const found: Record<string, string> = path && existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
   const missing = names.filter((name) => !found[name]);
   if (building && missing.length) throw new Error(`사업자 정보가 없어요(SHOP_KEYS_DIR의 shop_business.json): ${missing.join(", ")}`);

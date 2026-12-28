@@ -1,5 +1,6 @@
 // 포트원 결제창 열기. 여기서 받은 결과는 안내에만 쓰고, 결제됐는지는 늘 서버가 확인한다.
 import type { PayRequest, PortOneRequest } from "../shared/api.ts";
+import { checkOrder } from "./api.ts";
 
 /** left: 다른 화면으로 넘어가는 중(휴대폰). done: 결제창이 닫힘. message가 있으면 끝내지 못한 까닭. */
 export type PayResult = { kind: "left" } | { kind: "done"; message?: string };
@@ -7,6 +8,16 @@ export type PayResult = { kind: "left" } | { kind: "done"; message?: string };
 export async function openPayWindow(pay: PayRequest): Promise<PayResult> {
   if (pay.kind === "paddle") return (await import("./paddle.ts")).openPaddleWindow(pay);
   return openPortOneWindow(pay);
+}
+
+/**
+ * 결제되지 않았으면 그 까닭, 아니면 null(결과 화면으로 간다).
+ * 결제창이 실패라고 해도 서버에 한 번 물어본다. 이미 결제된 것을 다시 결제하게 하지 않으려고.
+ */
+export async function unpaidReason(id: string, result: PayResult): Promise<string | null> {
+  if (result.kind === "left" || !result.message) return null;
+  const order = await checkOrder(id).catch(() => null);
+  return order?.status === "waiting" || order?.status === "failed" ? result.message : null;
 }
 
 async function openPortOneWindow({ kind: _, ...pay }: PortOneRequest): Promise<PayResult> {

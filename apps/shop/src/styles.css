@@ -16,6 +16,9 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .sh-header > div { max-width: 1152px; box-sizing: content-box; margin: 0 auto; padding: 22px var(--pad) 18px; display: flex; align-items: center; gap: 16px; }
 .sh-header img { height: 34px; width: auto; }
 .sh-app { padding-left: 16px; border-left: 1px solid var(--line-strong); font-size: 17px; font-weight: 500; }
+.sh-lang { display: flex; gap: 0 22px; margin: -5px 0 -5px auto; font-size: 14px; line-height: 22px; }
+.sh-lang a { display: inline-flex; align-items: center; min-height: 44px; }
+.sh-lang a[aria-current] { font-weight: 700; text-decoration: underline; text-decoration-color: var(--olive); text-underline-offset: 4px; }
 .sh-page .sh-note { padding: 10px var(--pad); background: var(--wash-lavender); color: var(--lavender-ink); }
 .sh-note span { display: block; max-width: 1152px; margin: 0 auto; }
 .sh-note .en { display: inline; color: inherit; }
@@ -197,15 +200,9 @@ a.sh-btn:hover { color: var(--on-olive); }
 .sh-channels legend { padding: 0 0 6px; font-size: 14px; font-weight: 500; }
 .sh-channels label { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); cursor: pointer; }
 .sh-channels label:has(:checked) { border-color: var(--olive); background: var(--wash-sage); }
-.sh-page .sh-switch { align-self: flex-start; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; min-height: 44px; padding: 10px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sh-page a.sh-switch { align-self: flex-start; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; min-height: 44px; padding: 10px 0; text-decoration: none; }
 .sh-switch b { font-weight: 500; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
 .sh-agree .en { display: block; font-size: 16px; line-height: 23px; font-weight: 400; }
-.is-waiting { visibility: hidden; }
-.sh-cost-en { margin: -4px 0 6px !important; }
-.sh-page .is-place { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-.is-place span { margin: 0; }
-.sh-page .is-place a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; cursor: pointer; }
-.sh-page .is-place a[aria-current] { border-color: var(--olive); background: var(--wash-sage); font-weight: 500; }
 .sh-channels input, .sh-agree input { accent-color: var(--olive); }
 .sh-page .sh-dots { padding-left: 18px; list-style: disc; display: flex; flex-direction: column; gap: 6px; }
 .sh-agree { display: flex; gap: 12px; min-height: 44px; font-weight: 500; cursor: pointer; }
@@ -246,6 +243,74 @@ a.sh-btn:hover { color: var(--on-olive); }
 .sh-doc-body .form h3 { margin-bottom: 14px; font: 700 16px/26px var(--font-sans); }
 .sh-doc-body .form dl > div { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line-strong); }
 .sh-doc-body .form dt { flex: none; width: 168px; font-weight: 500; }
+
+/* 영어 화면: 제목과 본문은 EB Garamond, 단추와 짧은 이름표는 Noto Sans */
+.is-en { --font-serif: var(--font-latin); font-family: var(--font-latin); font-size: 18px; line-height: 28px; }
+.is-en [lang="ko"] { font-family: "Noto Serif KR", "Nanum Myeongjo", Batang, serif; }
+.is-en .ko { font-size: 15px; line-height: 24px; font-weight: 400; color: var(--ink-muted); }
+.is-en :is(.sh-app, .sh-lang a, .sh-btn, .sh-tag, .sh-who, .sh-thumbs, .sh-page-no, .sh-paper ul, .sh-fact b, .sh-files b, .sh-footer, .sh-doc > nav) { font-family: var(--font-sans); }
+.is-en .sh-title { font-size: 46px; line-height: 55px; font-weight: 500; }
+.is-en .sh-h2 { font-size: 38px; line-height: 46px; font-weight: 500; }
+.is-en :is(.sh-heading, .sh-product h3) { font-size: 24px; line-height: 32px; font-weight: 600; }
+.is-en .sh-lead { font-size: 20px; line-height: 31px; }
+.is-en .sh-tip { font-size: 16px; line-height: 23px; }
+.is-en .sh-fine { font-size: 17px; line-height: 25px; }
+.is-en .sh-caption { font-size: 18px; line-height: 24px; }
+.is-en .sh-viewer p { font-size: 17px; line-height: 22px; }
+.is-en .sh-viewer :is(strong, .sh-box strong) { font-weight: 600; }
+.is-en .sh-viewer p span { font-size: 17px; }
+.is-en .sh-page-no { display: block; font-size: 13px; line-height: 20px; color: var(--ink-muted); }
+.is-en .sh-buy { gap: 28px; }
+.is-en .sh-tag { display: block; font-size: 15px; line-height: 24px; }
+.is-en .sh-buy h1 { font-size: 47px; line-height: 56px; font-weight: 500; }
+.is-en .sh-ko-name .ko { font-size: 18px; line-height: 30px; }
+.is-en .sh-pitch { gap: 10px; }
+.is-en .sh-big { font-size: 33px; line-height: 43px; font-weight: 500; }
+.is-en .sh-pitch .sh-lead { margin: 0; font-size: 21px; line-height: 32px; }
+.is-en .sh-who ul { flex-direction: column; gap: 4px; font-size: 15px; line-height: 25px; }
+.is-en .sh-who li::after { content: none; }
+.is-en .sh-cost { gap: 0 14px; }
+.is-en .sh-cost strong { font-size: 38px; line-height: 46px; }
+.is-en :is(.sh-cost span, .sh-stop) { font-size: 17px; line-height: 25px; }
+.is-en .sh-paper ul { gap: 0 6px; }
+.is-en .sh-pairs li > span:last-child { font-size: 20px; color: inherit; }
+.is-en .sh-split figcaption { font-size: 16px; line-height: 22px; }
+.is-en .sh-maker { padding: 34px 40px; }
+.is-en .sh-made { font-size: 28px; line-height: 40px; }
+.is-en .sh-product .sh-checks h3, .is-en .sh-checks h3 { font-size: 22px; line-height: 30px; }
+.is-en .sh-close strong { font-size: 32px; line-height: 40px; }
+.is-en .sh-close > p:last-child { font-size: 17px; line-height: 25px; }
+.is-en .sh-fact b { font-size: 15px; line-height: 26px; }
+.is-en .sh-rows { font-size: 17px; line-height: 25px; }
+.is-en .sh-rows.is-open th { width: 36%; }
+.is-en .sh-item p { font-size: 17px; line-height: 25px; }
+.is-en .sh-item strong { font-size: 21px; line-height: 28px; font-weight: 600; }
+.is-en .sh-total { font-weight: 400; }
+.is-en .sh-total strong { font-size: 30px; line-height: 38px; }
+.is-en .sh-switch b { font-weight: 400; }
+.is-en .sh-agree { font-size: 17px; line-height: 25px; font-weight: 400; }
+.is-en .sh-status { font-weight: 600; }
+.is-en .sh-files strong { font-size: 36px; line-height: 42px; }
+.is-en .sh-files b { font-size: 15px; line-height: 24px; }
+.is-en .sh-files span { font-size: 17px; line-height: 24px; }
+.is-en .sh-files .sh-btn { min-width: 168px; }
+.is-en .sh-footer .ko { font-size: 13px; line-height: 22px; color: inherit; }
+.is-en .sh-footer dl div { display: block; }
+.is-en .sh-footer :is(dt, dd) { display: inline; }
+.is-en .sh-footer dt { margin-right: 8px; }
+.sh-seller { color: var(--ink); }
+.sh-seller span { margin-right: 4px; color: var(--ink-muted); }
+.is-en .sh-doc > nav { font-size: 15px; line-height: 24px; }
+.is-en .sh-doc article { font-size: 19px; line-height: 30px; }
+.is-en .sh-doc-body > p + p:not(.from) { margin-top: -22px; }
+.is-en .sh-doc-body > .from { font-size: 17px; line-height: 26px; }
+.is-en .sh-doc-body h2 { font-size: 23px; line-height: 32px; font-weight: 600; }
+.is-en .sh-doc-body table { font: 400 17px/25px var(--font-latin); }
+.is-en .sh-doc-body .wide table { min-width: 720px; font-size: 16px; line-height: 24px; }
+.is-en .sh-doc-body .form { font: 400 18px/27px var(--font-latin); }
+.is-en .sh-doc-body .form h3 { font: 600 20px/28px var(--font-latin); }
+.is-en .sh-doc-body [lang="ko"] { font-size: .86em; }
+.is-en .sh-doc-body a { overflow-wrap: anywhere; }
 
 /* 가짜 결제창 (내 컴퓨터에서만) */
 .sh-fake { width: min(360px, calc(100vw - 32px)); padding: 28px; border: 1px solid var(--ink); border-radius: var(--radius-md); background: var(--paper); color: var(--ink); }
@@ -324,4 +389,23 @@ a.sh-btn:hover { color: var(--on-olive); }
   .sh-bar strong { font: 600 20px/28px var(--font-serif); color: var(--ink); }
   .sh-bar span { white-space: nowrap; }
   .sh-bar .sh-btn { flex: 0 1 176px; min-width: 0; padding-inline: 12px; }
+  /* 자리가 좁아 다른 쪽만 보인다. */
+  .sh-lang a[aria-current] { display: none; }
+  .is-en .sh-title { font-size: 35px; line-height: 43px; }
+  .is-en .sh-h2 { font-size: 30px; line-height: 37px; }
+  .is-en :is(.sh-lead, .sh-pitch .sh-lead) { font-size: 19px; line-height: 29px; }
+  .is-en .sh-slides li { font-size: 16px; }
+  .is-en .sh-buy { gap: 22px; }
+  .is-en .sh-tag { font-size: 13px; line-height: 20px; }
+  .is-en .sh-buy h1 { font-size: 31px; line-height: 38px; }
+  .is-en .sh-ko-name .ko { font-size: 16px; line-height: 26px; }
+  .is-en .sh-big { font-size: 26px; line-height: 34px; }
+  .is-en .sh-cost strong { font-size: 34px; line-height: 42px; }
+  .is-en .sh-maker { padding: 22px 20px; }
+  .is-en .sh-made { font-size: 22px; line-height: 32px; }
+  .is-en .sh-fact b { flex-basis: 84px; font-size: 14px; }
+  .is-en .sh-files strong { width: 82px; font-size: 30px; }
+  .is-en .sh-bar p { font-size: 15px; }
+  .is-en .sh-bar strong { font-size: 24px; }
+  .is-en .sh-bar .sh-btn { font-size: 16px; }
 }
