@@ -20,6 +20,7 @@ import { CourseScreen } from "./screens/live/CourseScreen";
 import { DictReviewScreen } from "./screens/live/DictReviewScreen";
 import { FinishLive } from "./screens/live/FinishLive";
 import { JoinLive, NotConnected } from "./screens/live/JoinLive";
+import { ExamActivityScreen } from "./screens/live/ExamActivityScreen";
 import { ListeningTestScreen } from "./screens/live/ListeningTestScreen";
 import { TestListScreen } from "./screens/live/TestListScreen";
 import { QuizLive } from "./screens/live/QuizLive";
@@ -108,6 +109,7 @@ function LiveRoutes() {
         <Route path="/teach/dict" element={<TeacherOnly><DictReviewScreen /></TeacherOnly>} />
         <Route path="/teach/test" element={<TeacherOnly><TestListScreen /></TeacherOnly>} />
         <Route path="/teach/test/:id" element={<TeacherOnly><ListeningTestScreen /></TeacherOnly>} />
+        <Route path="/teach/test/:id/activity" element={<TeacherOnly><ExamActivityScreen /></TeacherOnly>} />
         <Route path="/teach/voices" element={<TeacherOnly><VoicesScreen /></TeacherOnly>} />
         <Route path="*" element={<MissingScreen />} />
       </Routes>
@@ -131,6 +133,7 @@ export function LearnRoutes({ live }: { live: boolean }) {
       <Route path="/teach/dict" element={<TeacherLockedScreen />} />
       <Route path="/teach/test" element={<TeacherLockedScreen />} />
       <Route path="/teach/test/:id" element={<TeacherLockedScreen />} />
+      <Route path="/teach/test/:id/activity" element={<TeacherLockedScreen />} />
       <Route path="/teach/voices" element={<TeacherLockedScreen />} />
       <Route path="*" element={<MissingScreen />} />
     </Routes>

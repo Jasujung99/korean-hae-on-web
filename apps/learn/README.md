@@ -145,6 +145,16 @@ npm run tts:batch -- --voice Iapetus --ids "word-Stage1-1871-모자,sentence-Sta
 
 본사이트와 배포는 이 패키지를 설치하지 않습니다. 루트에서 `npm ci` 또는 `npm run build`를 실행해도 여기 의존성과 `apps/learn/dist`는 루트 `dist/`에 들어가지 않습니다. 이유는 [ADR 0001](docs/adr/0001-node-hono-vite.md)에 있습니다.
 
+## 공개 시험 활동 (교사 `/teach/test/:id/activity`)
+
+공개 시험(`apps/exam`, https://exam.haeonkorean.com)에 쌓인 이름 없는 기록을 보여 줍니다. 시험 목록에서 공개한 시험(`content/public-exams.ts`)에만 '공개 시험 활동 보기'가 붙습니다.
+
+- 서버(`server/exam-activity.ts`)가 D1 `haeon-exam`을 `EXAM_DB`로 읽기만 합니다. 표는 `apps/exam/migrations`, 기록의 모양은 `apps/exam/server/event.js`가 정하므로 그쪽을 바꾸면 여기도 함께 고칩니다. 시험(`server/exam-activity.test.ts`)은 그 표로 돌립니다.
+- 날짜는 한국 시각으로 나눕니다. 나간 곳은 나갔다는 신호가 휴대폰에서 자주 빠져서 마지막으로 펼친 문항으로 셉니다. 시작한 지 60분이 안 됐고 신호도 없으면 '푸는 중'입니다.
+- 한 방문에서 다시 풀면 처음 제출한 답안지만 셉니다. 방문이 10회보다 적으면 %로 적지 않습니다.
+- 직접 쓴 답은 아직 읽지 않습니다. 문제와 정답은 이 저장소에 넣지 않습니다.
+- Node 서버(`npm run dev`)에는 기록이 없어 '불러오지 못했어요'가 나옵니다.
+
 ## 시험 (교사 `/teach/test`)
 
 목록에서 시험을 고르면(`/teach/test/:id`) 시험을 들려주고 채점하는 화면, A4 시험지, 정답·해설지입니다. 정답·해설지는 영어와 선생님용 설명을 넣거나 빼고 출력할 수 있습니다. 학습자는 종이에 답을 쓰고, 맞음·틀림 표시는 화면에만 있으며 저장하지 않습니다.

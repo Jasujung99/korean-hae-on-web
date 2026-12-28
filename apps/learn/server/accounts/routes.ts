@@ -14,6 +14,7 @@ import type { AudioObjectStore } from "../content/audio-store.ts";
 import type { ContentRepo } from "../content/repo.ts";
 import { createListeningTestRoutes } from "../content/listening-tests.ts";
 import { createContentRoutes } from "../content/routes.ts";
+import { createExamActivityRoutes, type ExamDb } from "../exam-activity.ts";
 import { createListenInviteRoutes, type ListenInviteRepo } from "../listen-invites.ts";
 import { createAssetsInventoryAudio, createSnapshotAudio, createSnapshotCache, type SnapshotCache } from "../content/runtime.ts";
 import { isMissingContentTableError } from "../content/supabase-repo.ts";
@@ -77,6 +78,8 @@ export type AccountsDeps = {
   /** 해온 듣기 초대 링크 저장소와 듣기 앱 주소. 둘 다 있어야 사람 카드에서 듣기 링크를 연다. */
   listenInvites?: ListenInviteRepo | null;
   listenOrigin?: string | null;
+  /** 공개 시험 활동 기록(D1 haeon-exam). 읽기만 한다. */
+  examDb?: ExamDb | null;
 };
 
 type TeacherVars = { Variables: { teacherId: string } };
@@ -731,6 +734,7 @@ export function createAccountRoutes(deps: AccountsDeps) {
   );
 
   teacher.route("/tests", createListeningTestRoutes({ store: deps.audioStore ?? null }));
+  teacher.route("/exam-activity", createExamActivityRoutes({ db: deps.examDb ?? null, now }));
 
   teacher.post("/voice-choice", async (c) => {
     const body = await readJson(c);
