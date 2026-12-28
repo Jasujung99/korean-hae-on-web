@@ -1,7 +1,7 @@
 import { Component } from 'preact';
 import { typed } from './answers.js';
 import { arrival, log } from './log.js';
-import { castAt } from './timeline.js';
+import { castAt, timeline } from './timeline.js';
 import { Track } from './track.js';
 import { View } from './View.jsx';
 
@@ -14,7 +14,7 @@ const toTop = () => { document.scrollingElement.scrollTop = 0; };
 export class Exam extends Component {
   T = this.props.sets;
   state = { ...FRESH, mode: 'cover', who: '', en: false, sound: false, heard: false, audio: 'loading', size: sizeOf(document.documentElement.clientWidth) };
-  track = new Track('/audio/track.m4a', this.T, () => this.forceUpdate());
+  track = new Track('/audio/track.m4a', timeline(this.T, this.props.intro), () => this.forceUpdate());
 
   componentDidMount() {
     this.loadAudio();
@@ -146,7 +146,7 @@ export class Exam extends Component {
     };
     const wrongNos = graded ? ALL.filter((q) => q.f !== 'write' && !this.isRight(q, ans[q.no])).map((q) => q.no) : [];
 
-    const c = castAt(T, this.track.time), castNo = c.i < 0 ? 0 : T[c.i].q[0].no;
+    const c = castAt(this.track.steps, this.track.time), castNo = c.i < 0 ? 0 : T[c.i].q[0].no;
     const auto = graded ? pageOf(wrongNos[0] ?? 1) : pageOf(castNo || 8);
     const at = st.at, page = at ? pageOf(at) : auto;
     const flip = (n) => { this.setState({ at: c.i >= 0 && isExam && n === auto ? 0 : pageNos[n][0] }); toTop(); };
