@@ -64,7 +64,7 @@ export const View = ({ v }) => (
 </>}
 
 {v.isReport && <>
-<main style={`width: 100%; max-width: 1120px; margin: auto; box-sizing: border-box; padding: ${v.L.coverPad}; display: flex; flex-wrap: wrap; align-items: stretch; gap: ${v.L.coverGap};`}>
+<main style={`width: 100%; max-width: 1120px; margin: auto; box-sizing: border-box; padding: ${v.L.reportMain}; display: flex; flex-wrap: wrap; align-items: stretch; gap: ${v.L.reportCols};`}>
   <section aria-labelledby="report-exam" style={`position: relative; overflow: hidden; flex: 1 1 340px; max-width: ${v.L.bookMax}; min-height: ${v.L.reportH}; box-sizing: border-box; padding: ${v.L.reportPad}; display: flex; flex-direction: column; border-radius: 12px; background: #4c4f2c; color: #fefcf3;`}>
     <svg aria-hidden="true" viewBox="0 0 240 260" style={`position: absolute; top: 0; right: 0; width: ${v.L.reportLeafW}; height: ${v.L.reportLeafH};`}><path d="M240 0C150 34 66 128 30 250C92 150 160 84 240 40Z" fill="#a69e6e"></path></svg>
     <img src="/logo-cream.svg" alt="해온 haeon" style={`position: relative; display: block; width: ${v.L.logoW}; height: auto;`} />
@@ -88,10 +88,15 @@ export const View = ({ v }) => (
     </dl>
     {v.selfLeft && <><p style="margin: 0; font: 400 16px/28px 'Noto Serif KR', 'Nanum Myeongjo', serif;">{v.selfKindText} 해설에서 예시 답안을 보고 점수를 고르면 총점에 더해져요.</p></>}
     <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;">
-      <button type="button" onClick={v.toReview} style={`flex: ${v.L.startFlex}; min-height: 56px; padding: 0 32px; border: 0; border-radius: 9999px; background: #4c4f2c; color: #fefcf3; font: 500 17px/24px 'Noto Sans KR', sans-serif; cursor: pointer;`}>정답과 해설 보기</button>
-      <button type="button" onClick={v.finish} style={`flex: ${v.L.startFlex}; min-height: 48px; padding: 0 22px; border: 1px solid #262502; border-radius: 9999px; background: #fefcf3; color: #262502; font: 500 15px/22px 'Noto Sans KR', sans-serif; cursor: pointer;`}>바로 마치기</button>
+      <button type="button" onClick={v.toReview} style={`flex: ${v.L.reportBtn}; min-height: 56px; padding: 0 32px; border: 0; border-radius: 9999px; background: #4c4f2c; color: #fefcf3; font: 500 17px/24px 'Noto Sans KR', sans-serif; cursor: pointer;`}>정답과 해설 보기</button>
+      <button type="button" onClick={v.finish} style={`flex: ${v.L.reportBtn}; min-height: 48px; padding: 0 22px; border: 1px solid #262502; border-radius: 9999px; background: #fefcf3; color: #262502; font: 500 15px/22px 'Noto Sans KR', sans-serif; cursor: pointer;`}>바로 마치기</button>
     </div>
   </section>
+  <Mail L={v.L} form={v.form} set={v.setForm} slip />
+  <div style={`flex: 1 1 100%; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: ${v.L.tipAlign}; gap: 8px 20px;`}>
+    <p style="margin: 0; color: #5a5956; font: 400 15px/26px 'Noto Serif KR', 'Nanum Myeongjo', serif;">이 시험은 해온한국어가 만들어 무료로 공개하고 있어요.</p>
+    <a href={v.kofi} onClick={v.toKofi} target="_blank" rel="noopener" style="box-sizing: border-box; display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 18px; border-radius: 9999px; background: #eee6f0; color: #564661; text-decoration: none; cursor: pointer;"><svg aria-hidden="true" viewBox="0 0 52 44" width="26" height="22" fill="none" stroke="#564661" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none;"><path d="M10 17h26v11a10 10 0 0 1-10 10h-6a10 10 0 0 1-10-10ZM36 20h3.5a5.2 5.2 0 0 1 0 10.4h-3.8M7 42h32M19 12c-2.4-2.6 2.4-4.6 0-7.4M27 12c-2.4-2.6 2.4-4.6 0-7.4"></path></svg><span style="display: flex; flex-direction: column;"><span style="display: inline-flex; align-items: center; gap: 6px; font: 500 14px/20px 'Noto Sans KR', sans-serif;">Ko-fi로 해온한국어 후원하기<svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none;"><path d="M8 16L17 7M9.5 7H17v7.5"></path></svg></span><span lang="en" style="font: 400 13px/18px 'Noto Sans KR', sans-serif;">Support HAEON Korean on Ko-fi</span></span></a>
+  </div>
 </main>
 </>}
 
@@ -125,7 +130,7 @@ export const View = ({ v }) => (
     </section>
   </section>
   <div style={`order: 1; align-self: flex-start; flex: 1 1 440px; min-width: 0; min-height: ${v.L.endH}; box-sizing: border-box; display: flex; flex-direction: column; gap: ${v.L.endStack};`}>
-    <Mail L={v.L} />
+    <Mail L={v.L} form={v.form} set={v.setForm} />
     <section aria-labelledby="support-title" style={`box-sizing: border-box; display: flex; flex-direction: column; padding: ${v.L.supportPad}; border-radius: 12px; background: #eee6f0;`}>
       <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
         <h2 id="support-title" style={`margin: 0; font: 600 ${v.L.supportTitle} 'Noto Serif KR', 'Nanum Myeongjo', serif;`}>다음 시험을 응원해 주세요.</h2>
