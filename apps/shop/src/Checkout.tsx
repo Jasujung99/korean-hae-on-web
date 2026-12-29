@@ -13,20 +13,19 @@ const FakePayWindow = import.meta.env.DEV ? lazy(() => import("./FakePayWindow.t
 
 const FIELDS: ReadonlyArray<{ name: keyof Buyer; label: string; en: string; type: string; autoComplete: string; hint?: string }> = [
   { name: "name", label: "이름", en: "Name", type: "text", autoComplete: "name" },
-  { name: "phone", label: "휴대폰 번호", en: "Phone", type: "tel", autoComplete: "tel" },
   { name: "email", label: "이메일", en: "Email", type: "email", autoComplete: "email", hint: "주문 내용과 파일을 다시 받는 링크를 이 주소로 보내요." },
 ];
 
 export function Checkout({ product, shop, onPaid }: { product: Product; /** 없으면 아직 결제를 받지 않는다 */ shop: ShopView | null; onPaid: (id: string) => void }) {
-  const [buyer, setBuyer] = useState<Buyer>({ name: "", email: "", phone: "" });
+  const [buyer, setBuyer] = useState<Buyer>({ name: "", email: "" });
   const [errors, setErrors] = useState<BuyerErrors>({});
   const [notice, setNotice] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [channelId, setChannelId] = useState("");
   const [fakePay, setFakePay] = useState<PortOneRequest | null>(null);
-  // 결제사가 둘이면(시험할 때 KG와 나이스) 고른다.
-  const channels = shop?.channels.filter((item) => item.kind === "portone") ?? [];
+  // 결제사가 여럿이면(시험할 때) 고른다.
+  const channels = shop?.channels.filter((item) => item.kind !== "paddle") ?? [];
   const channel = channels.find((item) => item.id === channelId) ?? channels[0];
   // 접속한 나라와 가진 카드가 다를 수 있어서 영어(달러) 주문으로 가는 링크를 둔다.
   const abroad = shop?.channels.some((item) => item.kind === "paddle");

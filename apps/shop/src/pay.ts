@@ -1,4 +1,4 @@
-// 포트원 결제창 열기. 여기서 받은 결과는 안내에만 쓰고, 결제됐는지는 늘 서버가 확인한다.
+// 결제창 열기. 여기서 받은 결과는 안내에만 쓰고, 결제됐는지는 늘 서버가 확인한다.
 import type { PayRequest, PortOneRequest } from "../shared/api.ts";
 import { checkOrder } from "./api.ts";
 
@@ -7,6 +7,7 @@ export type PayResult = { kind: "left" } | { kind: "done"; message?: string };
 
 export async function openPayWindow(pay: PayRequest): Promise<PayResult> {
   if (pay.kind === "paddle") return (await import("./paddle.ts")).openPaddleWindow(pay);
+  if (pay.kind === "nicepay") return (await import("./nicepay.ts")).openNicePayWindow(pay);
   return openPortOneWindow(pay);
 }
 

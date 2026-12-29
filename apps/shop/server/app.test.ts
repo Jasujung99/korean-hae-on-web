@@ -1,14 +1,15 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { byteLength, readBuyer } from "../shared/buyer.ts";
 import { ORDER_NAME_MAX_BYTES, products } from "../shared/products.ts";
 import { createShopApp, newOrderId } from "./app.ts";
-import { readPaddleKeys, readPortOneKeys } from "./config.ts";
+import { readNicePayKeys, readPaddleKeys, readPortOneKeys } from "./config.ts";
 import { createPaddleGateway, judgePaddle, verifyPaddleWebhook, type PaddleTransaction } from "./paddle.ts";
 import { judge } from "./judge.ts";
+import { createNicePayGateway, judgeNicePay, type NicePayment } from "./nicepay.ts";
 import { createMemoryOrderRepo, type Order } from "./orders.ts";
 import { createSupabaseOrderRepo } from "./supabase-orders.ts";
 import { createPortOneLookup, PaymentLookupError, type PortOnePayment } from "./portone.ts";
@@ -18,7 +19,7 @@ const STORE = "store-t";
 const CHANNEL = "channel-key-t";
 const NICE = "channel-key-n";
 const WEBHOOK_SECRET = `whsec_${Buffer.from("test-webhook-secret").toString("base64")}`;
-const good = { productId: "hangul-workbook", name: "김해온", email: "test@example.com", phone: "010-1234-5678" };
+const good = { productId: "hangul-workbook", name: "김해온", email: "test@example.com" };
 
 function setup() {
   const payments = new Map<string, PortOnePayment>();
@@ -56,7 +57,7 @@ describe("주문과 결제 확인", () => {
     const { order } = setup();
     const made = await order({ ...good, amount: 1, price: 1, totalAmount: 1 });
     expect(made.response.status).toBe(201);
-    expect(made.pay).toMatchObject({ totalAmount: 11900, paymentId: made.order.id, storeId: STORE, channelKey: CHANNEL, customer: { phoneNumber: "01012345678" } });
+    expect(made.pay).toMatchObject({ totalAmount: 11900, paymentId: made.order.id, storeId: STORE, channelKey: CHANNEL, customer: { fullName: "김해온", email: "test@example.com" } });
   });
 
   it("포트원이 결제됐다고 해야 파일을 준다", async () => {
@@ -188,7 +189,7 @@ describe("결제 알림", () => {
 });
 
 describe("주문 상태와 DB", () => {
-  const sample: Order = { id: "haeon-20261226-0123456789abcdef", productId: "hangul-workbook", name: "상품", amount: 11900, channelKey: CHANNEL, currency: "KRW", buyer: { name: "김해온", email: "a@b.kr", phone: "01012345678" }, ownerHash: "a".repeat(64), status: "waiting", createdAt: new Date("2026-12-26T00:00:00Z") };
+  const sample: Order = { id: "haeon-20261226-0123456789abcdef", productId: "hangul-workbook", name: "상품", amount: 11900, channelKey: CHANNEL, currency: "KRW", buyer: { name: "김해온", email: "a@b.kr" }, ownerHash: "a".repeat(64), status: "waiting", createdAt: new Date("2026-12-26T00:00:00Z") };
 
   it("늦게 온 답이 결제나 취소를 되돌리지 않는다", async () => {
     const repo = createMemoryOrderRepo();
@@ -208,13 +209,13 @@ describe("주문 상태와 DB", () => {
     }) as typeof fetch);
     answer = () => new Response(null, { status: 201 });
     await repo.add(sample);
-    expect(JSON.parse(calls[0]!.body)).toMatchObject({ id: sample.id, environment: "test", buyer_phone: "01012345678", status: "waiting" });
+    expect(JSON.parse(calls[0]!.body)).toMatchObject({ id: sample.id, environment: "test", buyer_email: "a@b.kr", status: "waiting" });
     answer = () => Response.json([{ status: "paid" }]);
     expect(await repo.advance(sample.id, "paid")).toBe("paid");
     expect(calls[1]).toMatchObject({ method: "PATCH", url: `https://db.example/rest/v1/shop_orders?id=eq.${sample.id}&environment=eq.test&status=in.(waiting,failed)&select=status` });
     expect(await repo.find("x&status=eq.paid")).toBeNull();
     expect(calls).toHaveLength(2);
-    answer = () => Response.json({ code: "23514", message: "김해온 01012345678" }, { status: 400 });
+    answer = () => Response.json({ code: "23514", message: "김해온 a@b.kr" }, { status: 400 });
     await expect(repo.add(sample)).rejects.toThrow(/^주문 DB 오류: HTTP 400 23514$/);
   });
 });
@@ -275,8 +276,10 @@ describe("KG이니시스 제한과 설정", () => {
     for (const product of products) expect(byteLength(product.name)).toBeLessThanOrEqual(ORDER_NAME_MAX_BYTES);
   });
   it("구매자 정보를 다듬고 거른다", () => {
-    expect(readBuyer({ name: " 김  해온 ", email: "a.b@c.kr", phone: "+82 10-1234-5678" })).toEqual({ buyer: { name: "김 해온", email: "a.b@c.kr", phone: "01012345678" }, errors: {} });
-    expect(Object.keys(readBuyer({ name: "가".repeat(11), email: "a_b@c.kr", phone: "123" }).errors)).toEqual(["name", "email", "phone"]);
+    expect(readBuyer({ name: " 김  해온 ", email: " a.b@c.kr ", phone: "010-1234-5678" })).toEqual({ buyer: { name: "김 해온", email: "a.b@c.kr" }, errors: {} });
+    for (const email of ["a_b@c.kr", "a-b@c-d.co.kr", "a+haeon@gmail.com"]) expect(readBuyer({ name: "김", email }).errors).toEqual({});
+    for (const email of ["", "a", "a@b", "a b@c.kr", "a@b..kr", "가@c.kr", `${"a".repeat(56)}@c.kr`]) expect(Object.keys(readBuyer({ name: "김", email }).errors)).toEqual(["email"]);
+    expect(Object.keys(readBuyer({ name: "가".repeat(11), email: "a@b.kr" }).errors)).toEqual(["name"]);
   });
   it("키가 없으면 null, 일부만 있으면 이름만 알려 주고 멈춘다", () => {
     expect(readPortOneKeys({})).toBeNull();
@@ -290,7 +293,7 @@ describe("앱 경계", () => {
   const walk = (dir: string): string[] => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]));
   it("화면 코드에 비밀값 이름, 조회 주소, 브라우저 저장소가 없다", () => {
     const client = [...walk(join(root, "src")), ...walk(join(root, "shared"))].filter((path) => !path.includes(".test.")).map((path) => readFileSync(path, "utf8")).join("\n");
-    expect(client).not.toMatch(/API_SECRET|apiSecret|apiKey|pdl_|sandbox-api|api\.portone\.io|localStorage|sessionStorage|document\.cookie/);
+    expect(client).not.toMatch(/API_SECRET|apiSecret|apiKey|secretKey|pdl_|sandbox-api|api\.portone\.io|localStorage|sessionStorage|document\.cookie/);
     expect(client).not.toMatch(/from "\.\.\/server/);
   });
   it("홈페이지 배포와 섞이지 않는다", () => {
@@ -425,7 +428,7 @@ describe("패들", () => {
     }) as typeof fetch);
     const sample: Order = { id: "haeon-20261226-0123456789abcdef", productId: "hangul-workbook", name: "상품", amount: 500, currency: "USD", paddleId: `txn_${"a".repeat(26)}`, channelKey: PRICE, buyer: null, ownerHash: "a".repeat(64), status: "waiting", createdAt: new Date("2026-12-26T00:00:00Z") };
     await repo.add(sample);
-    expect(row).toMatchObject({ currency: "USD", paddle_id: sample.paddleId, buyer_name: null, buyer_email: null, buyer_phone: null });
+    expect(row).toMatchObject({ currency: "USD", paddle_id: sample.paddleId, buyer_name: null, buyer_email: null });
     expect(await repo.find(sample.id)).toEqual(sample);
   });
 
@@ -441,5 +444,161 @@ describe("패들", () => {
     expect(readPaddleKeys(keys)?.priceId).toBe(PRICE);
     expect(() => readPaddleKeys({ ...keys, SHOP_PADDLE_API_KEY: "pdl_live_apikey_abc" })).toThrow(/paddle_api_key/);
     expect(() => readPaddleKeys({ ...keys, SHOP_PADDLE_PRICE_ID: "" })).toThrow(/paddle_price_id/);
+  });
+});
+
+describe("나이스페이 포스타트", () => {
+  const KEY = "S2_client";
+  const SECRET = "n1ce-secret";
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+  const answer = (over: Partial<NicePayment> = {}): NicePayment => {
+    const data = { resultCode: "0000", resultMsg: "정상", tid: "tid1", status: "paid", amount: 11900, balanceAmt: 11900, currency: "KRW", ediDate: "2026-12-29T00:00:00.000Z", ...over };
+    return { ...data, signature: over.signature ?? sha(`${data.tid}${data.amount}${data.ediDate}${SECRET}`) };
+  };
+
+  function shop(secretKey = SECRET) {
+    const calls: Array<{ method: string; path: string; auth: string | null; body: Record<string, unknown> }> = [];
+    const remote: { approve: () => Response; cancel: () => Response; find: () => Response } = {
+      approve: () => Response.json({}), cancel: () => Response.json({ resultCode: "0000" }), find: () => Response.json({ resultCode: "A118" }),
+    };
+    const nicepay = createNicePayGateway({
+      clientKey: KEY, secretKey,
+      fetch: (async (url: string, init: RequestInit) => {
+        const path = url.replace("https://sandbox-api.nicepay.co.kr/v1/payments/", "");
+        calls.push({ method: init.method!, path, auth: new Headers(init.headers).get("authorization"), body: JSON.parse(String(init.body ?? "{}")) });
+        return path === "netcancel" ? remote.cancel() : path.startsWith("find/") ? remote.find() : remote.approve();
+      }) as typeof fetch,
+    });
+    const orders = createMemoryOrderRepo();
+    const logs: string[] = [];
+    const app = createShopApp({
+      mode: "test", origins: [ORIGIN], storeId: STORE, channels: [{ id: "forstart", name: "포스타트", blockedCards: "", kind: "nicepay", key: KEY }, { id: "inicis", name: "KG", blockedCards: "", kind: "portone", key: CHANNEL }],
+      lookup: async () => null, nicepay, webhookSecret: null, orders, readFile: async () => new Uint8Array([1]), secureCookies: false, log: (message) => logs.push(message),
+    });
+    const post = (path: string, body: unknown, cookie = "") => app.request(path, { method: "POST", headers: { origin: ORIGIN, "content-type": "application/json", cookie }, body: JSON.stringify(body) });
+    async function order(channel = "forstart") {
+      const response = await post("/api/orders", { ...good, channel });
+      const data = (await response.json()) as { order: { id: string }; pay: Record<string, unknown> };
+      return { id: data.order.id, pay: data.pay, cookie: response.headers.get("set-cookie")!.split(";")[0]! };
+    }
+    /** 결제창이 폼으로 보내는 카드 인증 결과. 다른 사이트에서 오므로 Origin이 우리 주소가 아니다. */
+    async function back(orderId: string, over: Record<string, string> = {}) {
+      const form = { authResultCode: "0000", authResultMsg: "인증 성공", tid: "tid1", clientId: KEY, orderId, amount: "11900", authToken: "token", signature: sha(`token${KEY}11900${SECRET}`), ...over };
+      const response = await app.request("/api/nicepay/return", { method: "POST", headers: { origin: "https://sandbox-pay.nicepay.co.kr", "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(form).toString() });
+      expect(response.status).toBe(303);
+      const to = new URL(response.headers.get("location")!, ORIGIN);
+      return { path: to.pathname, id: to.searchParams.get("paymentId"), message: to.searchParams.get("message") };
+    }
+    const file = async (id: string, cookie: string) => (await app.request(`/api/orders/${id}/file`, { headers: { cookie } })).status;
+    return { app, calls, remote, orders, logs, post, order, back, file };
+  }
+
+  it("서버가 정한 금액으로 창을 열고, 승인된 뒤에만 파일을 준다", async () => {
+    const { calls, remote, order, back, file } = shop();
+    const { id, pay, cookie } = await order();
+    expect(pay).toEqual({ kind: "nicepay", clientKey: KEY, paymentId: id, orderName: "한글 쓰기 워크북", totalAmount: 11900, returnUrl: `${ORIGIN}/api/nicepay/return`, customer: { fullName: "김해온", email: "test@example.com" } });
+    expect(await file(id, cookie)).toBe(402);
+    remote.approve = () => Response.json(answer({ orderId: id }));
+    expect(await back(id)).toEqual({ path: "/done", id, message: null });
+    expect(calls[0]).toMatchObject({ method: "POST", path: "tid1", auth: `Basic ${Buffer.from(`${KEY}:${SECRET}`).toString("base64")}`, body: { amount: 11900 } });
+    expect(calls[0]!.body.signData).toBe(sha(`tid111900${calls[0]!.body.ediDate}${SECRET}`));
+    expect(await file(id, cookie)).toBe(200);
+    // 새로 고침으로 또 와도 다시 승인하지 않는다.
+    await back(id);
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ["서명", { signature: "0".repeat(64) }],
+    ["서명 없음", { signature: "" }],
+    ["금액", { amount: "100", signature: sha(`token${KEY}100${SECRET}`) }],
+    ["상점", { clientId: "S2_other" }],
+    ["거래 번호 없음", { tid: "" }],
+  ])("인증 결과의 %s이(가) 다르면 승인하지 않는다", async (_name, over) => {
+    const { calls, order, back, orders } = shop();
+    const { id } = await order();
+    expect((await back(id, over)).message).toContain("확인하지 못해");
+    expect(calls).toHaveLength(0);
+    expect((await orders.find(id))!.status).toBe("waiting");
+  });
+
+  it("인증 실패와 승인 거절은 까닭을 보여 주고, 모르는 주문과 다른 결제사의 주문은 받지 않는다", async () => {
+    const { calls, remote, order, back, orders } = shop();
+    const { id } = await order();
+    expect((await back(id, { authResultCode: "I002", authResultMsg: "사용자 취소" })).message).toBe("사용자 취소");
+    expect(calls).toHaveLength(0);
+    remote.approve = () => Response.json({ resultCode: "3021", resultMsg: "한도 초과" });
+    expect((await back(id)).message).toBe("한도 초과");
+    expect((await orders.find(id))!.status).toBe("waiting");
+    expect((await back("nope")).path).toBe("/checkout");
+    expect((await back((await order("inicis")).id)).path).toBe("/checkout");
+  });
+
+  it("승인 답을 못 받거나 답의 서명이 틀리면 망취소하고 파일을 주지 않는다", async () => {
+    for (const broken of [() => { throw new TypeError("down"); }, () => new Response("<html>"), () => Response.json(answer({ signature: "0".repeat(64) }))]) {
+      const { calls, remote, order, back, file } = shop();
+      const { id, cookie } = await order();
+      remote.approve = broken;
+      expect((await back(id)).message).toContain("취소했어요");
+      expect(calls[1]).toMatchObject({ path: "netcancel", body: { orderId: id, signData: sha(`${id}${calls[1]!.body.ediDate}${SECRET}`) } });
+      expect(await file(id, cookie)).toBe(402);
+    }
+  });
+
+  it("망취소도 실패하면 취소했다고 말하지 않고 기록을 남긴다", async () => {
+    const { remote, order, back, logs } = shop();
+    const { id } = await order();
+    remote.approve = () => new Response("");
+    remote.cancel = () => Response.json({ resultCode: "9999" });
+    expect((await back(id)).message).toBeNull();
+    expect(logs.join()).toContain("망취소 실패, 직접 확인 필요");
+    expect(logs.join()).not.toContain(SECRET);
+  });
+
+  it("알림이 오면 나이스페이에 다시 물어 취소를 맞춘다", async () => {
+    const { app, calls, remote, order, back, file } = shop();
+    const { id, cookie } = await order();
+    remote.approve = () => Response.json(answer({ orderId: id }));
+    await back(id);
+    const hook = (event: unknown) => app.request("/api/webhooks/nicepay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(event) });
+    remote.find = () => Response.json(answer({ orderId: id, status: "cancelled", balanceAmt: 0 }));
+    expect((await hook(answer({ orderId: id, signature: "0".repeat(64) }))).status).toBe(401);
+    expect(await file(id, cookie)).toBe(200);
+    const response = await hook(answer({ orderId: id, status: "cancelled" }));
+    expect([response.status, await response.text(), response.headers.get("content-type")]).toEqual([200, "OK", expect.stringContaining("text/html")]);
+    expect(calls.at(-1)!.path).toMatch(new RegExp(`^find/${id}\\?orderDate=\\d{8}$`));
+    expect(await file(id, cookie)).toBe(402);
+    expect((await hook(answer({ orderId: "someone-else" }))).status).toBe(200);
+  });
+
+  it("시크릿 키가 없으면 창만 열고 승인하지 않는다", async () => {
+    const { calls, order, back, post } = shop("");
+    const { id, cookie } = await order();
+    expect((await back(id)).message).toContain("시크릿 키가 없어");
+    expect(((await (await post(`/api/orders/${id}/check`, {}, cookie)).json()) as { order: { status: string } }).order.status).toBe("waiting");
+    expect(calls).toHaveLength(0);
+  });
+
+  it.each<[string, Partial<NicePayment>, string]>([
+    ["결제", {}, "paid"],
+    ["일부 환불", { status: "partialCancelled", balanceAmt: 1000 }, "paid"],
+    ["나눠서 전액 환불", { status: "partialCancelled", balanceAmt: 0 }, "cancelled"],
+    ["취소", { status: "cancelled" }, "cancelled"],
+    ["실패", { status: "failed" }, "failed"],
+    ["만료", { status: "expired" }, "failed"],
+    ["준비", { status: "ready" }, "waiting"],
+    ["모르는 상태", { status: "new" }, "waiting"],
+    ["다른 금액", { amount: 100 }, "mismatch"],
+    ["다른 주문", { orderId: "o2" }, "mismatch"],
+    ["다른 통화", { currency: "USD" }, "mismatch"],
+  ])("판정: %s", (_name, over, result) => {
+    expect(judgeNicePay({ id: "o1", amount: 11900 }, { ...answer({ orderId: "o1" }), ...over }).status).toBe(result);
+  });
+
+  it("시험용 Server 승인 키만 받는다", () => {
+    expect(readNicePayKeys({})).toBeNull();
+    expect(readNicePayKeys({ SHOP_NICEPAY_CLIENT_KEY: "S2_abc" })).toEqual({ clientKey: "S2_abc", secretKey: "" });
+    for (const key of ["R2_abc", "S1_abc", "abc"]) expect(() => readNicePayKeys({ SHOP_NICEPAY_CLIENT_KEY: key })).toThrow(/S2_/);
+    expect(() => readNicePayKeys({ SHOP_NICEPAY_SECRET_KEY: "hidden" })).toThrow(/^(?!.*hidden)/);
   });
 });

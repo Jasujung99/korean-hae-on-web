@@ -1,12 +1,12 @@
 // Supabase(PostgREST) 주문 저장소. 서버만 secret 키로 부른다. 키와 구매자 정보는 오류에도 남기지 않는다.
-// 표: apps/learn/supabase/migrations/20261226000000_shop_orders.sql, 20261226010000_shop_orders_paddle.sql
+// 표: apps/learn/supabase/migrations/20261226000000_shop_orders.sql, 20261226010000_shop_orders_paddle.sql, 20261229000000_shop_orders_no_phone.sql
 import type { OrderStatus } from "../shared/api.ts";
 import type { Currency } from "../shared/products.ts";
 import { CAN_COME_FROM, type Order, type OrderRepo } from "./orders.ts";
 
 type Row = {
   id: string; product_id: string; name: string; amount: number; channel_key: string; currency: Currency; paddle_id: string | null;
-  buyer_name: string | null; buyer_email: string | null; buyer_phone: string | null; owner_hash: string; status: OrderStatus; created_at: string;
+  buyer_name: string | null; buyer_email: string | null; owner_hash: string; status: OrderStatus; created_at: string;
 };
 
 const ID = /^haeon-\d{8}-[0-9a-f]{16}$/;
@@ -45,7 +45,7 @@ export function createSupabaseOrderRepo(config: { url: string; secretKey: string
 
   async function find(id: string): Promise<Order | null> {
     if (!ID.test(id)) return null;
-    const row = (await call("GET", `${only(id)}&select=id,product_id,name,amount,channel_key,currency,paddle_id,buyer_name,buyer_email,buyer_phone,owner_hash,status,created_at&limit=1`))[0];
+    const row = (await call("GET", `${only(id)}&select=id,product_id,name,amount,channel_key,currency,paddle_id,buyer_name,buyer_email,owner_hash,status,created_at&limit=1`))[0];
     if (!row) return null;
     return {
       id: row.id,
@@ -55,7 +55,7 @@ export function createSupabaseOrderRepo(config: { url: string; secretKey: string
       channelKey: row.channel_key,
       currency: row.currency,
       ...(row.paddle_id ? { paddleId: row.paddle_id } : {}),
-      buyer: row.buyer_name && row.buyer_email && row.buyer_phone ? { name: row.buyer_name, email: row.buyer_email, phone: row.buyer_phone } : null,
+      buyer: row.buyer_name && row.buyer_email ? { name: row.buyer_name, email: row.buyer_email } : null,
       ownerHash: row.owner_hash,
       status: row.status,
       createdAt: new Date(row.created_at),
@@ -76,7 +76,6 @@ export function createSupabaseOrderRepo(config: { url: string; secretKey: string
         paddle_id: order.paddleId ?? null,
         buyer_name: order.buyer?.name ?? null,
         buyer_email: order.buyer?.email ?? null,
-        buyer_phone: order.buyer?.phone ?? null,
         owner_hash: order.ownerHash,
         status: order.status,
         created_at: order.createdAt.toISOString(),

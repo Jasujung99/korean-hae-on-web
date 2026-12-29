@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { PayMode, ShopView } from "../shared/api.ts";
+import type { ShopView } from "../shared/api.ts";
 import { products } from "../shared/products.ts";
 import { getShop } from "./api.ts";
 import { Checkout } from "./Checkout.tsx";
@@ -21,7 +21,7 @@ const TITLES: Record<string, { ko: string; en: string }> = {
   ...docs,
 };
 
-/** 주소가 말과 결제를 함께 정한다. "/en…"은 영어·달러(패들), 나머지는 한국어·원(포트원). */
+/** 주소가 말과 결제를 함께 정한다. "/en…"은 영어·달러(패들), 나머지는 한국어·원. */
 export function App() {
   const [address, setAddress] = useState(pathNow);
   const [shop, setShop] = useState<ShopView | null>(null);
@@ -68,17 +68,19 @@ export function App() {
     <div className={`sh-page${english ? " is-en" : ""}`}>
       <Header path={path in TITLES ? path : "/"} english={english} />
       {!isOpen && (path === "/" || path === "/checkout") && <p className="sh-note" role="note"><span>{english ? "Coming soon. Orders aren’t open yet." : <>판매를 준비하고 있어요. 아직 결제할 수 없어요. <En>Coming soon. Orders aren’t open yet.</En></>}</span></p>}
-      {shop && path === "/checkout" && <TestNote mode={shop.mode} english={english} />}
+      {shop && path === "/checkout" && <TestNote shop={shop} english={english} />}
       {screen()}
       {english ? <FooterEn /> : <Footer />}
     </div>
   );
 }
 
-const TestNote = ({ mode, english }: { mode: PayMode; english: boolean }) => (
+const TestNote = ({ shop, english }: { shop: ShopView; english: boolean }) => (
   <p className="sh-note" role="note"><span lang="ko">{english
     ? "테스트 결제예요. 패들 결제창에는 시험용 카드만 쓰고, PayPal에는 로그인하지 마세요."
-    : mode === "fake"
-      ? "테스트 화면이에요. 포트원 키가 없어 가짜 결제창이 열리고, 돈은 나가지 않아요."
-      : "테스트 결제예요. 카드에서 실제로 출금되고, 밤 11시~11시 50분에 자동 취소돼요. 간편결제는 자동 취소되지 않으니 고르지 마세요. KG이니시스는 KB국민·카카오뱅크, 나이스는 KB국민·NH농협 카드를 쓸 수 없어요."}</span></p>
+    : shop.channels.some((item) => item.kind === "nicepay")
+      ? "테스트 결제예요. 나이스페이 포스타트의 시험용 상점이라 돈이 나가지 않아요."
+      : shop.mode === "fake"
+      ? "포트원 키가 없어 가짜 결제창이 열리고, 돈은 나가지 않아요."
+      : "테스트 결제예요. 카드에서 실제로 출금되고, 밤 11시~11시 50분에 자동 취소돼요. 간편결제는 자동 취소되지 않으니 고르지 마세요. KG이니시스는 KB국민·카카오뱅크, 나이스정보통신은 KB국민·NH농협 카드를 쓸 수 없어요."}</span></p>
 );

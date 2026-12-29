@@ -21,7 +21,7 @@ export function CheckoutEn({ product, shop, onPaid }: { product: Product; /** ì—
     setNotice("");
     setBusy(true);
     try {
-      const { pay } = await createOrder({ productId: product.id, channel: channel.id, name: "", email: "", phone: "" });
+      const { pay } = await createOrder({ productId: product.id, channel: channel.id, name: "", email: "" });
       const reason = await unpaidReason(pay.paymentId, await openPayWindow(pay));
       if (reason === null) return onPaid(pay.paymentId);
       setNotice(`Your payment didnâ€™t go through. ${reason}`);

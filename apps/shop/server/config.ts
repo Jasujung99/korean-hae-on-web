@@ -55,6 +55,26 @@ export function readPortOneKeys(env: Env): PortOneKeys | null {
   return keys;
 }
 
+const NICEPAY = {
+  clientKey: { env: "SHOP_NICEPAY_CLIENT_KEY", file: "nicepay_client_key.txt" },
+  secretKey: { env: "SHOP_NICEPAY_SECRET_KEY", file: "nicepay_secret_key.txt" },
+} as const;
+
+/**
+ * 나이스페이 포스타트 TEST 상점의 키. 클라이언트 키만 있으면 결제창은 열리지만 승인은 하지 않는다.
+ * S2_는 시험용·Server 승인이라는 뜻이다. 실제 판매용(R로 시작)은 받지 않는다.
+ */
+export function readNicePayKeys(env: Env): Record<keyof typeof NICEPAY, string> | null {
+  const read = reader(env);
+  const keys = { clientKey: read(NICEPAY.clientKey), secretKey: read(NICEPAY.secretKey) };
+  if (!keys.clientKey) {
+    if (keys.secretKey) throw new Error("nicepay_secret_key.txt만 있어요. nicepay_client_key.txt도 필요해요.");
+    return null;
+  }
+  if (!/^S2_[A-Za-z0-9]+$/.test(keys.clientKey)) throw new Error("nicepay_client_key.txt는 TEST 상점의 Server 승인 키(S2_)여야 해요.");
+  return keys;
+}
+
 const PADDLE = {
   clientToken: { env: "SHOP_PADDLE_CLIENT_TOKEN", file: "paddle_client_token.txt", pattern: /^test_[a-zA-Z0-9]{27}$/ },
   apiKey: { env: "SHOP_PADDLE_API_KEY", file: "paddle_api_key.txt", pattern: /^pdl_sdbx_apikey_[A-Za-z0-9_]+$/ },

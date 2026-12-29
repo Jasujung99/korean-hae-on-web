@@ -5,6 +5,7 @@
 // 2. 화면이 포트원 결제창을 연다. 결제가 끝나면 주문 번호로 /check를 부른다.
 // 3. 서버가 포트원에 직접 물어 금액·통화·상점·채널이 주문과 같을 때만 '결제됨'으로 바꾼다.
 // 4. 화면이 닫혀도 포트원의 결제 알림(웹훅)이 오면 같은 확인을 한다. 취소도 이 길로 들어온다.
+//    포스타트(나이스페이 직접 연결)는 카드 인증 결과가 서버로 오고, 서버가 승인을 요청해야 결제가 끝난다.
 // 5. '결제됨'인 주문만, 주문한 브라우저에만 자료를 준다.
 import { createHash, randomBytes } from "node:crypto";
 import { verify as verifyWebhook } from "@portone/server-sdk/webhook";
@@ -14,7 +15,8 @@ import { getCookie, setCookie } from "hono/cookie";
 import type { OrderView, PayChannel, PayMode, PayRequest, ShopView } from "../shared/api.ts";
 import { readBuyer } from "../shared/buyer.ts";
 import { findPaper, findProduct, paperName, products, type Paper } from "../shared/products.ts";
-import { judge } from "./judge.ts";
+import { judge, type Verdict } from "./judge.ts";
+import { judgeNicePay, NiceApproveUnknown, type NicePayGateway } from "./nicepay.ts";
 import type { Order, OrderRepo } from "./orders.ts";
 import { judgePaddle, verifyPaddleWebhook, type PaddleGateway } from "./paddle.ts";
 import type { PaymentLookup } from "./portone.ts";
@@ -27,6 +29,8 @@ export type ShopDeps = {
   /** 첫 번째가 기본 결제사 */
   channels: ReadonlyArray<PayChannel & { key: string }>;
   lookup: PaymentLookup;
+  /** 포스타트 채널이 있을 때만 */
+  nicepay?: NicePayGateway;
   /** 패들 채널이 있을 때만 */
   paddle?: PaddleGateway;
   orders: OrderRepo;
@@ -43,7 +47,10 @@ export type ShopDeps = {
 
 const WEBHOOK_PATH = "/api/webhooks/portone";
 const PADDLE_WEBHOOK_PATH = "/api/webhooks/paddle";
-const isWebhook = (path: string) => path === WEBHOOK_PATH || path === PADDLE_WEBHOOK_PATH;
+const NICEPAY_WEBHOOK_PATH = "/api/webhooks/nicepay";
+/** 결제창이 카드 인증 결과를 폼으로 보내는 곳. 휴대폰에서는 나이스페이 화면에서 바로 온다. */
+const NICEPAY_RETURN_PATH = "/api/nicepay/return";
+const isWebhook = (path: string) => [WEBHOOK_PATH, PADDLE_WEBHOOK_PATH, NICEPAY_WEBHOOK_PATH, NICEPAY_RETURN_PATH].includes(path);
 const OWNER_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const hash = (value: string) => createHash("sha256").update(`shop-buyer:${value}`).digest("hex");
 
@@ -62,7 +69,7 @@ export function createShopApp(deps: ShopDeps) {
   const app = new Hono();
 
   app.use("/api/*", async (c, next) => {
-    // 결제 알림은 브라우저가 아니라 결제사 서버가 보낸다. Origin 대신 서명을 확인한다.
+    // 결제 알림과 카드 인증 결과는 결제사가 보낸다. Origin 대신 서명을 확인한다.
     if (c.req.method !== "GET" && c.req.method !== "HEAD" && !isWebhook(c.req.path)) {
       if (!deps.origins.includes(c.req.header("origin") ?? "")) return c.json({ error: "bad_origin" }, 403);
       if (!(c.req.header("content-type") ?? "").startsWith("application/json")) return c.json({ error: "json_only" }, 415);
@@ -84,7 +91,16 @@ export function createShopApp(deps: ShopDeps) {
   /** 결제사에 물어 주문 상태를 맞춘다. 화면의 확인과 결제 알림이 함께 쓴다. */
   async function settle(order: Order): Promise<Order> {
     if (order.paddleId && !deps.paddle) throw new Error("패들 설정이 없음");
-    const verdict = order.paddleId && deps.paddle ? judgePaddle(order, await deps.paddle.find(order.paddleId), deps.paddle.priceId) : judge(order, await deps.lookup(order.id), deps);
+    const verdict = order.paddleId && deps.paddle
+      ? judgePaddle(order, await deps.paddle.find(order.paddleId), deps.paddle.priceId)
+      : isNicePay(order)
+        ? judgeNicePay(order, await deps.nicepay!.find(order))
+        : judge(order, await deps.lookup(order.id), deps);
+    return apply(order, verdict);
+  }
+  const isNicePay = (order: Order) => Boolean(deps.nicepay) && order.channelKey === deps.nicepay!.clientKey;
+
+  async function apply(order: Order, verdict: Verdict): Promise<Order> {
     if (verdict.problems.length) log(`${order.id} 결제가 주문과 다름: ${verdict.problems.join(", ")}`);
     if (verdict.status === order.status || verdict.status === "waiting") return order;
     return { ...order, status: await deps.orders.advance(order.id, verdict.status) };
@@ -134,6 +150,12 @@ export function createShopApp(deps: ShopDeps) {
       return c.json({ order: view(order), pay: { kind: "paddle", paymentId: order.id, transactionId: order.paddleId, clientToken: paddle.clientToken } satisfies PayRequest }, 201);
     }
     await deps.orders.add(order);
+    const customer = { fullName: buyer.name, email: buyer.email };
+    if (channel.kind === "nicepay") {
+      // Origin은 위에서 우리 주소인지 확인했다.
+      const returnUrl = `${c.req.header("origin")}${NICEPAY_RETURN_PATH}`;
+      return c.json({ order: view(order), pay: { kind: "nicepay", clientKey: channel.key, paymentId: order.id, orderName: order.name, totalAmount: order.amount, returnUrl, customer } satisfies PayRequest }, 201);
+    }
     const pay: PayRequest = {
       kind: "portone",
       storeId: deps.storeId,
@@ -141,7 +163,7 @@ export function createShopApp(deps: ShopDeps) {
       paymentId: order.id,
       orderName: order.name,
       totalAmount: order.amount,
-      customer: { fullName: buyer.name, phoneNumber: buyer.phone, email: buyer.email },
+      customer,
     };
     return c.json({ order: view(order), pay }, 201);
   });
@@ -202,6 +224,65 @@ export function createShopApp(deps: ShopDeps) {
       return c.json({ error: "try_again" }, 503); // 패들이 다시 보낸다.
     }
     return c.json({ ok: true });
+  });
+
+  // 포스타트 결제창의 카드 인증 결과. 서명과 금액이 주문과 맞을 때만 승인을 요청하고, 결과 화면으로 보낸다.
+  app.post(NICEPAY_RETURN_PATH, async (c) => {
+    const nicepay = deps.nicepay;
+    const form = new URLSearchParams(await c.req.text());
+    const field = (name: string) => form.get(name) ?? "";
+    const order = nicepay ? await deps.orders.find(field("orderId")) : null;
+    if (!nicepay || !order || !isNicePay(order)) return c.redirect("/checkout", 303);
+    const done = (message?: string) => c.redirect(`/done?${new URLSearchParams({ paymentId: order.id, ...(message ? { code: "nicepay", message } : {}) })}`, 303);
+
+    if (field("authResultCode") !== "0000") return done(field("authResultMsg").slice(0, 200) || "결제를 마치지 않았어요.");
+    // 새로 고침으로 같은 결과가 또 오면 다시 승인하지 않는다.
+    if (order.status !== "waiting" && order.status !== "failed") return done();
+    if (!nicepay.canApprove) return done("카드 인증까지 끝났어요. 시크릿 키가 없어 승인은 하지 않았고, 결제되지 않았어요.");
+    const tid = field("tid");
+    const amount = field("amount");
+    if (!tid || field("clientId") !== nicepay.clientKey || amount !== String(order.amount) || !nicepay.isAuthentic({ authToken: field("authToken"), amount, signature: field("signature") })) {
+      log(`${order.id} 카드 인증 결과가 주문과 다르거나 서명이 틀림`);
+      return done("카드 인증 결과를 확인하지 못해 결제하지 않았어요. 다시 결제해 주세요.");
+    }
+    try {
+      const payment = await nicepay.approve(tid, order.amount);
+      if (payment.resultCode === "0000") {
+        await apply(order, judgeNicePay(order, payment));
+        return done();
+      }
+      log(`${order.id} 승인 거절: ${payment.resultCode}`);
+      return done(payment.resultMsg?.slice(0, 200) || "카드사가 결제를 승인하지 않았어요.");
+    } catch (error) {
+      log(`${order.id} ${error instanceof Error ? error.message : "승인 실패"}`);
+      if (!(error instanceof NiceApproveUnknown)) return done(); // 승인은 됐는데 저장하지 못함. 결과 화면이 다시 묻는다.
+    }
+    // 승인됐는지 모르면 되돌린다. 돈만 나가고 자료를 못 받는 일을 막는다.
+    try {
+      await nicepay.netCancel(order.id);
+      return done("카드사의 답이 늦어 결제를 취소했어요. 다시 결제해 주세요.");
+    } catch (error) {
+      log(`${order.id} 망취소 실패, 직접 확인 필요: ${error instanceof Error ? error.message : "unknown"}`);
+      return done();
+    }
+  });
+
+  // 포스타트의 승인·취소 알림. 여기서도 주문 번호만 꺼내 다시 묻는다. 본문이 OK여야 받은 것으로 친다.
+  app.post(NICEPAY_WEBHOOK_PATH, async (c) => {
+    if (!deps.nicepay?.canApprove) return c.json({ error: "no_webhook" }, 503);
+    const event = deps.nicepay.readWebhook(await c.req.text());
+    if (!event) {
+      log("포스타트 알림을 받지 않음: 서명 확인 실패");
+      return c.json({ error: "bad_signature" }, 401);
+    }
+    const order = typeof event.orderId === "string" ? await deps.orders.find(event.orderId) : null;
+    try {
+      if (order && isNicePay(order)) await settle(order);
+    } catch (error) {
+      log(`${order!.id} 포스타트 알림 처리 실패: ${error instanceof Error ? error.message : "조회 실패"}`);
+      return c.json({ error: "try_again" }, 503);
+    }
+    return c.html("OK");
   });
 
   app.get("/api/orders/:id/file", async (c) => {

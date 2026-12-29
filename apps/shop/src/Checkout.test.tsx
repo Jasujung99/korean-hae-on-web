@@ -12,6 +12,7 @@ const { App } = await import("./App.tsx");
 
 const kg: PayChannel = { id: "inicis", name: "KG이니시스", blockedCards: "", kind: "portone" };
 const nice: PayChannel = { id: "nice", name: "나이스정보통신", blockedCards: "", kind: "portone" };
+const forstart: PayChannel = { id: "forstart", name: "나이스페이 포스타트", blockedCards: "", kind: "nicepay" };
 const paddle: PayChannel = { id: "paddle", name: "패들", blockedCards: "", kind: "paddle" };
 const view = (...channels: PayChannel[]): ShopView => ({ mode: "test", products, channels });
 const show = (shop: ShopView | null) => render(<Checkout product={products[0]!} shop={shop} onPaid={() => {}} />);
@@ -24,8 +25,14 @@ it("한국어 주문은 원화만 보이고, 해외 카드는 영어 주문으�
   expect(pay("11,900원 결제하기")).toBeTruthy();
   expect(container.textContent).not.toContain("US$");
   expect(screen.getAllByRole("radio")).toHaveLength(2);
-  expect(screen.getByLabelText(/휴대폰 번호/)).toBeTruthy();
+  expect(screen.getAllByRole("textbox").map((input) => input.id)).toEqual(["buyer-name", "buyer-email"]);
   expect(screen.getByRole("link", { name: /해외 카드나 PayPal로 결제하기/ }).getAttribute("href")).toBe("/en/checkout");
+});
+
+it("포스타트만 있으면 결제사를 고르지 않고 바로 결제한다", () => {
+  show(view(forstart, paddle));
+  expect(screen.queryByRole("radio")).toBeNull();
+  expect(pay("11,900원 결제하기")!.hasAttribute("disabled")).toBe(false);
 });
 
 it("영어 주문은 달러만 보이고, 동의해야 구매자 칸 없이 패들 주문을 만든다", async () => {
