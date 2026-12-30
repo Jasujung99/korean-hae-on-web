@@ -10,7 +10,16 @@ export type PayMode = "fake" | "test";
  */
 export type OrderStatus = "waiting" | "paid" | "failed" | "cancelled" | "mismatch";
 
-export type OrderView = { id: string; productId: string; name: string; amount: number; currency: Currency; status: OrderStatus; /** 주문한 때(ISO) */ createdAt: string };
+export type OrderView = { id: string; productId: string; name: string; amount: number; currency: Currency; status: OrderStatus; /** 주문한 때(ISO) */ createdAt: string; /** 결제한 때(ISO) */ paidAt: string | null };
+
+/**
+ * ready: 보내기 전. sending: 보내는 중. accepted: 메일 서버가 받음(도착은 아님). failed: 보내지 못함.
+ * unknown: 답을 못 받아 갔는지 모름. skipped: 그사이 주문이 바뀌어 보낼 필요가 없음.
+ */
+export type MailStatus = "ready" | "sending" | "accepted" | "failed" | "unknown" | "skipped";
+
+/** 주문 확인 메일. to는 패들 주문이면 없다(패들 결제창에서 받는다). */
+export type MailView = { status: MailStatus; to: string | null; canResend: boolean };
 
 /** 고를 수 있는 결제사. blockedCards는 테스트에서 안 되는 카드. */
 export type PayChannel = { id: string; name: string; blockedCards: string; kind: "portone" | "nicepay" | "paddle" };

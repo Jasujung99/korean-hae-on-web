@@ -4,3 +4,9 @@
   Referrer-Policy: strict-origin-when-cross-origin
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+/files/*
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow
+/en/files/*
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow

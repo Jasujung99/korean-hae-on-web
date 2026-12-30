@@ -6,14 +6,20 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getRequestListener } from "@hono/node-server";
 import type { Plugin } from "vite";
+import { createAlertSender } from "./alert.ts";
 import { createShopApp } from "./app.ts";
-import { readDb, readNicePayKeys, readPaddleKeys, readPaddleWebhookSecret, readPortOneKeys, readWebhookSecret } from "./config.ts";
+import { readAlertUrl, readBusiness, readDb, readMailKey, readNicePayKeys, readPaddleKeys, readPaddleWebhookSecret, readPortOneKeys, readWebhookSecret } from "./config.ts";
+import { createFakeMailSender } from "./mail/fake.ts";
 import { createFakePortOne, fakeChannelKey, FAKE_STORE_ID, type FakeOutcome } from "./fake-portone.ts";
+import { createHostingerSender } from "./mail/hostinger.ts";
+import { createMailroom } from "./mail/mailroom.ts";
+import { createWriter } from "./mail/messages.ts";
+import { createMemoryMailRepo } from "./mail/repo.ts";
 import { createNicePayGateway } from "./nicepay.ts";
 import { createMemoryOrderRepo } from "./orders.ts";
 import { createPaddleGateway } from "./paddle.ts";
 import { createPortOneLookup } from "./portone.ts";
-import { createSupabaseOrderRepo } from "./supabase-orders.ts";
+import { createSupabaseMailRepo, createSupabaseOrderRepo } from "./supabase-orders.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 /** 테스트로 받아 볼 파일. 공개 저장소에 이미 있는 학습지라 실제로 팔 파일은 아니다. A4와 Letter 모두 이 파일을 준다. */
@@ -30,9 +36,28 @@ export function shopApiPlugin(): Plugin {
       const niceKeys = readNicePayKeys(process.env);
       const fake = keys ? null : createFakePortOne();
       const db = readDb(process.env);
+      const origin = `http://127.0.0.1:${port}`;
+      const nicepay = niceKeys ? createNicePayGateway(niceKeys) : undefined;
+      const paddle = paddleKeys ? createPaddleGateway(paddleKeys) : undefined;
+      const memoryMails = createMemoryMailRepo();
+      const orders = db ? createSupabaseOrderRepo({ ...db, environment: "test" }) : createMemoryOrderRepo(memoryMails);
+      const mailKey = readMailKey(process.env);
+      const alertUrl = readAlertUrl(process.env);
+      const fakeMail = mailKey ? null : createFakeMailSender();
+      const mailroom = createMailroom({
+        orders,
+        mails: db ? createSupabaseMailRepo({ ...db, environment: "test" }) : memoryMails,
+        sender: mailKey ? createHostingerSender({ apiKey: mailKey, from: "noreply@haeonkorean.com" }) : fakeMail!.sender,
+        write: createWriter({ site: origin, business: readBusiness(process.env, false), cardBy: (order) => (order.channelKey === (keys?.channelKey ?? fakeChannelKey("inicis")) ? "KG이니시스" : "나이스페이먼츠") }),
+        paddleEmail: paddle?.email,
+        // 가짜로 보낼 때는 진짜 알림도 보내지 않는다.
+        alert: mailKey && alertUrl ? createAlertSender({ url: alertUrl }) : async ({ title, text }) => server.config.logger.info(`[shop] 관리자 알림(보내지 않음)\n${title}\n${text}`),
+      });
+      const sweeping = setInterval(() => void mailroom.sweep().catch((error) => server.config.logger.warn(`[shop] ${error.message}`)), 30_000);
+      server.httpServer?.once("close", () => clearInterval(sweeping));
       const app = createShopApp({
         mode: keys ? "test" : "fake",
-        origins: [`http://127.0.0.1:${port}`, `http://localhost:${port}`],
+        origins: [origin, `http://localhost:${port}`],
         storeId: keys?.storeId ?? FAKE_STORE_ID,
         channels: [
           { id: "forstart", name: "나이스페이 포스타트", blockedCards: "", kind: "nicepay" as const, key: niceKeys?.clientKey ?? "" },
@@ -43,10 +68,11 @@ export function shopApiPlugin(): Plugin {
           ]),
           { id: "paddle", name: "패들", blockedCards: "", kind: "paddle" as const, key: paddleKeys?.priceId ?? "" },
         ].filter((channel) => channel.key),
-        nicepay: niceKeys ? createNicePayGateway(niceKeys) : undefined,
-        paddle: paddleKeys ? createPaddleGateway(paddleKeys) : undefined,
+        nicepay,
+        paddle,
         lookup: keys ? createPortOneLookup(keys) : fake!.lookup,
-        orders: db ? createSupabaseOrderRepo({ ...db, environment: "test" }) : createMemoryOrderRepo(),
+        orders,
+        mailroom,
         webhookSecret: readWebhookSecret(process.env),
         paddleWebhookSecret: readPaddleWebhookSecret(process.env),
         readFile: async () => new Uint8Array(await readFile(TEST_FILE)),
@@ -59,6 +85,8 @@ export function shopApiPlugin(): Plugin {
           fake.settle(body.paymentId, body.channelKey, body.amount, body.outcome);
           return Response.json({ ok: true });
         }
+        // 보내지 않은 메일의 모양을 본다.
+        if (fakeMail && url.pathname.startsWith("/api/dev/mails")) return fakeMail.show(url);
         return app.fetch(request);
       });
       server.middlewares.use((req, res, next) => {
@@ -66,6 +94,7 @@ export function shopApiPlugin(): Plugin {
         listener(req as IncomingMessage, res as ServerResponse).catch(next);
       });
       server.config.logger.info(db ? "[shop] 주문을 DB에 저장해요." : "[shop] 주문을 메모리에만 둬요. 서버를 끄면 사라져요.");
+      server.config.logger.info(mailKey ? "[shop] 주문 메일을 호스팅어로 진짜 보내요." : `[shop] 주문 메일을 보내지 않아요. 내용은 ${origin}/api/dev/mails 에서 봐요.`);
       if (niceKeys) server.config.logger.info(niceKeys.secretKey ? "[shop] 포스타트 TEST 상점으로 승인까지 해요. 돈은 나가지 않아요." : "[shop] 포스타트 시크릿 키가 없어 결제창만 열고 승인은 하지 않아요.");
       if (!niceKeys) server.config.logger.info(keys ? "[shop] 포트원 테스트 채널로 결제해요. 카드에서 실제로 출금된 뒤 밤에 자동 취소돼요." : "[shop] 포트원 키가 없어 가짜 결제창으로 돌아요.");
     },

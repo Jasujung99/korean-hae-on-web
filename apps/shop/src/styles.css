@@ -207,6 +207,14 @@ a.sh-btn:hover { color: var(--on-olive); }
 .sh-page .sh-dots { padding-left: 18px; list-style: disc; display: flex; flex-direction: column; gap: 6px; }
 .sh-agree { display: flex; gap: 12px; min-height: 44px; font-weight: 500; cursor: pointer; }
 .sh-agree input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; }
+.sh-mailto { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); }
+.sh-mailto > p { font-size: 14px; line-height: 22px; }
+.sh-mailto > p .en { font-size: 16px; }
+.sh-mailto > strong, .sh-mail strong { font-size: 18px; line-height: 27px; font-weight: 600; overflow-wrap: anywhere; }
+.sh-mailto .sh-agree { margin-top: 4px; }
+.sh-meant { font-size: 15px; line-height: 24px; }
+.sh-meant button { min-height: 32px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; overflow-wrap: anywhere; cursor: pointer; }
+.sh-mail { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .sh-status { font-weight: 500; }
 .sh-status:empty { display: none; }
 .sh-files { border-top: 1px solid var(--ink); }

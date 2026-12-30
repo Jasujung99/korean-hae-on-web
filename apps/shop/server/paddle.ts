@@ -16,6 +16,8 @@ export type PaddleTransaction = {
   custom_data?: { order_id?: unknown } | null;
   items?: Array<{ quantity?: number; price?: { id?: string; tax_mode?: string; unit_price?: { amount?: string; currency_code?: string } } }>;
   details?: { totals?: { discount?: string; total?: string } };
+  /** ?include=customer로 물었을 때만 */
+  customer?: { email?: string } | null;
   adjustments?: Array<{ action?: string; status?: string; totals?: { total?: string } }>;
 };
 
@@ -24,6 +26,8 @@ export type PaddleGateway = {
   priceId: string;
   create: (orderId: string) => Promise<PaddleTransaction>;
   find: (transactionId: string) => Promise<PaddleTransaction | null>;
+  /** 결제창에서 받은 구매자 이메일. API 키에 customer.read 권한이 있어야 한다. */
+  email: (transactionId: string) => Promise<string>;
 };
 
 export function createPaddleGateway(options: { apiKey: string; clientToken: string; priceId: string; fetch?: typeof fetch }): PaddleGateway {
@@ -55,6 +59,11 @@ export function createPaddleGateway(options: { apiKey: string; clientToken: stri
       return made;
     },
     find: (id) => call(`/transactions/${encodeURIComponent(id)}?include=adjustments`),
+    async email(id) {
+      const found = (await call(`/transactions/${encodeURIComponent(id)}?include=customer`))?.customer?.email;
+      if (!found) throw new PaymentLookupError("패들 거래에 구매자 이메일이 없음");
+      return found;
+    },
   };
 }
 

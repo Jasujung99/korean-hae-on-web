@@ -2,6 +2,7 @@
 import type { OrderStatus } from "../shared/api.ts";
 import type { Buyer } from "../shared/buyer.ts";
 import type { Currency } from "../shared/products.ts";
+import type { MemoryMailRepo } from "./mail/repo.ts";
 
 export type Order = {
   /** 포트원 paymentId와 같다. 주문 하나에 결제 하나. */
@@ -20,6 +21,8 @@ export type Order = {
   ownerHash: string;
   status: OrderStatus;
   createdAt: Date;
+  /** 결제가 확인된 때 */
+  paidAt?: Date;
 };
 
 export type OrderRepo = {
@@ -41,7 +44,8 @@ export const CAN_COME_FROM: Record<OrderStatus, readonly OrderStatus[]> = {
   cancelled: ["waiting", "failed", "paid", "mismatch"],
 };
 
-export function createMemoryOrderRepo(): OrderRepo {
+/** mails를 주면 DB의 트리거처럼 결제됨·환불됨과 함께 보낼 메일을 만든다. */
+export function createMemoryOrderRepo(mails?: MemoryMailRepo): OrderRepo {
   const orders = new Map<string, Order>();
   return {
     async add(order) {
@@ -55,7 +59,14 @@ export function createMemoryOrderRepo(): OrderRepo {
     async advance(id, status) {
       const order = orders.get(id);
       if (!order) throw new Error("no order");
-      if (CAN_COME_FROM[status].includes(order.status)) order.status = status;
+      if (CAN_COME_FROM[status].includes(order.status)) {
+        if (status === "paid") {
+          order.paidAt = new Date();
+          mails?.open(id, "order");
+        }
+        if (status === "cancelled" && order.status === "paid" && order.currency === "KRW") mails?.open(id, "refund");
+        order.status = status;
+      }
       return order.status;
     },
   };

@@ -4,9 +4,9 @@ import { products } from "../shared/products.ts";
 import { getShop } from "./api.ts";
 import { Checkout } from "./Checkout.tsx";
 import { Doc, docs, type DocPath } from "./Doc.tsx";
-import { Done, Message } from "./Done.tsx";
+import { Done, LinkFiles, Message } from "./Done.tsx";
 import { CheckoutEn } from "./en/Checkout.tsx";
-import { DoneEn } from "./en/Done.tsx";
+import { DoneEn, LinkFilesEn } from "./en/Done.tsx";
 import { FooterEn } from "./en/parts.tsx";
 import { ProductEn } from "./en/Product.tsx";
 import { Product } from "./Product.tsx";
@@ -28,6 +28,9 @@ export function App() {
   const [failed, setFailed] = useState(false);
   const english = address === "/en" || address.startsWith("/en/");
   const path = english ? address.slice(3) || "/" : address;
+  /** 주문 확인 메일의 링크(/files/…) */
+  const token = isOpen ? path.match(/^\/files\/([\w-]+)$/)?.[1] : undefined;
+  const titles = TITLES[token ? "/done" : path];
 
   useEffect(() => {
     if (isOpen) getShop().then(setShop, () => setFailed(true));
@@ -37,8 +40,8 @@ export function App() {
   }, []);
   useEffect(() => {
     document.documentElement.lang = english ? "en" : "ko";
-    document.title = english ? `${TITLES[path]?.en ?? "Page not found"} · haeon` : `${TITLES[path]?.ko ?? "없는 주소"} · 해온`;
-  }, [english, path]);
+    document.title = english ? `${titles?.en ?? "Page not found"} · haeon` : `${titles?.ko ?? "없는 주소"} · 해온`;
+  }, [english, titles]);
 
   const onPaid = useCallback((id: string) => {
     const done = english ? "/en/done" : "/done";
@@ -55,6 +58,7 @@ export function App() {
       if (isOpen && !shop) return <Message title={english ? "Loading." : "불러오고 있어요."} />;
       return english ? <CheckoutEn product={product} shop={shop} onPaid={onPaid} /> : <Checkout product={product} shop={shop} onPaid={onPaid} />;
     }
+    if (token) return english ? <LinkFilesEn token={token} /> : <LinkFiles token={token} />;
     if (path === "/done" && isOpen) {
       const query = new URLSearchParams(window.location.search);
       const id = query.get("paymentId") ?? "";
@@ -66,7 +70,7 @@ export function App() {
 
   return (
     <div className={`sh-page${english ? " is-en" : ""}`}>
-      <Header path={path in TITLES ? path : "/"} english={english} />
+      <Header path={token || path in TITLES ? path : "/"} english={english} />
       {!isOpen && (path === "/" || path === "/checkout") && <p className="sh-note" role="note"><span>{english ? "Coming soon. Orders aren’t open yet." : <>판매를 준비하고 있어요. 아직 결제할 수 없어요. <En>Coming soon. Orders aren’t open yet.</En></>}</span></p>}
       {shop && path === "/checkout" && <TestNote shop={shop} english={english} />}
       {screen()}

@@ -1,7 +1,7 @@
 // 주문하기. 결제를 열지 않은 배포본에서는 칸과 버튼을 막아 두고 서버를 부르지 않는다.
 import { lazy, Suspense, useState, type FormEvent } from "react";
 import type { PortOneRequest, ShopView } from "../shared/api.ts";
-import { readBuyer, type Buyer, type BuyerErrors } from "../shared/buyer.ts";
+import { readBuyer, suggestEmail, type Buyer, type BuyerErrors } from "../shared/buyer.ts";
 import { won, type Product } from "../shared/products.ts";
 import { ApiError, createOrder, noticeOf } from "./api.ts";
 import copy from "./content/workbook.json";
@@ -21,6 +21,8 @@ export function Checkout({ product, shop, onPaid }: { product: Product; /** 없�
   const [errors, setErrors] = useState<BuyerErrors>({});
   const [notice, setNotice] = useState("");
   const [agreed, setAgreed] = useState(false);
+  /** '이 주소가 맞아요'에 표시한 주소. 주소를 고치면 표시가 풀린다. */
+  const [confirmed, setConfirmed] = useState("");
   const [busy, setBusy] = useState(false);
   const [channelId, setChannelId] = useState("");
   const [fakePay, setFakePay] = useState<PortOneRequest | null>(null);
@@ -28,6 +30,9 @@ export function Checkout({ product, shop, onPaid }: { product: Product; /** 없�
   const channels = shop?.channels.filter((item) => item.kind !== "paddle") ?? [];
   const channel = channels.find((item) => item.id === channelId) ?? channels[0];
   // 접속한 나라와 가진 카드가 다를 수 있어서 영어(달러) 주문으로 가는 링크를 둔다.
+  const typed = readBuyer(buyer);
+  const email = typed.errors.email ? "" : typed.buyer.email;
+  const meant = suggestEmail(email);
   const abroad = shop?.channels.some((item) => item.kind === "paddle");
 
   function choose(id: string) {
@@ -53,6 +58,11 @@ export function Checkout({ product, shop, onPaid }: { product: Product; /** 없�
     const first = FIELDS.find((field) => checked.errors[field.name]);
     if (first) {
       document.getElementById(`buyer-${first.name}`)?.focus();
+      return;
+    }
+    if (confirmed !== email) {
+      setNotice("주문 메일을 받을 주소가 맞는지 확인하고 표시해 주세요.");
+      document.getElementById("confirm-email")?.focus();
       return;
     }
     if (!agreed) {
@@ -117,6 +127,7 @@ export function Checkout({ product, shop, onPaid }: { product: Product; /** 없�
                     aria-describedby={[errors[field.name] && `buyer-${field.name}-error`, field.hint && `buyer-${field.name}-hint`].filter(Boolean).join(" ") || undefined}
                   />
                   {errors[field.name] && <p className="sh-error" id={`buyer-${field.name}-error`}>{errors[field.name]}</p>}
+                  {field.name === "email" && meant && <p className="sh-meant" role="status">혹시 <button type="button" onClick={() => setBuyer({ ...buyer, email: meant })}>{meant}</button> 아닌가요?</p>}
                   {field.hint && <p className="sh-tip" id={`buyer-${field.name}-hint`}>{field.hint}</p>}
                 </div>
               ))}
@@ -137,6 +148,13 @@ export function Checkout({ product, shop, onPaid }: { product: Product; /** 없�
         </div>
 
         <div className="sh-pay">
+          {email && shop && (
+            <div className="sh-mailto">
+              <p>주문 메일을 받을 주소 <En>Your order email goes to</En></p>
+              <strong>{email}</strong>
+              <label className="sh-agree"><input id="confirm-email" type="checkbox" checked={confirmed === email} onChange={(event) => { setConfirmed(event.target.checked ? email : ""); setNotice(""); }} /><span>이 주소가 맞아요. (필수)<En>This address is correct. (Required)</En></span></label>
+            </div>
+          )}
           <label className="sh-agree"><input type="checkbox" checked={agreed} disabled={!shop} onChange={(event) => { setAgreed(event.target.checked); setNotice(""); }} /><span>주문 내용과 환불 안내를 확인했고, 이용약관과 환불 규정에 동의해요. (필수)<En>I’ve checked my order and agree to the terms and refund policy. (Required)</En></span></label>
           <button type="submit" className="sh-btn is-main" disabled={busy || !shop}>{!shop ? "결제 준비 중이에요" : busy ? "결제창을 여는 중" : `${won(product.price)} 결제하기`}</button>
           <p className="sh-status" role="status">{notice}</p>

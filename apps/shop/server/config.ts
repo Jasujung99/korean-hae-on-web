@@ -2,6 +2,7 @@
 // 셋 다 없으면 가짜 결제창으로 돈다. 일부만 있으면 멈추고 빠진 이름을 알려 준다. 값은 어디에도 찍지 않는다.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { businessNames, type Business } from "../shared/business.ts";
 
 const WEBHOOK = { env: "SHOP_PORTONE_WEBHOOK_SECRET", file: "portone_webhook_secret.txt" };
 
@@ -32,6 +33,32 @@ function reader(env: Env) {
 export const readWebhookSecret = (env: Env): string | null => reader(env)(WEBHOOK) || null;
 
 export const readPaddleWebhookSecret = (env: Env): string | null => reader(env)({ env: "SHOP_PADDLE_WEBHOOK_SECRET", file: "paddle_webhook_secret.txt" }) || null;
+
+/** 진짜로 메일이 나가므로 SHOP_SEND_MAIL=1을 줄 때만 쓴다. 없으면 보내지 않고 내용만 보여 준다. */
+export function readMailKey(env: Env): string | null {
+  if (env.SHOP_SEND_MAIL !== "1") return null;
+  const key = reader(env)({ env: "SHOP_MAIL_API_KEY", file: "hostinger_mail_api_key.txt" });
+  if (!key) throw new Error("SHOP_SEND_MAIL=1에는 SHOP_MAIL_API_KEY(hostinger_mail_api_key.txt)가 필요해요.");
+  return key;
+}
+
+/** 메일을 못 보냈을 때 알릴 곳(alert/Code.gs를 배포한 주소). 없으면 알리지 않고 '알려야 함'으로 남긴다. */
+export function readAlertUrl(env: Env): string | null {
+  const url = reader(env)({ env: "SHOP_ALERT_URL", file: "shop_alert_url.txt" });
+  if (url && !url.startsWith("https://script.google.com/")) throw new Error("shop_alert_url.txt는 https://script.google.com/으로 시작하는 웹 앱 주소여야 해요.");
+  return url || null;
+}
+
+/**
+ * 사업자 정보. 저장소가 공개라서 여기 적지 않고 SHOP_KEYS_DIR의 shop_business.json에서 읽는다.
+ * 빠진 것이 있으면 required일 때 멈추고, 아니면 빈자리임을 적는다.
+ */
+export function readBusiness(env: Env, required: boolean): Business {
+  const found = JSON.parse(reader(env)({ env: "SHOP_BUSINESS", file: "shop_business.json" }) || "{}") as Partial<Business>;
+  const missing = businessNames.filter((name) => !found[name]);
+  if (required && missing.length) throw new Error(`사업자 정보가 없어요(SHOP_KEYS_DIR의 shop_business.json): ${missing.join(", ")}`);
+  return Object.fromEntries(businessNames.map((name) => [name, found[name] ?? "(사업자 정보 파일 없음)"])) as Business;
+}
 
 /** 운영 DB라서 SHOP_USE_DB=1을 줄 때만 쓴다. 없으면 메모리에 둔다. */
 export function readDb(env: Env): { url: string; secretKey: string } | null {

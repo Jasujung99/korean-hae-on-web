@@ -26,3 +26,26 @@ export function readBuyer(input: Record<string, unknown>): { buyer: Buyer; error
 
   return { buyer: { name, email }, errors };
 }
+
+const COMMON = ["naver.com", "gmail.com", "hanmail.net", "daum.net", "kakao.com", "nate.com", "icloud.com", "outlook.com", "hotmail.com", "yahoo.com"];
+/** 위와 한 글자만 다르지만 정말 있는 곳 */
+const REAL = ["mail.com", "email.com", "ymail.com"];
+
+/** 한 글자를 빼거나 더하거나 바꾸거나, 이웃한 두 글자를 바꿔 적은 것인지 */
+function oneSlip(a: string, b: string): boolean {
+  let start = 0;
+  while (start < Math.min(a.length, b.length) && a[start] === b[start]) start += 1;
+  let end = 0;
+  while (end < Math.min(a.length, b.length) - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end += 1;
+  const [x, y] = [a.slice(start, a.length - end), b.slice(start, b.length - end)];
+  return (x.length <= 1 && y.length <= 1) || (x.length === 2 && y.length === 2 && x[0] === y[1] && x[1] === y[0]);
+}
+
+/** 많이 쓰는 메일 주소를 잘못 적은 것 같으면 고친 주소. gmial.com이면 gmail.com */
+export function suggestEmail(email: string): string | null {
+  const [name, domain = ""] = email.split("@");
+  const host = domain.toLowerCase();
+  if (!name || COMMON.includes(host) || REAL.includes(host)) return null;
+  const meant = COMMON.find((item) => oneSlip(host, item));
+  return meant ? `${name}@${meant}` : null;
+}

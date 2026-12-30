@@ -6,7 +6,8 @@
 // 3. 서버가 포트원에 직접 물어 금액·통화·상점·채널이 주문과 같을 때만 '결제됨'으로 바꾼다.
 // 4. 화면이 닫혀도 포트원의 결제 알림(웹훅)이 오면 같은 확인을 한다. 취소도 이 길로 들어온다.
 //    포스타트(나이스페이 직접 연결)는 카드 인증 결과가 서버로 오고, 서버가 승인을 요청해야 결제가 끝난다.
-// 5. '결제됨'인 주문만, 주문한 브라우저에만 자료를 준다.
+// 5. '결제됨'인 주문만 자료를 준다. 주문한 브라우저이거나, 주문 확인 메일의 링크(1년)로 들어온 때다.
+// 6. 결제됨·환불됨으로 바뀌면 메일을 보낸다(mail/mailroom.ts). 메일이 늦거나 실패해도 자료 받기는 막지 않는다.
 import { createHash, randomBytes } from "node:crypto";
 import { verify as verifyWebhook } from "@portone/server-sdk/webhook";
 import { Hono, type Context } from "hono";
@@ -16,6 +17,7 @@ import type { OrderView, PayChannel, PayMode, PayRequest, ShopView } from "../sh
 import { readBuyer } from "../shared/buyer.ts";
 import { findPaper, findProduct, paperName, products, type Paper } from "../shared/products.ts";
 import { judge, type Verdict } from "./judge.ts";
+import type { Mailroom } from "./mail/mailroom.ts";
 import { judgeNicePay, NiceApproveUnknown, type NicePayGateway } from "./nicepay.ts";
 import type { Order, OrderRepo } from "./orders.ts";
 import { judgePaddle, verifyPaddleWebhook, type PaddleGateway } from "./paddle.ts";
@@ -34,6 +36,8 @@ export type ShopDeps = {
   /** 패들 채널이 있을 때만 */
   paddle?: PaddleGateway;
   orders: OrderRepo;
+  /** 없으면 메일을 보내지 않고, 메일의 링크도 열리지 않는다. */
+  mailroom?: Mailroom;
   /** 포트원 콘솔의 웹훅 시크릿. 없으면 결제 알림을 받지 않는다. */
   webhookSecret: string | null;
   /** 패들 알림 대상의 시크릿. 없으면 패들 알림을 받지 않는다. */
@@ -60,7 +64,7 @@ export function newOrderId(now: Date): string {
   return `haeon-${day}-${randomBytes(8).toString("hex")}`;
 }
 
-const view = (order: Order): OrderView => ({ id: order.id, productId: order.productId, name: order.name, amount: order.amount, currency: order.currency, status: order.status, createdAt: order.createdAt.toISOString() });
+const view = (order: Order): OrderView => ({ id: order.id, productId: order.productId, name: order.name, amount: order.amount, currency: order.currency, status: order.status, createdAt: order.createdAt.toISOString(), paidAt: order.paidAt?.toISOString() ?? null });
 
 export function createShopApp(deps: ShopDeps) {
   const now = deps.now ?? (() => new Date());
@@ -89,21 +93,33 @@ export function createShopApp(deps: ShopDeps) {
   });
 
   /** 결제사에 물어 주문 상태를 맞춘다. 화면의 확인과 결제 알림이 함께 쓴다. */
-  async function settle(order: Order): Promise<Order> {
+  async function settle(c: Context, order: Order): Promise<Order> {
     if (order.paddleId && !deps.paddle) throw new Error("패들 설정이 없음");
     const verdict = order.paddleId && deps.paddle
       ? judgePaddle(order, await deps.paddle.find(order.paddleId), deps.paddle.priceId)
       : isNicePay(order)
         ? judgeNicePay(order, await deps.nicepay!.find(order))
         : judge(order, await deps.lookup(order.id), deps);
-    return apply(order, verdict);
+    return apply(c, order, verdict);
   }
   const isNicePay = (order: Order) => Boolean(deps.nicepay) && order.channelKey === deps.nicepay!.clientKey;
 
-  async function apply(order: Order, verdict: Verdict): Promise<Order> {
+  async function apply(c: Context, order: Order, verdict: Verdict): Promise<Order> {
     if (verdict.problems.length) log(`${order.id} 결제가 주문과 다름: ${verdict.problems.join(", ")}`);
     if (verdict.status === order.status || verdict.status === "waiting") return order;
-    return { ...order, status: await deps.orders.advance(order.id, verdict.status) };
+    const status = await deps.orders.advance(order.id, verdict.status);
+    if (deps.mailroom) later(c, deps.mailroom.deliverFor(order.id));
+    return { ...order, status, ...(status === "paid" && !order.paidAt ? { paidAt: now() } : {}) };
+  }
+
+  /** 화면과 결제 알림을 기다리게 하지 않고 이어서 한다. Workers에서는 waitUntil에 맡겨야 끝까지 돈다. */
+  function later(c: Context, work: Promise<void>) {
+    const safe = work.catch((error) => log(`메일 처리 실패: ${error instanceof Error ? error.message : "unknown"}`));
+    try {
+      c.executionCtx.waitUntil(safe);
+    } catch {
+      // Node에는 executionCtx가 없다. 서버가 계속 떠 있어 그대로 끝까지 돈다.
+    }
   }
 
   /** 이 브라우저가 만든 주문만 찾는다. 남의 주문은 없는 주문과 똑같이 답한다. */
@@ -172,7 +188,7 @@ export function createShopApp(deps: ShopDeps) {
     const order = await ownOrder(c);
     if (!order) return c.json({ error: "no_order" }, 404);
     try {
-      return c.json({ order: view(await settle(order)) });
+      return c.json({ order: view(await settle(c, order)) });
     } catch (error) {
       log(`${order.id} ${error instanceof Error ? error.message : "조회 실패"}`);
       return c.json({ error: "lookup_failed" }, 502);
@@ -194,7 +210,7 @@ export function createShopApp(deps: ShopDeps) {
     const order = typeof id === "string" ? await deps.orders.find(id) : null;
     if (!order) return c.json({ ok: true });
     try {
-      await settle(order);
+      await settle(c, order);
     } catch (error) {
       log(`${order.id} 결제 알림 처리 실패: ${error instanceof Error ? error.message : "조회 실패"}`);
       return c.json({ error: "try_again" }, 503); // 포트원이 다시 보낸다.
@@ -218,7 +234,7 @@ export function createShopApp(deps: ShopDeps) {
       const orderId = (await deps.paddle.find(id))?.custom_data?.order_id;
       const order = typeof orderId === "string" ? await deps.orders.find(orderId) : null;
       // 주문 번호는 남이 적어 넣을 수도 있으므로, 우리가 만든 거래일 때만 처리한다.
-      if (order?.paddleId === id) await settle(order);
+      if (order?.paddleId === id) await settle(c, order);
     } catch (error) {
       log(`${id} 패들 알림 처리 실패: ${error instanceof Error ? error.message : "조회 실패"}`);
       return c.json({ error: "try_again" }, 503); // 패들이 다시 보낸다.
@@ -248,7 +264,7 @@ export function createShopApp(deps: ShopDeps) {
     try {
       const payment = await nicepay.approve(tid, order.amount);
       if (payment.resultCode === "0000") {
-        await apply(order, judgeNicePay(order, payment));
+        await apply(c, order, judgeNicePay(order, payment));
         return done();
       }
       log(`${order.id} 승인 거절: ${payment.resultCode}`);
@@ -277,7 +293,7 @@ export function createShopApp(deps: ShopDeps) {
     }
     const order = typeof event.orderId === "string" ? await deps.orders.find(event.orderId) : null;
     try {
-      if (order && isNicePay(order)) await settle(order);
+      if (order && isNicePay(order)) await settle(c, order);
     } catch (error) {
       log(`${order!.id} 포스타트 알림 처리 실패: ${error instanceof Error ? error.message : "조회 실패"}`);
       return c.json({ error: "try_again" }, 503);
@@ -287,7 +303,38 @@ export function createShopApp(deps: ShopDeps) {
 
   app.get("/api/orders/:id/file", async (c) => {
     const order = await ownOrder(c);
+    return order ? sendFile(c, order) : c.json({ error: "no_order" }, 404);
+  });
+
+  // 주문 확인 메일의 상태. 결제사에는 묻지 않는다.
+  app.get("/api/orders/:id/mail", async (c) => {
+    const order = await ownOrder(c);
     if (!order) return c.json({ error: "no_order" }, 404);
+    return c.json({ mail: order.status === "paid" ? ((await deps.mailroom?.view(order)) ?? null) : null });
+  });
+
+  app.post("/api/orders/:id/mail", async (c) => {
+    const order = await ownOrder(c);
+    if (!order) return c.json({ error: "no_order" }, 404);
+    if (order.status !== "paid" || !deps.mailroom) return c.json({ error: "no_mail" }, 409);
+    const result = await deps.mailroom.resend(order);
+    if (result !== "sent") return c.json({ error: result === "wait" ? "mail_wait" : "no_mail" }, result === "wait" ? 429 : 409);
+    return c.json({ mail: await deps.mailroom.view(order) });
+  });
+
+  // 주문 확인 메일의 링크. 쿠키가 없는 다른 기기에서도 1년 동안 열린다.
+  app.get("/api/files/:token", async (c) => {
+    const order = (await deps.mailroom?.openLink(c.req.param("token"))) ?? null;
+    if (!order) return c.json({ error: "no_link" }, 404);
+    return order === "expired" ? c.json({ error: "expired" }, 410) : c.json({ order: view(order) });
+  });
+  app.get("/api/files/:token/file", async (c) => {
+    const order = (await deps.mailroom?.openLink(c.req.param("token"))) ?? null;
+    if (!order) return c.json({ error: "no_link" }, 404);
+    return order === "expired" ? c.json({ error: "expired" }, 410) : sendFile(c, order);
+  });
+
+  async function sendFile(c: Context, order: Order) {
     if (order.status !== "paid") return c.json({ error: "not_paid" }, 402);
     const paper = findPaper(c.req.query("paper") ?? "a4");
     if (!paper) return c.json({ error: "no_paper" }, 400);
@@ -299,7 +346,7 @@ export function createShopApp(deps: ShopDeps) {
     c.header("Content-Type", "application/pdf");
     c.header("Content-Disposition", `attachment; filename="haeon-${order.productId}-${paper}.pdf"; filename*=UTF-8''${encodeURIComponent(`${order.name}-${paperName[paper]}.pdf`)}`);
     return c.body(file as Uint8Array<ArrayBuffer>);
-  });
+  }
 
   app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
   return app;
