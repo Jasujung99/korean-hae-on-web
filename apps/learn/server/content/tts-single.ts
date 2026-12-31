@@ -43,7 +43,7 @@ export function singleTtsStyle(kind: SingleTtsKind): string | null {
 
 export function buildSingleTtsRequestBody(input: {
   text: string;
-  /** 단어만: 글자 대신 보낼 실제 발음 */
+  /** 글자 대신 보낼 실제 발음 */
   reading?: string | null;
   kind: SingleTtsKind;
   voiceKey: PracticeVoiceKey;
@@ -118,7 +118,7 @@ export function buildScriptRequestBody(
 
 export async function generateSingleTts(input: {
   text: string;
-  /** 단어만: 글자 대신 보낼 실제 발음 */
+  /** 글자 대신 보낼 실제 발음 */
   reading?: string | null;
   kind: SingleTtsKind;
   voiceKey: PracticeVoiceKey;

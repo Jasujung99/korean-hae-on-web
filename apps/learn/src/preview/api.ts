@@ -210,6 +210,8 @@ export const teacherApi = {
       scene: string;
       example: string;
       extraExamples: string[];
+      /** 예문마다 하나씩(1번, 2~5번 순서). 비우거나 예문과 같으면 예문 그대로 읽는다 */
+      exampleReadings: string[];
       related: string;
       note: string;
       reason: string;

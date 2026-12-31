@@ -821,6 +821,36 @@ describe("실제 발음 칸", () => {
     expect(saves).toHaveLength(1);
   });
 
+  it("예문마다 실제 발음을 고쳐 함께 저장한다. 빈 예문에는 칸이 없고, 예문을 고치면 새 예문에서 다시 시작한다", async () => {
+    const saves = openContent((view) => {
+      const item = view.stages.flatMap((stage) => stage.items).find((row) => row.word === "모자")!;
+      Object.assign(item, { example: "모자를 써요.", exampleReading: "모자를 써여.", extraExamples: [{ index: 2, text: "모자가 커요.", audio: {}, turnsAudio: {} }] });
+    });
+    expect(await screen.findByText("읽기 모자를 써여.")).toBeInTheDocument();
+    await open("모자");
+    const field = (number: number) => screen.getByLabelText<HTMLTextAreaElement>(`예문 ${number} 실제 발음`);
+    expect([field(1).value, field(2).value]).toEqual(["모자를 써여.", "모자가 커요."]);
+    expect(screen.queryByLabelText("예문 3 실제 발음")).toBeNull();
+
+    type(screen.getByLabelText("예문 4"), "같이 가요.");
+    expect(field(4)).toHaveValue("같이 가요.");
+    type(field(4), "<가치>");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("예문 4: 예문의 실제 발음은 한글로");
+    expect(saves).toEqual([]);
+
+    type(field(4), "가치 가요.");
+    type(screen.getByLabelText("예문 1 (대표, 직접 작성)"), "모자를 벗어요.");
+    expect(field(1)).toHaveValue("모자를 벗어요.");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await vi.waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]!.body).toMatchObject({
+      example: "모자를 벗어요.",
+      extraExamples: ["모자가 커요.", "같이 가요."],
+      exampleReadings: ["모자를 벗어요.", "모자가 커요.", "가치 가요."],
+    });
+  });
+
   it("비교 낱말: 다르게 읽는 낱말만 옆에 보이고, 누르면 발음만 고치는 칸이 열린다", async () => {
     const saves = openContent();
     const table = await screen.findByRole("table", { name: "비교 낱말 목록" });
@@ -880,5 +910,6 @@ describe("실제 발음 칸", () => {
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     await vi.waitFor(() => expect(saves).toHaveLength(1));
     expect(saves[0]!.body).not.toHaveProperty("reading");
+    expect(saves[0]!.body).not.toHaveProperty("exampleReadings");
   });
 });

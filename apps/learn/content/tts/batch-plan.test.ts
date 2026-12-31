@@ -9,6 +9,7 @@ import { voicedAudioId } from "../practice-voices.ts";
 import {
   snapshotFromReferenceJson,
   snapshotSentenceAudioBase,
+  exampleSlots,
   snapshotWordAudioBase,
   workingSnapshot,
   type ReleaseCandidateItem,
@@ -229,6 +230,20 @@ describe("실제 발음", () => {
 
     const sentences = (list: ReturnType<typeof plan>) => list.filter((group) => group.kind === "sentences").map((group) => groupContents(group));
     expect(sentences(groups)).toEqual(sentences(plan(["sentences"], "s_ss", new Map())));
+  });
+
+  it("예문은 그 글자로 저장한 발음을 말하듯이·또박또박에 함께 보낸다. 글자를 고치면 옛 발음은 쓰지 않는다", () => {
+    const word = ref.items.find((row) => row.word === "시간" && row.groupId === "s_ss")!;
+    const slot = exampleSlots(word)[0]!;
+    const sent = (readings: Map<string, string>) =>
+      plan(["sentences", "turns"], "s_ss", readings).flatMap((group) => groupContents(group).flatMap((content) => content.text.split(" <long pause> ")));
+    const spoken = sent(new Map([[slot.readingBase, "바꾼 발음이에요."]]));
+    expect(spoken.filter((text) => text === "바꾼 발음이에요.")).toHaveLength(2);
+    expect(spoken).not.toContain(slot.text);
+
+    const edited = exampleSlots({ ...word, example: "다른 예문이에요." })[0]!;
+    expect(edited.audioBase).toBe(slot.audioBase);
+    expect(edited.readingBase).not.toBe(slot.readingBase);
   });
 
   it("PC에 있는 파일은 글자가 같아도 발음이 다르면 다시 만든다", () => {

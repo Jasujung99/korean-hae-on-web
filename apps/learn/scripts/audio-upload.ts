@@ -16,6 +16,8 @@ import type { SoundReadings } from "../content/sound-reading.ts";
 import {
   audioBaseOf,
   exampleSlots,
+  isExtraExampleAudioId,
+  sentenceReadingBase,
   snapshotWordAudioBase,
   type SnapshotStageZero,
   type SnapshotWord,
@@ -105,7 +107,12 @@ export function summarizeGroupAudio(
  */
 export function hasOutdatedReading(audioId: string, meta: AudioMeta | null, readings: SoundReadings): boolean {
   // 옛 이름 파일(word-Stage1-1871-모자)도 지금 이름(word-1871-모자)으로 저장한 발음을 찾는다.
-  const base = audioBaseOf(audioId).replace(/^word-Stage1-/, "word-");
+  const base = audioBaseOf(audioId).replace(/^(word|sentence)-Stage1-/, "$1-");
+  if (base.startsWith("sentence-")) {
+    // 1번 예문의 발음은 글자까지 붙인 이름으로 저장한다. 글자를 모르는 파일은 발음을 저장한 예문이 있으면 올리지 않는다.
+    if (!meta?.text && !isExtraExampleAudioId(base)) return [...readings.keys()].some((key) => key.startsWith(`${base}-x`));
+    return (meta?.reading ?? null) !== (readings.get(sentenceReadingBase(base, meta?.text ?? "")) ?? null);
+  }
   return (meta?.reading ?? null) !== (readings.get(base) ?? null);
 }
 

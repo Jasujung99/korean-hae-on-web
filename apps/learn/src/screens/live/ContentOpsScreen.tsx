@@ -3,7 +3,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { CONTENT_VOICES } from "../../../content/practice-voices.ts";
-import { READING_HINT, parseReading } from "../../../content/sound-reading.ts";
+import { READING_HINT, SENTENCE_READING_HINT, parseReading, parseSentenceReading } from "../../../content/sound-reading.ts";
 import type {
   ContentAudioCell,
   ContentItemView,
@@ -38,6 +38,7 @@ const FIELD_LABEL: Record<string, string> = {
   created: "추가",
   word: "단어",
   reading: "실제 발음",
+  exampleReadings: "예문 실제 발음",
   consonant: "자음",
   stage: "단계",
   substage: "세부 단계",
@@ -749,6 +750,20 @@ function InlineEditPanel({
     const list = (item.extraExamples ?? []).map((row) => row.text);
     return [...list, "", "", "", ""].slice(0, 4);
   });
+  // 예문 1~5번의 실제 발음. 처음에는 예문과 같고, 예문을 고치면 새 예문 그대로에서 다시 시작한다(단어와 같다).
+  const [exampleReadings, setExampleReadings] = useState<string[]>(() => {
+    const list = (item.extraExamples ?? []).map((row) => row.reading ?? row.text);
+    return [item.exampleReading ?? item.example, ...list, "", "", "", ""].slice(0, 5);
+  });
+  const setExampleReading = (index: number, value: string) =>
+    setExampleReadings((prev) => prev.map((old, i) => (i === index ? value : old)));
+  const exampleReadingField = (index: number, text: string) =>
+    readingsReady && text.trim() ? (
+      <label className="acct-field co-span-3 co-example-reading">
+        <span>예문 {index + 1} 실제 발음</span>
+        <textarea rows={1} value={exampleReadings[index] ?? ""} onChange={(event) => setExampleReading(index, event.target.value)} />
+      </label>
+    ) : null;
   const [related, setRelated] = useState(item.related);
   const [note, setNote] = useState(item.note);
   const [reason, setReason] = useState("");
@@ -774,6 +789,14 @@ function InlineEditPanel({
       setError("같은 예문이 두 번 들어 있어요.");
       return;
     }
+    const spoken = [example, ...extras].flatMap((text, index) =>
+      text.trim() ? [{ number: index + 1, text, reading: exampleReadings[index] ?? "" }] : [],
+    );
+    const wrong = readingsReady ? spoken.find((row) => !parseSentenceReading(row.reading, row.text).ok) : undefined;
+    if (wrong) {
+      setError(`예문 ${wrong.number}: ${SENTENCE_READING_HINT}`);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -786,6 +809,7 @@ function InlineEditPanel({
         scene: scene.trim(),
         example: example.trim(),
         extraExamples: extraList,
+        ...(readingsReady ? { exampleReadings: spoken.map((row) => row.reading.trim()) } : {}),
         related: related.trim(),
         note: note.trim(),
         reason: reason.trim(),
@@ -876,20 +900,28 @@ function InlineEditPanel({
                 rows={2}
                 value={example}
                 autoFocus={focusField === "example"}
-                onChange={(event) => setExample(event.target.value)}
+                onChange={(event) => {
+                  setExample(event.target.value);
+                  setExampleReading(0, event.target.value);
+                }}
               />
             </label>
+            {exampleReadingField(0, example)}
             {extras.map((text, index) => (
-              <label key={index} className="acct-field co-span-3">
-                <span>예문 {index + 2}</span>
-                <textarea
-                  rows={1}
-                  value={text}
-                  onChange={(event) =>
-                    setExtras((prev) => prev.map((value, i) => (i === index ? event.target.value : value)))
-                  }
-                />
-              </label>
+              <Fragment key={index}>
+                <label className="acct-field co-span-3">
+                  <span>예문 {index + 2}</span>
+                  <textarea
+                    rows={1}
+                    value={text}
+                    onChange={(event) => {
+                      setExtras((prev) => prev.map((value, i) => (i === index ? event.target.value : value)));
+                      setExampleReading(index + 1, event.target.value);
+                    }}
+                  />
+                </label>
+                {exampleReadingField(index + 1, text)}
+              </Fragment>
             ))}
             <label className="acct-field">
               <span>함께 쓰는 말</span>
@@ -1234,7 +1266,7 @@ function ContentRow({
           {item.example ? (
             <div className="co-example-wrap">
               {[
-                { index: 1, text: item.example, audio: item.exampleAudio, turnsAudio: item.turnsAudio },
+                { index: 1, text: item.example, reading: item.exampleReading, audio: item.exampleAudio, turnsAudio: item.turnsAudio },
                 ...(item.extraExamples ?? []),
               ].map((row) => {
                 const ready = row.turnsAudio && CONTENT_VOICES.some((voice) => row.turnsAudio?.[voice.key]?.ready);
@@ -1244,6 +1276,7 @@ function ContentRow({
                       {(item.extraExamples?.length ?? 0) > 0 ? <span className="co-example-num">{row.index}</span> : null}
                       {row.text}
                     </p>
+                    {row.reading ? <small className="co-reading">읽기 {row.reading}</small> : null}
                     <div className="co-example-audio">
                       <span className="co-sub">예문{row.index > 1 ? ` ${row.index}` : ""}</span>
                       {row.audio ? (

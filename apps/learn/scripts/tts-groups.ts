@@ -6,7 +6,7 @@
 // 생성 대상은 운영 DB 작업 표(숨김 제외, draft·approved)에서 읽는다. 예전 JSON 표는 `--source json`.
 // DB를 못 읽으면 JSON으로 넘어가지 않고 멈춘다.
 // 이미 묶음 방식으로 만든 파일은 건너뛴다. 단 meta의 글자나 실제 발음이 지금 표와 다르면(또는 DB 자산이 stale이면) 다시 만든다.
-// 콘텐츠 운영 화면에서 저장한 '실제 발음'이 있으면 글자 대신 그것을 읽힌다(예문은 제외). DB에 이미 있는 음성은 발음이 바뀌어도 그대로 둔다.
+// 콘텐츠 운영 화면에서 저장한 '실제 발음'이 있으면 글자 대신 그것을 읽힌다. DB에 이미 있는 음성은 발음이 바뀌어도 그대로 둔다.
 // 하나씩 만든 예전 파일은 `<id>--single`로, 다시 만들며 밀려난 묶음 파일은 `<id>--prev-<시각>`으로 옮겨 보관한다.
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";

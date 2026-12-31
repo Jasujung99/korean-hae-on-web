@@ -1,3 +1,4 @@
+import { sentenceReadingBase } from "../../content/snapshot.ts";
 import { describe, expect, it } from "vitest";
 import { snapshotFromReferenceJson, snapshotWordAudioBase } from "../../content/snapshot.ts";
 import { voicedAudioId } from "../../content/practice-voices.ts";
@@ -418,6 +419,14 @@ describe("PC 음성 도구의 실제 발음", () => {
     expect(hasOutdatedReading("word-Stage1-1871-모자", meta("모ː자"), moja)).toBe(false);
     expect(hasOutdatedReading("word-Stage1-1871-모자", null, readings)).toBe(false);
     expect(hasOutdatedReading("sentence-Stage1-1871-모자", null, moja)).toBe(false);
+    // 예문은 파일을 만들 때의 글자로 찾는다. 글자를 모르면 발음을 저장한 예문의 파일은 올리지 않는다.
+    const cap = new Map([[sentenceReadingBase("sentence-1871-모자", "모자를 써요."), "모자를 써여."]]);
+    const line = (text: string, reading?: string) => ({ ...meta(reading), text });
+    expect(hasOutdatedReading("sentence-1871-모자--erinome", line("모자를 써요."), cap)).toBe(true);
+    expect(hasOutdatedReading("sentence-Stage1-1871-모자", line("모자를 써요."), cap)).toBe(true);
+    expect(hasOutdatedReading("sentence-1871-모자--erinome--turns", line("모자를 써요.", "모자를 써여."), cap)).toBe(false);
+    expect(hasOutdatedReading("sentence-1871-모자--erinome", line("모자가 커요."), cap)).toBe(false);
+    expect(hasOutdatedReading("sentence-1871-모자--erinome", null, cap)).toBe(true);
 
     const assets = (reading?: string) =>
       buildUploadAssetInputs({

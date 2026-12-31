@@ -140,7 +140,7 @@ export function exampleTextHash(text: string): string {
   return hash.toString(36).padStart(6, "0").slice(-6);
 }
 
-export type ExampleSlot = { index: number; text: string; audioBase: string };
+export type ExampleSlot = { index: number; text: string; audioBase: string; /** 실제 발음을 저장하는 이름 */ readingBase: string };
 
 /**
  * 단어의 예문 목록(최대 5개)과 음원 기본 id.
@@ -151,10 +151,11 @@ export type ExampleSlot = { index: number; text: string; audioBase: string };
 export function exampleSlots(word: Pick<SnapshotWord, "id" | "entryId" | "word" | "groupId" | "example" | "extraExamples">): ExampleSlot[] {
   const base = snapshotSentenceAudioBase(word);
   const slots: ExampleSlot[] = [];
-  if (word.example.trim()) slots.push({ index: 1, text: word.example, audioBase: base });
+  if (word.example.trim()) slots.push({ index: 1, text: word.example, audioBase: base, readingBase: sentenceReadingBase(base, word.example) });
   for (const text of word.extraExamples ?? []) {
     if (!text.trim() || slots.length >= MAX_EXAMPLES) continue;
-    slots.push({ index: slots.length + 1, text, audioBase: `${base}-x${exampleTextHash(text)}` });
+    const audioBase = `${base}-x${exampleTextHash(text)}`;
+    slots.push({ index: slots.length + 1, text, audioBase, readingBase: sentenceReadingBase(audioBase, text) });
   }
   return slots;
 }
@@ -169,6 +170,14 @@ export function extraExampleMark(audioId: string): string | null {
 /** 2~5번 예문의 음원 id인지(1번과 구분해야 하는 곳에서 쓴다) */
 export function isExtraExampleAudioId(audioId: string): boolean {
   return extraExampleMark(audioId) !== null;
+}
+
+/**
+ * 예문의 실제 발음을 저장하는 이름. 1번 예문은 글자를 고쳐도 음원 id가 그대로라 글자 해시를 붙인다.
+ * 그래서 예문 글자를 고치면 옛 글자의 발음이 새 예문에 쓰이지 않고, 예문 순서를 바꿔도 발음이 따라간다.
+ */
+export function sentenceReadingBase(audioBase: string, text: string): string {
+  return isExtraExampleAudioId(audioBase) ? audioBase : `${audioBase}-x${exampleTextHash(text)}`;
 }
 
 /**
