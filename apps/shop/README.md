@@ -71,7 +71,9 @@ npm test
 
 해외에서 첫 화면(`/`)으로 들어오면 `functions/index.ts`가 `/en`으로 보낸다. 나라는 Cloudflare의 `request.cf.country`로 알고 저장하지 않으며, 모르면 해외로 본다. `/?lang=ko`이거나 가게 안에서 누른 링크면 한국어 화면에 둔다. 다른 주소는 나라와 상관없이 그대로 열린다. 이 함수는 배포한 곳에서만 돌아서, 내 컴퓨터에서는 `/en`을 직접 연다.
 
-영어 화면은 `src/en`, 영어 규정은 `src/content/en`에 있다. 달러 주문은 패들이 판매자(Merchant of Record)라서 환불 기한이 14일이고, 원화 주문은 7일이다. 한쪽 규정을 고치면 다른 쪽도 맞는지 본다. 패들 시험용(sandbox)은 셋을 모두 줘야 영어 주문이 열린다. PayPal은 패들 Checkout settings > Payment methods에서 켠다(원화 가격에는 나오지 않는다). 실제 판매용 키는 받지 않는다.
+상품 페이지의 구매 단추는 `/order`(계좌이체)와 `/en/order`(페이팔)로 간다. 두 화면(`src/Order.tsx`, `src/en/Order.tsx`)은 아직 모양만 있고 칸과 단추가 막혀 있다. 규정도 이 두 방법에 맞춰 적었다. 예전 `/checkout`(카드)과 `/en/checkout`(패들)은 고치지 않고 링크 없이 남겨 두었다.
+
+영어 화면은 `src/en`, 영어 규정은 `src/content/en`에 있다. 환불 기한은 달러 주문이 결제한 날부터 14일, 원화 주문이 파일 받는 메일이 온 날부터 7일이다. 한쪽 규정을 고치면 다른 쪽도 맞는지 본다. 패들 시험용(sandbox)은 셋을 모두 줘야 영어 주문이 열린다. PayPal은 패들 Checkout settings > Payment methods에서 켠다(원화 가격에는 나오지 않는다). 실제 판매용 키는 받지 않는다.
 
 | 환경 변수 | `SHOP_KEYS_DIR` 폴더의 파일 | 패들 시험용 화면 |
 |---|---|---|
@@ -103,6 +105,8 @@ wrangler pages deploy --branch main     # apps/shop에서. wrangler는 apps/exam
 
 ## 결제를 열기 전에 할 것
 
+- 계좌이체(`/order`): 입금자 이름 저장, 입금 안내 화면과 메일, 원장님 새 주문 알림과 확인 화면, 3일 뒤 자동 취소, 주문 메일의 결제·환불 문구. 계좌는 저장소에 적지 않고 키 폴더에서 읽는다. 새 주문 알림에 입금자 이름을 넣으면 개인정보처리방침의 맡긴 곳에 Google을 더한다.
+- 페이팔(`/en/order`): JS SDK 단추, 서버에서 금액과 결제 완료 확인, 받기 화면과 메일의 패들 문구 바꾸기, 샌드박스 시험. 카드 단추가 한국 판매자 계정에서 나오는지 실제 계정으로 확인하고, 나올 때만 카드로도 된다고 적는다.
 - 해외 판매: 패들 계정 확인과 도메인 심사를 마치고, 해외 접속이 `/en`으로 가는지 실제 주소에서 확인한다.
 - 포스타트: 실제 판매용 키(`R2_`)와 주소(`api.nicepay.co.kr`)는 일부러 막아 두었다(`server/config.ts`, `server/nicepay.ts`). 열 때 함께 바꾸고, 개발정보의 웹훅에 `https://<주소>/api/webhooks/nicepay`를 넣는다. TEST 상점의 승인 답은 임의 값이므로 실제 상점에서 소액 결제와 취소를 꼭 다시 확인한다.
 - 결제 알림 등록(포트원을 쓸 때만): 포트원 콘솔 [결제알림(Webhook) 관리]의 V2 테스트에 `https://<주소>/api/webhooks/portone`(버전 2024-04-25, JSON)을 넣고, 시크릿을 `SHOP_PORTONE_WEBHOOK_SECRET`(파일 `portone_webhook_secret.txt`)으로 준다. 포트원이 닿을 수 있는 공개 주소가 있어야 한다.

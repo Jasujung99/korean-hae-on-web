@@ -114,7 +114,7 @@ export function Product({ product }: { product: ProductInfo }) {
             <div className="sh-who"><ul>{copy.who.map((item) => <li key={item}>{item}</li>)}</ul><p><En>{copy.whoEn}</En></p></div>
             <div>
               <p className="sh-cost">{price} <span>PDF 2개를 함께 받아요.</span></p>
-              <a className="sh-btn is-main" href="/checkout">구매하기</a>
+              <a className="sh-btn is-main" href="/order">구매하기</a>
               <p className="sh-stop">{copy.stop} <a href="/refund">환불 규정</a></p>
               <p><En>{copy.stopEn}</En></p>
             </div>
@@ -180,7 +180,7 @@ export function Product({ product }: { product: ProductInfo }) {
           <svg viewBox="0 0 420 300" aria-hidden="true"><path d="M206 300C232 196 300 82 420 6V84C334 132 262 206 206 300Z" /></svg>
           <p className="sh-made">{copy.made}</p>
           <p lang="en">{copy.madeEn}</p>
-          <div>{price}<a className="sh-btn is-main" href="/checkout">구매하기</a></div>
+          <div>{price}<a className="sh-btn is-main" href="/order">구매하기</a></div>
           <p>{copy.stopShort} <En>{copy.stopShortEn}</En></p>
         </section>
 
@@ -209,7 +209,7 @@ export function Product({ product }: { product: ProductInfo }) {
           </div>
         </section>
       </main>
-      <div className="sh-bar"><p><span>{product.name}</span>{price}</p><a className="sh-btn" href="/checkout">구매하기</a></div>
+      <div className="sh-bar"><p><span>{product.name}</span>{price}</p><a className="sh-btn" href="/order">구매하기</a></div>
     </>
   );
 }

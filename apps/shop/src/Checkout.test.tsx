@@ -101,10 +101,12 @@ it.each([
   ["/", "ko", "11,900원", "US$12", "/?lang=ko", "/en"],
   ["/en", "en", "US$12", "11,900", "/?lang=ko", "/en"],
   ["/en/", "en", "US$12", "11,900", "/?lang=ko", "/en"],
-  ["/refund", "ko", "결제한 날부터 7일", "14 days", "/refund", "/en/refund"],
-  ["/en/refund", "en", "14 days", "결제한 날부터 7일", "/refund", "/en/refund"],
-  ["/en/terms", "en", "Merchant of Record", "제1조", "/terms", "/en/terms"],
+  ["/refund", "ko", "파일 받는 메일이 온 날부터 7일", "14 days", "/refund", "/en/refund"],
+  ["/en/refund", "en", "14 days", "파일 받는 메일이 온 날부터 7일", "/refund", "/en/refund"],
+  ["/en/terms", "en", "directly from haeon", "제1조", "/terms", "/en/terms"],
   ["/en/privacy", "en", "Hostinger Pte. Ltd.", "개인정보 보호법", "/privacy", "/en/privacy"],
+  ["/order", "ko", "입금자 이름", "US$12", "/order", "/en/order"],
+  ["/en/order", "en", "PayPal window", "11,900", "/order", "/en/order"],
   ["/en/nothing", "en", "Page not found.", "없는 주소", "/?lang=ko", "/en"],
 ])("주소 %s의 말과 가격", (path, lang, shown, hidden, ko, en) => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json(view(kg, paddle))));
@@ -116,12 +118,23 @@ it.each([
   expect(main).not.toContain(hidden);
   expect(container.textContent).not.toMatch(/undefined|\{\{/);
   expect([...container.querySelectorAll(".sh-lang a")].map((link) => link.getAttribute("href"))).toEqual([ko, en]);
+  // 손님이 가는 화면에는 이제 패들이 판다는 말이 없다.
+  expect(container.textContent).not.toMatch(/paddle|패들/i);
   if (lang === "en") {
     // 영어 화면의 안쪽 링크는 말을 바꾸는 것 말고 모두 영어 화면으로 간다.
-    const out = [...container.querySelectorAll('a[href^="/"]:not(.sh-lang a):not([href="/terms"])')].map((link) => link.getAttribute("href"));
+    const out = [...container.querySelectorAll('a[href^="/"]:not(.sh-lang a):not([href="/terms"]):not(.sh-switch)')].map((link) => link.getAttribute("href"));
     expect(out.filter((href) => !/^\/en(\/|$)/.test(href!))).toEqual([]);
-    expect(container.querySelector("footer")!.textContent).toContain("Paddle.com is the Merchant of Record for all our orders.");
   }
+});
+
+it.each([["/order", "주문 준비 중이에요", "/en/order"], ["/en/order", "Orders aren’t open yet", "/order"]])("새 주문 화면 %s은 닫혀 있고 서로 이어진다", (path, label, other) => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json(view(kg, paddle))));
+  window.history.replaceState(null, "", path);
+  const { container } = render(<App />);
+  expect(pay(label)!.hasAttribute("disabled")).toBe(true);
+  for (const input of container.querySelectorAll("input")) expect(input.matches(":disabled")).toBe(true);
+  expect(container.querySelector(".sh-switch")!.getAttribute("href")).toBe(other);
+  screen.getByRole("note");
 });
 
 const order: OrderView = { id: "haeon-20270104-0123456789abcdef", productId: "hangul-workbook", name: "한글 쓰기 워크북", amount: 11900, currency: "KRW", status: "paid", createdAt: "2027-01-04T01:00:00Z", paidAt: "2027-01-04T01:01:00Z" };

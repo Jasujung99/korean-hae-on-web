@@ -1,4 +1,4 @@
-// 이용약관·개인정보처리방침·환불 규정. 글은 src/content의 HTML에 있다. 영어판은 달러 주문에 쓰고, 패들 심사 조건에 맞춰 기준이 조금 다르다.
+// 이용약관·개인정보처리방침·환불 규정. 글은 src/content의 HTML에 있다. 영어판은 달러(페이팔) 주문에 쓰고, 환불 기한이 14일로 더 길다.
 import { useMemo } from "react";
 import privacyEn from "./content/en/privacy.html?raw";
 import refundEn from "./content/en/refund.html?raw";

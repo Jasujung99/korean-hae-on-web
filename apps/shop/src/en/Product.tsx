@@ -3,7 +3,7 @@ import { money, type Product as ProductInfo } from "../../shared/products.ts";
 import copy from "../content/workbook.json";
 import { Fact, Gallery, hands, image, type GalleryText } from "../Product.tsx";
 import { business } from "../ui.tsx";
-import { Ko, Mail, PaddleNet } from "./parts.tsx";
+import { Ko, Mail } from "./parts.tsx";
 
 const slide = (no: string, name: string) => <><span className="sh-page-no">Page {no}</span>{name}</>;
 const gallery: GalleryText = {
@@ -41,15 +41,15 @@ export function ProductEn({ product }: { product: ProductInfo }) {
           <Gallery text={gallery} />
           <div className="sh-buy">
             <div>
-              <p className="sh-tag">{copy.tagEn}</p>
+              <p className="sh-tag">{copy.tagEn} · Instant download</p>
               <h1>Hangul Writing Workbook</h1>
               <p className="sh-ko-name"><Ko>{product.name}</Ko></p>
             </div>
             <div className="sh-pitch"><p className="sh-big">{copy.bigEn}</p><p className="sh-lead">{copy.leadEn}</p></div>
             <div className="sh-who"><ul>{WHO.map((item) => <li key={item}>{item}</li>)}</ul></div>
             <div>
-              <p className="sh-cost">{price} <span>Tax included. You get both the A4 and Letter PDFs.</span></p>
-              <a className="sh-btn is-main" href="/en/checkout">Buy now</a>
+              <p className="sh-cost">{price} <span>You get both the A4 and Letter PDFs.</span></p>
+              <a className="sh-btn is-main" href="/en/order">Buy now</a>
               <p className="sh-stop">{REFUND} Please look through the sample pages first. <a href="/en/refund">Refund policy</a></p>
             </div>
           </div>
@@ -112,7 +112,7 @@ export function ProductEn({ product }: { product: ProductInfo }) {
         <section className="sh-close" aria-label="Buy the workbook">
           <svg viewBox="0 0 420 300" aria-hidden="true"><path d="M206 300C232 196 300 82 420 6V84C334 132 262 206 206 300Z" /></svg>
           <p className="sh-made">{copy.madeEn}</p>
-          <div>{price}<a className="sh-btn is-main" href="/en/checkout">Buy now</a></div>
+          <div>{price}<a className="sh-btn is-main" href="/en/order">Buy now</a></div>
           <p>{REFUND}</p>
         </section>
 
@@ -122,16 +122,16 @@ export function ProductEn({ product }: { product: ProductInfo }) {
             <Fact item={{ name: "Files", main: "Two PDFs, A4 and US Letter. Each has 33 pages and is about 4.6 MB.", more: ["The content is the same. Only the paper size is different.", "Instructions are in Korean and English."] }} />
             <Fact item={{ name: "You’ll need", main: "An app or web browser that opens PDFs, and a printer." }} />
             <Fact item={{ name: "Download", main: "Download right after you pay, and again for one year from the day you pay.", more: ["Your download page opens when the payment is complete. Nothing is shipped.", "The files you save don’t expire."] }} />
-            <Fact item={{ name: "Refunds", main: `${REFUND} After a download starts, a change-of-mind refund isn’t guaranteed.` }}>
+            <Fact item={{ name: "Refunds", main: `${REFUND} Once a download starts, we can’t refund a change of mind.` }}>
               <table className="sh-rows is-refund">
                 <thead><tr><th scope="col">When</th><th scope="col">Refund</th></tr></thead>
                 <tbody>
                   <tr><th scope="row">Before you download a file</th><td>Full refund if you ask within 14 days</td></tr>
-                  <tr><th scope="row">After a download starts</th><td>Not guaranteed for a change of mind. You can ask within 14 days, and Paddle reviews each request.</td></tr>
+                  <tr><th scope="row">After a download starts</th><td>No refund for a change of mind</td></tr>
                   <tr><th scope="row">Faulty or not as described</th><td>Full refund, even after download. Tell us within 3 months of getting the file and within 30 days of noticing the problem.</td></tr>
                 </tbody>
               </table>
-              <p>Ask at <PaddleNet />, or email your order number to <Mail />. If a minor pays without a parent or guardian’s consent, the minor or the guardian may cancel the order. If the law where you live gives you more rights, you keep them.</p>
+              <p>Email your order number to <Mail />. We refund the PayPal account or card you paid with within 3 business days of your request. If a minor pays without a parent or guardian’s consent, the minor or the guardian may cancel the order. If the law where you live gives you more rights, you keep them.</p>
               <a className="sh-more" href="/en/refund">Read the full refund policy</a>
             </Fact>
             <Fact item={{ name: "Use", main: "Print as many copies as you need for your own study or for one class you teach." }}>
@@ -139,11 +139,11 @@ export function ProductEn({ product }: { product: ProductInfo }) {
               <ul className="sh-marks">{CANNOT.map((item) => <li key={item}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5" /></svg>{item}</li>)}</ul>
               <a className="sh-more" href="/en/terms">Read the full terms and conditions</a>
             </Fact>
-            <Fact item={{ name: "Made by", main: `haeon (Haeum Korean), Republic of Korea\n${business.email} · ${business.phone} (within Korea)`, more: ["Paddle.com is our online reseller and the Merchant of Record for your order.", "Published in December 2026. Typefaces: Eunpyeong Saga Dokseo (Eunpyeong-gu, KOGL Type 1) and Chosun Gungseo (The Chosun Ilbo)."] }} />
+            <Fact item={{ name: "Made by", main: `haeon (Haeum Korean), Republic of Korea\n${business.email} · ${business.phone} (within Korea)`, more: ["Published in December 2026. Typefaces: Eunpyeong Saga Dokseo (Eunpyeong-gu, KOGL Type 1) and Chosun Gungseo (The Chosun Ilbo)."] }} />
           </div>
         </section>
       </main>
-      <div className="sh-bar"><p><span>Hangul Writing Workbook</span>{price}</p><a className="sh-btn" href="/en/checkout">Buy now</a></div>
+      <div className="sh-bar"><p><span>Hangul Writing Workbook</span>{price}</p><a className="sh-btn" href="/en/order">Buy now</a></div>
     </>
   );
 }

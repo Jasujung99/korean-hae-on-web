@@ -24,11 +24,8 @@ export function FooterEn() {
           <a href="/en/terms">Terms and conditions</a>
           <a href="/en/privacy"><strong>Privacy policy</strong></a>
           <a href="/en/refund">Refund policy</a>
-          <a href="https://paddle.net" target="_blank" rel="noopener">Payment help (paddle.net)</a>
           <a href={`https://www.ftc.go.kr/bizCommPop.do?wrkr_no=${business.number.replace(/\D/g, "")}`} target="_blank" rel="noopener">Business registration (in Korean)</a>
         </nav>
-        {/* 패들 심사에서 찾는 문장이라 그대로 둔다. */}
-        <p className="sh-seller"><span>Orders in US dollars</span> Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders.</p>
         <dl>{rows.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
         <p className="sh-sign"><span>At ease. As yourself.</span><span>© 2026 haeonkorean</span></p>
       </div>

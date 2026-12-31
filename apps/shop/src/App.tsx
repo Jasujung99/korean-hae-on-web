@@ -7,8 +7,10 @@ import { Doc, docs, type DocPath } from "./Doc.tsx";
 import { Done, LinkFiles, Message } from "./Done.tsx";
 import { CheckoutEn } from "./en/Checkout.tsx";
 import { DoneEn, LinkFilesEn } from "./en/Done.tsx";
+import { OrderEn } from "./en/Order.tsx";
 import { FooterEn } from "./en/parts.tsx";
 import { ProductEn } from "./en/Product.tsx";
+import { Order } from "./Order.tsx";
 import { Product } from "./Product.tsx";
 import { En, Footer, Header, isOpen } from "./ui.tsx";
 
@@ -16,12 +18,14 @@ const product = products[0]!;
 const pathNow = () => window.location.pathname.replace(/\/+$/, "") || "/";
 const TITLES: Record<string, { ko: string; en: string }> = {
   "/": { ko: product.name, en: "Hangul Writing Workbook" },
+  "/order": { ko: "주문하기", en: "Checkout" },
   "/checkout": { ko: "주문하기", en: "Checkout" },
   "/done": { ko: "파일 받기", en: "Your files" },
   ...docs,
 };
 
-/** 주소가 말과 결제를 함께 정한다. "/en…"은 영어·달러(패들), 나머지는 한국어·원. */
+/** 주소가 말과 결제를 함께 정한다. "/en…"은 영어·달러, 나머지는 한국어·원.
+ * 상품 페이지는 /order(계좌이체, 영어는 페이팔)로 간다. /checkout(카드, 영어는 패들)은 링크 없이 남겨 둔다. */
 export function App() {
   const [address, setAddress] = useState(pathNow);
   const [shop, setShop] = useState<ShopView | null>(null);
@@ -53,6 +57,7 @@ export function App() {
   function screen() {
     if (path === "/") return english ? <ProductEn product={product} /> : <Product product={product} />;
     if (path in docs) return <Doc path={path as DocPath} english={english} />;
+    if (path === "/order") return english ? <OrderEn product={product} /> : <Order product={product} />;
     if (path === "/checkout") {
       if (failed) return <Message title={english ? "This page didn’t load." : "화면을 불러오지 못했어요."}><button type="button" className="sh-btn" onClick={() => window.location.reload()}>{english ? "Reload" : "다시 불러오기"}</button></Message>;
       if (isOpen && !shop) return <Message title={english ? "Loading." : "불러오고 있어요."} />;
@@ -71,7 +76,7 @@ export function App() {
   return (
     <div className={`sh-page${english ? " is-en" : ""}`}>
       <Header path={token || path in TITLES ? path : "/"} english={english} />
-      {!isOpen && (path === "/" || path === "/checkout") && <p className="sh-note" role="note"><span>{english ? "Coming soon. Orders aren’t open yet." : <>판매를 준비하고 있어요. 아직 결제할 수 없어요. <En>Coming soon. Orders aren’t open yet.</En></>}</span></p>}
+      {(path === "/order" || (!isOpen && (path === "/" || path === "/checkout"))) && <p className="sh-note" role="note"><span>{english ? "Coming soon. Orders aren’t open yet." : <>판매를 준비하고 있어요. 아직 주문할 수 없어요. <En>Coming soon. Orders aren’t open yet.</En></>}</span></p>}
       {shop && path === "/checkout" && <TestNote shop={shop} english={english} />}
       {screen()}
       {english ? <FooterEn /> : <Footer />}

@@ -1,6 +1,6 @@
 {
-  "tag": "인쇄용 PDF · 33쪽 · A4와 Letter · 결제하면 바로 받기",
-  "tagEn": "Printable PDF · 33 pages · A4 & US Letter · Instant download",
+  "tag": "인쇄용 PDF · 33쪽 · A4와 Letter · 입금 확인 뒤 메일로 받기",
+  "tagEn": "Printable PDF · 33 pages · A4 & US Letter",
   "big": "반듯한 기본 글자부터 자연스러운 손글씨까지, 한 권으로 익혀요.",
   "bigEn": "Build clear Hangul shapes and natural Korean handwriting together.",
   "lead": "곧은 획과 흐르는 붓글씨 획을 나란히 따라 써요. 첫 모음부터 원고지·줄노트 문장까지 33쪽에 담았어요.",
@@ -244,12 +244,12 @@
     },
     "get": {
       "name": "받기",
-      "main": "결제하면 바로 내려받아요. 결제한 날부터 1년 동안 다시 받을 수 있어요.",
+      "main": "입금을 확인하면 파일 받는 링크를 메일로 보내요. 입금을 확인한 날부터 1년 동안 다시 받을 수 있어요.",
       "more": [
-        "결제가 끝나면 받기 화면이 열려요. 배송은 없어요.",
+        "보통 하루 안, 늦어도 3영업일 안에 보내요. 배송은 없어요.",
         "받은 파일은 기간 제한 없이 쓸 수 있어요."
       ],
-      "en": "Download right after payment, and again for one year from purchase. The files you save don’t expire."
+      "en": "We email your download link once we confirm your bank transfer, usually within a day and within 3 business days at the latest. You can download again for one year. The files you save don’t expire."
     },
     "refund": {
       "name": "환불",
@@ -272,7 +272,7 @@
   "refund": [
     {
       "when": "파일을 받기 전",
-      "what": "결제한 날부터 7일 안에 전액 환불",
+      "what": "파일 받는 메일이 온 날부터 7일 안에 전액 환불",
       "whenEn": "Before you download",
       "whatEn": "Full refund within 7 days"
     },
@@ -289,8 +289,8 @@
       "whatEn": "Full refund, even after download. Tell us within 3 months of receiving the file and within 30 days of noticing the problem."
     }
   ],
-  "refundNote": "환불은 신청한 날부터 3영업일 안에 처리해요. {{email}}으로 주문 번호를 보내 주세요. 미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 주문을 취소할 수 있어요.",
-  "refundNoteEn": "Email your order number to {{email}}. We process refunds within 3 business days of your request. If a minor pays without a legal guardian’s consent, the minor or the guardian may cancel the order.",
+  "refundNote": "환불은 신청한 날부터 3영업일 안에 계좌로 보내드려요. {{email}}으로 주문 번호와 환불받을 계좌를 보내 주세요. 미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 주문을 취소할 수 있어요.",
+  "refundNoteEn": "Email your order number and your Korean bank account to {{email}}. We send refunds within 3 business days of your request. If a minor pays without a legal guardian’s consent, the minor or the guardian may cancel the order.",
   "cant": [
     "파일이나 그 일부를 다시 팔거나 나눠 주기",
     "다른 사람과 공유하거나 온라인에 올리기",
