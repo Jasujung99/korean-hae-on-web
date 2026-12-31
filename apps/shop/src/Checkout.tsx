@@ -7,7 +7,7 @@ import { ApiError, createOrder, noticeOf } from "./api.ts";
 import copy from "./content/workbook.json";
 import { openPayWindow, unpaidReason, type PayResult } from "./pay.ts";
 import { image } from "./Product.tsx";
-import { En, Small, Title } from "./ui.tsx";
+import { ConfirmEmail, En, Field, Meant, Small, Title } from "./ui.tsx";
 
 const FakePayWindow = import.meta.env.DEV ? lazy(() => import("./FakePayWindow.tsx")) : null;
 
@@ -27,7 +27,7 @@ export function Checkout({ product, shop, onPaid }: { product: Product; /** 없�
   const [channelId, setChannelId] = useState("");
   const [fakePay, setFakePay] = useState<PortOneRequest | null>(null);
   // 결제사가 여럿이면(시험할 때) 고른다.
-  const channels = shop?.channels.filter((item) => item.kind !== "paddle") ?? [];
+  const channels = shop?.channels.filter((item) => item.kind === "portone" || item.kind === "nicepay") ?? [];
   const channel = channels.find((item) => item.id === channelId) ?? channels[0];
   // 접속한 나라와 가진 카드가 다를 수 있어서 영어(달러) 주문으로 가는 링크를 둔다.
   const typed = readBuyer(buyer);
@@ -114,22 +114,10 @@ export function Checkout({ product, shop, onPaid }: { product: Product; /** 없�
           <section>
             <Small ko="구매자 정보" en="Your details" />
             <fieldset className="sh-fields" disabled={!shop}>
-              {FIELDS.map((field) => (
-                <div className={`sh-field is-${field.name}`} key={field.name}>
-                  <label htmlFor={`buyer-${field.name}`}>{field.label} <En>{field.en}</En></label>
-                  <input
-                    id={`buyer-${field.name}`}
-                    type={field.type}
-                    autoComplete={field.autoComplete}
-                    value={buyer[field.name]}
-                    onChange={(event) => setBuyer({ ...buyer, [field.name]: event.target.value })}
-                    aria-invalid={Boolean(errors[field.name])}
-                    aria-describedby={[errors[field.name] && `buyer-${field.name}-error`, field.hint && `buyer-${field.name}-hint`].filter(Boolean).join(" ") || undefined}
-                  />
-                  {errors[field.name] && <p className="sh-error" id={`buyer-${field.name}-error`}>{errors[field.name]}</p>}
-                  {field.name === "email" && meant && <p className="sh-meant" role="status">혹시 <button type="button" onClick={() => setBuyer({ ...buyer, email: meant })}>{meant}</button> 아닌가요?</p>}
-                  {field.hint && <p className="sh-tip" id={`buyer-${field.name}-hint`}>{field.hint}</p>}
-                </div>
+              {FIELDS.map(({ name, ...field }) => (
+                <Field key={name} id={`buyer-${name}`} {...field} value={buyer[name]} error={errors[name]} onChange={(value) => setBuyer({ ...buyer, [name]: value })}>
+                  {name === "email" && meant && <Meant email={meant} onPick={() => setBuyer({ ...buyer, email: meant })} />}
+                </Field>
               ))}
             </fieldset>
             <p className="sh-fine">이 정보는 결제와 주문 확인, 문의 답변에만 써요. 만 14세 미만은 보호자가 주문해 주세요. <a href="/privacy">개인정보처리방침</a></p>
@@ -148,13 +136,7 @@ export function Checkout({ product, shop, onPaid }: { product: Product; /** 없�
         </div>
 
         <div className="sh-pay">
-          {email && shop && (
-            <div className="sh-mailto">
-              <p>주문 메일을 받을 주소 <En>Your order email goes to</En></p>
-              <strong>{email}</strong>
-              <label className="sh-agree"><input id="confirm-email" type="checkbox" checked={confirmed === email} onChange={(event) => { setConfirmed(event.target.checked ? email : ""); setNotice(""); }} /><span>이 주소가 맞아요. (필수)<En>This address is correct. (Required)</En></span></label>
-            </div>
-          )}
+          {email && shop && <ConfirmEmail label="주문 메일을 받을 주소" email={email} checked={confirmed === email} onChange={(yes) => { setConfirmed(yes ? email : ""); setNotice(""); }} />}
           <label className="sh-agree"><input type="checkbox" checked={agreed} disabled={!shop} onChange={(event) => { setAgreed(event.target.checked); setNotice(""); }} /><span>주문 내용과 환불 안내를 확인했고, 이용약관과 환불 규정에 동의해요. (필수)<En>I’ve checked my order and agree to the terms and refund policy. (Required)</En></span></label>
           <button type="submit" className="sh-btn is-main" disabled={busy || !shop}>{!shop ? "결제 준비 중이에요" : busy ? "결제창을 여는 중" : `${won(product.price)} 결제하기`}</button>
           <p className="sh-status" role="status">{notice}</p>

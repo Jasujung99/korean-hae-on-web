@@ -92,7 +92,7 @@ export function layout(options: { language: "ko" | "en"; subject: string; /** �
   const font = `font-family:${ko ? SANS : SERIF};color:${INK}${ko ? ";word-break:keep-all" : ""};overflow-wrap:break-word`;
   const logo = `<a href="${site}${ko ? "/" : "/en"}"><img src="${site}/mail-logo.png" alt="${ko ? "해온 haeon" : "haeon"}" width="87" height="32" border="0" style="display:block;width:87px;height:32px;color:${INK};font-size:18px"></a>`;
   const body = sections.map((section, index) => `<div style="padding-top:${index ? 36 : 20}px">${stack(section, 14, ko)}</div>`).join("\n");
-  const footer = `<div style="padding-top:36px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding-top:14px;border-top:1px solid #9f9e99;font-size:13px;line-height:21px;color:${MUTED}"><p style="margin:0;font-size:14px;line-height:34px">${links.map((item) => link(item.url, item.text)).join("&emsp; ")}</p>${foot.map((line) => `<p style="margin:8px 0 0">${html(line)}</p>`).join("")}<p lang="en" style="margin:8px 0 0;font-family:${SERIF};font-size:15px;line-height:23px">At ease. As yourself.</p></td></tr></table></div>`;
+  const footer = `<div style="padding-top:36px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding-top:14px;border-top:1px solid #9f9e99;font-size:13px;line-height:21px;color:${MUTED}">${links.length ? `<p style="margin:0;font-size:14px;line-height:34px">${links.map((item) => link(item.url, item.text)).join("&emsp; ")}</p>` : ""}${foot.map((line) => `<p style="margin:8px 0 0">${html(line)}</p>`).join("")}<p lang="en" style="margin:8px 0 0;font-family:${SERIF};font-size:15px;line-height:23px">At ease. As yourself.</p></td></tr></table></div>`;
   return {
     html: `<!doctype html>
 <html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"><title>${escape(options.subject)}</title>
@@ -109,6 +109,6 @@ ${footer}
 <!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table>
 </body></html>`,
-    text: [...sections.map((section) => section.map(blockText).join("\n\n")), "--", links.map((item) => `${item.text}: ${item.url}`).join("\n"), ...foot.map(plain)].join("\n\n"),
+    text: [...sections.map((section) => section.map(blockText).join("\n\n")), ...(foot.length ? ["--", links.map((item) => `${item.text}: ${item.url}`).join("\n"), ...foot.map(plain)] : [])].join("\n\n"),
   };
 }

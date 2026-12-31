@@ -10,3 +10,8 @@
 /en/files/*
   Referrer-Policy: no-referrer
   X-Robots-Tag: noindex, nofollow
+/owner/*
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow
+/en/order
+  Cross-Origin-Opener-Policy: same-origin-allow-popups

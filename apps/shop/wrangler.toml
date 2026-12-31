@@ -1,4 +1,19 @@
 # Cloudflare Pages 프로젝트 설정 (해온 자료 판매 shop.haeonkorean.com)
+# 배포: README의 "올리기". 비밀값은 여기 적지 않고 `wrangler pages secret put`으로 Cloudflare에만 둔다:
+#   SHOP_DB_SECRET_KEY, SHOP_MAIL_API_KEY, SHOP_ALERT_URL, SHOP_BUSINESS, SHOP_ACCOUNT, SHOP_KEEP_SECRET, SHOP_PAYPAL_CLIENT_ID, SHOP_PAYPAL_SECRET
 name = "haeon-shop"
 pages_build_output_dir = "dist/client"
 compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+SHOP_ENV = "live"
+SHOP_SITE = "https://shop.haeonkorean.com"
+SHOP_DB_URL = "https://cryirvqcpgcdmaupyllq.supabase.co"
+# 주문을 받는 방법. "bank", "bank,paypal". 비우면 주문을 받지 않는다(이미 받은 주문은 그대로 처리한다).
+SHOP_OPEN = ""
+
+# 파는 PDF. 공개하지 않는 버킷이고 서버만 읽는다.
+[[r2_buckets]]
+binding = "SHOP_FILES"
+bucket_name = "haeon-shop-files"

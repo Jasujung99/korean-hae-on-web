@@ -3,28 +3,43 @@
 // https://github.com/nicepayments/nicepay-manual/blob/main/api/payment-window-server.md
 
 export type Buyer = { name: string; email: string };
-export type BuyerErrors = Partial<Record<keyof Buyer, string>>;
+export type BuyerErrors = Partial<Record<keyof Buyer | "payer", string>>;
 
 export const BUYER_NAME_MAX_BYTES = 30;
 export const BUYER_EMAIL_MAX_BYTES = 60;
+/** 계좌이체와 페이팔에는 카드 결제창의 제한이 없다. DB의 제한만 지킨다. */
+const LONG_NAME = 60;
+const LONG_EMAIL = 254;
 /** 영문 주소. +, -, _ 같은 기호도 받는다. */
 const EMAIL = /^[\w.!#$%&'*+/=?^`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 export const byteLength = (text: string) => new TextEncoder().encode(text).length;
 
 const text = (value: unknown) => (typeof value === "string" ? value.normalize("NFC").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim() : "");
 
+const nameError = (label: string, name: string, max: number) =>
+  !name ? `${label}을 적어 주세요.` : byteLength(name) > max ? `${label}이 길어요. 한글 ${max / 3}자, 영문 ${max}자까지 쓸 수 있어요.` : "";
+const emailError = (email: string, max: number) =>
+  !EMAIL.test(email) ? "이메일 주소를 확인해 주세요." : byteLength(email) > max ? `이메일 주소가 길어요. ${max}자까지 쓸 수 있어요.` : "";
+/** 빈 글은 문제가 없다는 뜻이라 뺀다. */
+const only = (errors: BuyerErrors) => Object.fromEntries(Object.entries(errors).filter(([, message]) => message)) as BuyerErrors;
+
+/** 카드 주문 */
 export function readBuyer(input: Record<string, unknown>): { buyer: Buyer; errors: BuyerErrors } {
-  const name = text(input.name);
-  const email = text(input.email);
-  const errors: BuyerErrors = {};
+  const buyer = { name: text(input.name), email: text(input.email) };
+  return { buyer, errors: only({ name: nameError("이름", buyer.name, BUYER_NAME_MAX_BYTES), email: emailError(buyer.email, BUYER_EMAIL_MAX_BYTES) }) };
+}
 
-  if (!name) errors.name = "이름을 적어 주세요.";
-  else if (byteLength(name) > BUYER_NAME_MAX_BYTES) errors.name = "이름이 길어요. 한글 10자, 영문 30자까지 쓸 수 있어요.";
+/** 계좌이체 주문. payer는 통장에 찍힐 이름이다. */
+export function readBankBuyer(input: Record<string, unknown>): { buyer: Buyer; payer: string; errors: BuyerErrors } {
+  const buyer = { name: text(input.name), email: text(input.email) };
+  const payer = text(input.payer);
+  return { buyer, payer, errors: only({ name: nameError("이름", buyer.name, LONG_NAME), payer: nameError("입금자 이름", payer, LONG_NAME), email: emailError(buyer.email, LONG_EMAIL) }) };
+}
 
-  if (!EMAIL.test(email)) errors.email = "이메일 주소를 확인해 주세요.";
-  else if (byteLength(email) > BUYER_EMAIL_MAX_BYTES) errors.email = "이메일 주소가 길어요. 60자까지 쓸 수 있어요.";
-
-  return { buyer: { name, email }, errors };
+/** 페이팔 주문. 이메일만 받는다. */
+export function readEmail(value: unknown): string | null {
+  const email = text(value);
+  return emailError(email, LONG_EMAIL) ? null : email;
 }
 
 const COMMON = ["naver.com", "gmail.com", "hanmail.net", "daum.net", "kakao.com", "nate.com", "icloud.com", "outlook.com", "hotmail.com", "yahoo.com"];

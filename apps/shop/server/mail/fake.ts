@@ -13,6 +13,9 @@ export function createFakeMailSender() {
       return { status: "accepted" };
     },
     wasSent: async () => false,
+    async forget(words) {
+      for (let index = letters.length - 1; index >= 0; index -= 1) if (letters[index]!.text.includes(words)) letters.splice(index, 1);
+    },
   };
   /** 목록은 /api/dev/mails, 한 통은 /api/dev/mails/0 (글자만 보려면 ?text) */
   function show(url: URL): Response {

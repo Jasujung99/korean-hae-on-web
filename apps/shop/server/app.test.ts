@@ -212,7 +212,7 @@ describe("주문 상태와 DB", () => {
     expect(JSON.parse(calls[0]!.body)).toMatchObject({ id: sample.id, environment: "test", buyer_email: "a@b.kr", status: "waiting" });
     answer = () => Response.json([{ status: "paid" }]);
     expect(await repo.advance(sample.id, "paid")).toBe("paid");
-    expect(calls[1]).toMatchObject({ method: "PATCH", url: `https://db.example/rest/v1/shop_orders?id=eq.${sample.id}&environment=eq.test&status=in.(waiting,failed)&select=status` });
+    expect(calls[1]).toMatchObject({ method: "PATCH", url: `https://db.example/rest/v1/shop_orders?id=eq.${sample.id}&environment=eq.test&status=in.(waiting,failed,expired)&select=status` });
     expect(await repo.find("x&status=eq.paid")).toBeNull();
     expect(calls).toHaveLength(2);
     answer = () => Response.json({ code: "23514", message: "김해온 a@b.kr" }, { status: 400 });

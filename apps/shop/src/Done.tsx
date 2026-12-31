@@ -22,11 +22,12 @@ const PAPER: Record<Paper, { size: string; use: string }> = {
   letter: { size: "8.5 × 11인치 · PDF 4.6MB", use: "미국과 캐나다에서 쓰는 종이예요." },
 };
 
-export type Mailing = { mail: MailView | null; busy: boolean; result: "" | "again" | "wait" | "error"; resend: () => void };
+export type Mailing = { mail: MailView | null; /** 서버에 한 번이라도 물어봤는지 */ asked: boolean; busy: boolean; result: "" | "again" | "wait" | "error"; resend: () => void };
 
-/** 주문 확인 메일이 갔는지 본다. 보내는 중이면 끝날 때까지 몇 번 더 묻는다. */
+/** 지금 기다리는 메일(입금 안내나 주문 확인)이 갔는지 본다. 보내는 중이면 끝날 때까지 몇 번 더 묻는다. */
 export function useMail(id: string): Mailing {
   const [mail, setMail] = useState<MailView | null>(null);
+  const [asked, setAsked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Mailing["result"]>("");
   useEffect(() => {
@@ -35,6 +36,7 @@ export function useMail(id: string): Mailing {
       for (let count = 0; count < 8 && !left; count += 1) {
         const found = await getMail(id).catch(() => undefined);
         if (left) return;
+        setAsked(true);
         if (found !== undefined) setMail(found);
         if (found === null || (found && found.status !== "ready" && found.status !== "sending")) return;
         await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -53,7 +55,7 @@ export function useMail(id: string): Mailing {
     }
     setBusy(false);
   }
-  return { mail, busy, result, resend };
+  return { mail, asked, busy, result, resend };
 }
 
 function MailNote({ id }: { id: string }) {
@@ -82,10 +84,11 @@ function MailNote({ id }: { id: string }) {
 /** token이 있으면 메일의 링크로 들어온 것이다. 그때는 메일 상태를 보여 주지 않는다. */
 function Files({ order, token }: { order: OrderView; token?: string }) {
   const [got, setGot] = useState<Paper[]>([]);
+  const bank = order.method === "bank";
   const paid = order.paidAt ?? order.createdAt;
   return (
     <main className="sh-main">
-      {token ? <Title ko="파일을 받으세요." en="Your files are ready." /> : <Title ko="결제가 끝났어요." en="Your files are ready." />}
+      <Title ko={token ? "파일을 받으세요." : bank ? "입금을 확인했어요." : "결제가 끝났어요."} en="Your files are ready." />
       <div className="sh-order">
         <div className="sh-details is-files">
           <p>프린터에 넣는 종이에 맞는 파일을 받으세요. 둘 다 받아도 돼요.</p>
@@ -108,7 +111,7 @@ function Files({ order, token }: { order: OrderView; token?: string }) {
         </div>
         <section className="sh-box is-sage sh-summary">
           <Small ko="주문 내용" en="Your order" />
-          <Rows className="is-open" rows={[["주문 번호", order.id], ["상품", order.name], ["결제 금액", money(order.amount, order.currency)], ["결제한 날", day(paid)], ["다시 받기", `${day(paid, { years: 1 })}까지 (결제한 날부터 1년)`]]} />
+          <Rows className="is-open" rows={[["주문 번호", order.id], ["상품", order.name], ["결제 금액", money(order.amount, order.currency)], [bank ? "입금 확인한 날" : "결제한 날", day(paid)], ["다시 받기", `${day(paid, { years: 1 })}까지 (${bank ? "입금을 확인한" : "결제한"} 날부터 1년)`]]} />
         </section>
       </div>
     </main>
@@ -160,7 +163,7 @@ export function Done({ id, message }: { id: string; message?: string }) {
     case "mismatch":
       return <Message title="결제 내용이 주문과 달라요."><p>자료를 열지 않았어요. 다시 결제하지 말고 주문 번호를 해온에 알려 주세요.</p>{number}</Message>;
     case "cancelled":
-      return <Message title="취소된 결제예요."><p>{order.name} · {money(order.amount, order.currency)}</p>{number}{back}</Message>;
+      return <Message title="취소된 주문이에요."><p>{order.name} · {money(order.amount, order.currency)}</p>{number}{back}</Message>;
     case "failed":
       return <Message title="결제되지 않았어요."><p>{message ?? "카드를 확인하고 다시 결제해 주세요."}</p>{back}</Message>;
     default:
@@ -185,9 +188,9 @@ export function LinkFiles({ token }: { token: string }) {
   const { order, problem, load } = useLink(token);
   const back = <a className="sh-btn is-quiet" href="/">상품으로 돌아가기</a>;
   if (problem === "no_link") return <Message title="링크를 찾지 못했어요."><p>메일의 단추를 다시 눌러 주세요. 그래도 열리지 않으면 {business.email}으로 주문 번호를 알려 주세요.</p>{back}</Message>;
-  if (problem === "expired") return <Message title="다시 받을 수 있는 기간이 끝났어요."><p>결제한 날부터 1년 동안 받을 수 있어요. 도움이 필요하면 {business.email}으로 주문 번호를 알려 주세요.</p>{back}</Message>;
+  if (problem === "expired") return <Message title="다시 받을 수 있는 기간이 끝났어요."><p>파일은 1년 동안 받을 수 있어요. 도움이 필요하면 {business.email}으로 주문 번호를 알려 주세요.</p>{back}</Message>;
   if (problem) return <Message title="화면을 불러오지 못했어요."><p>인터넷 연결을 확인하고 다시 불러와 주세요.</p><button type="button" className="sh-btn" onClick={load}>다시 불러오기</button></Message>;
   if (!order) return <Message title="불러오고 있어요." />;
-  if (order.status !== "paid") return <Message title="취소된 결제예요."><p>{order.name} · {money(order.amount, order.currency)}</p><p>환불한 뒤에는 파일을 받을 수 없어요.</p><p className="sh-number">주문 번호 {order.id}</p>{back}</Message>;
+  if (order.status !== "paid") return <Message title="취소된 주문이에요."><p>{order.name} · {money(order.amount, order.currency)}</p><p>환불한 뒤에는 파일을 받을 수 없어요.</p><p className="sh-number">주문 번호 {order.id}</p>{back}</Message>;
   return <Files order={order} token={token} />;
 }

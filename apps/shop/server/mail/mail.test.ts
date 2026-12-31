@@ -9,7 +9,7 @@ import type { PortOnePayment } from "../portone.ts";
 import { createSupabaseMailRepo } from "../supabase-orders.ts";
 import { createHostingerSender, type Letter, type SendResult } from "./hostinger.ts";
 import { createMailroom, describe as describeMail } from "./mailroom.ts";
-import { createWriter } from "./messages.ts";
+import { createNotice, createWriter } from "./messages.ts";
 import { createMemoryMailRepo, type Mail } from "./repo.ts";
 
 const ORIGIN = "http://127.0.0.1:4178";
@@ -17,7 +17,7 @@ const SITE = "https://shop.example";
 const business: Business = { company: "해움한국어 (해온한국어)", owner: "김대표", number: "000-00-00000", mailOrder: "신고 후 표시", address: "서울 어딘가", phone: "0000-0000", email: "ask@example.com", hosting: "-", ownerEn: "Test Owner", addressEn: "Seoul" };
 const won: Order = { id: "haeon-20261226-0123456789abcdef", productId: "hangul-workbook", name: "한글 쓰기 워크북", amount: 11900, channelKey: "nice", currency: "KRW", buyer: { name: "김해온", email: "a@b.kr" }, ownerHash: "a".repeat(64), status: "waiting", createdAt: new Date("2026-12-26T00:00:00Z") };
 const usd: Order = { ...won, id: "haeon-20261226-fedcba9876543210", amount: 1200, currency: "USD", buyer: null, paddleId: "txn_1" };
-const write = createWriter({ site: SITE, business, cardBy: () => "나이스페이먼츠" });
+const write = createWriter({ site: SITE, business, cardBy: () => "나이스페이먼츠", account: { bank: "○○은행", number: "000-0000-0000", holder: "예금주님" } });
 const HOUR = 60 * 60_000;
 afterEach(() => vi.useRealTimers());
 
@@ -42,6 +42,7 @@ function setup(...answers: SendResult[]) {
         if (state.sentDown) throw new Error("down");
         return state.inSent;
       },
+      async forget() {},
     },
     paddleEmail: async (id) => `${id}@paddle.test`,
     alert: async (message) => {
@@ -176,7 +177,7 @@ describe("보내기와 상태", () => {
     expect(alerts[0]!.text).toContain(won.id);
     expect(JSON.stringify(alerts)).not.toMatch(/김해온|a@b\.kr/);
     const base = { orderId: won.id, attempts: 1, resends: 0, createdAt: new Date(), triedAt: null, nextAt: null, alert: "due", version: 1 } as const;
-    expect(describeMail({ ...base, kind: "refund", status: "failed", code: "NOT_READY" }).title).toBe("[해온 자료] 환불 안내 메일을 보내지 못했어요");
+    expect(describeMail({ ...base, kind: "refund", status: "failed", code: "NOT_READY" }).title).toBe("[상점] 환불 안내 메일을 보내지 못했어요");
   });
 
   it("환불하면 원화 주문만 환불 메일을 보내고, 못 보낸 확인 메일은 그만둔다", async () => {
@@ -216,6 +217,9 @@ describe("메일의 글", () => {
   const details = { to: "a@b.kr", token: "k".repeat(24), at: new Date("2027-01-07T00:00:00Z") };
   const paidAt = new Date("2027-01-04T06:12:00Z");
   const all = [write({ ...won, paidAt }, "order", details), write({ ...won, paidAt }, "refund", details), write({ ...usd, paidAt }, "order", details)] as const;
+  const bank: Order = { ...won, channelKey: "bank", payer: "김입금", dueAt: new Date("2027-01-07T14:59:59Z"), paidAt };
+  const transfer = [write(bank, "guide", details), write(bank, "order", details), write(bank, "refund", details)] as const;
+  const paypal = write({ ...usd, paddleId: undefined, channelKey: "paypal", paypalId: "PP1", buyer: { name: "", email: "a@b.com" }, paidAt }, "order", details);
 
   it("주문 확인 메일에 계약 내용과 링크, 문의 주소가 있다", () => {
     for (const body of [all[0].text, all[0].html]) {
@@ -227,9 +231,29 @@ describe("메일의 글", () => {
     expect(all[1].text).toContain("환불한 날: 2027년 1월 7일");
   });
 
-  it("세 통 모두 답장 대신 문의 주소를 알리고, 메일 앱에서 깨지는 것을 쓰지 않는다", () => {
-    for (const { html, text } of all) {
-      expect(text).toMatch(/문의는 ask@example\.com으로|please write to ask@example\.com/);
+  it("계좌이체 메일은 계좌와 기한을 알리고, 카드 이야기를 하지 않는다", () => {
+    for (const body of [transfer[0].text, transfer[0].html]) for (const words of ["○○은행", "000-0000-0000", "예금주님", "11,900원", "김입금", "1월 7일 목요일 밤 11시 59분", bank.id]) expect(body).toContain(words);
+    expect(transfer[0].text).not.toContain("/files/");
+    for (const words of ["입금을 확인했어요", "계좌이체", "이 메일이 온 날부터 7일 안에", "환불받을 계좌", "알려 주신 계좌로 보내드려요", "입금을 확인한 날부터 1년", `${SITE}/files/${"k".repeat(24)}`]) expect(transfer[1].text).toContain(words);
+    expect(transfer[2].text).toContain("알려 주신 계좌로 11,900원을 보냈어요");
+    for (const { text } of transfer) expect(text).not.toMatch(/카드|나이스/);
+  });
+
+  it("페이팔 메일은 해온이 파는 것으로 적고 패들을 말하지 않는다", () => {
+    for (const words of ["US$12", "PayPal", "we can’t refund a change of mind", `${SITE}/en/files/${"k".repeat(24)}`, "Haeum Korean"]) expect(paypal.text).toContain(words);
+    expect(paypal.text).not.toMatch(/paddle|tax included|isn’t guaranteed/i);
+  });
+
+  it("새 주문 알림에는 금액과 주문 번호만 있고 구매자 정보는 없다", () => {
+    const { to, subject, text } = createNotice({ site: SITE, business })(bank, "o".repeat(24));
+    expect([to, subject]).toEqual(["ask@example.com", "[상점] 새 주문 11,900원"]);
+    for (const words of [`${SITE}/owner/${"o".repeat(24)}`, "1월 7일 목요일 밤 11시 59분", bank.id]) expect(text).toContain(words);
+    expect(text).not.toMatch(/김해온|김입금|a@b\.kr/);
+  });
+
+  it("모두 답장 대신 문의 주소를 알리고, 메일 앱에서 깨지는 것을 쓰지 않는다", () => {
+    for (const { html, text } of [...all, ...transfer, paypal]) {
+      expect(text).toMatch(/ask@example\.com으로 보내 주세요|Please write to ask@example\.com/);
       expect(html).toContain('href="mailto:ask@example.com"');
       expect(html).not.toMatch(/display:\s*flex|<script|<svg|undefined|\{\{/);
       expect(text).not.toMatch(/undefined|<[a-z]/);
@@ -296,6 +320,17 @@ describe("호스팅어", () => {
     expect(await sender.wasSent("haeon-1", new Date("2026-12-26T01:01:00Z"))).toBe(false);
     expect(calls[1]).toMatchObject({ url: "/mailboxes/AC1/folders/INBOX.Sent/messages/search?perPage=25", body: { body: "haeon-1" } });
     await expect(hostinger(error(502, "X")).sender.wasSent("x", new Date())).rejects.toThrow("HTTP_502 X");
+  });
+
+  it("주문 번호가 든 보낸 메일만 찾아 지우고, 지우지 못하면 알린다", async () => {
+    let answer = () => Response.json({ data: [{ uid: 7, date: "2026-12-26T01:00:00Z" }, { uid: 9, date: "2026-12-26T02:00:00Z" }] });
+    const { sender, calls } = hostinger(() => (calls.at(-1)!.url.endsWith("/delete") ? new Response(null, { status: 204 }) : answer()));
+    await sender.forget("haeon-1");
+    expect(calls.at(-1)).toMatchObject({ url: "/mailboxes/AC1/folders/INBOX.Sent/messages/delete", body: { uids: [7, 9] } });
+    answer = () => Response.json({ data: [] });
+    await sender.forget("haeon-2");
+    expect(calls.filter((call) => call.url.endsWith("/delete"))).toHaveLength(1);
+    await expect(hostinger(() => Response.json({ data: [{ uid: 7, date: "" }] })).sender.forget("haeon-1")).rejects.toThrow("지우지 못함");
   });
 });
 

@@ -8,6 +8,7 @@ export type PayResult = { kind: "left" } | { kind: "done"; message?: string };
 export async function openPayWindow(pay: PayRequest): Promise<PayResult> {
   if (pay.kind === "paddle") return (await import("./paddle.ts")).openPaddleWindow(pay);
   if (pay.kind === "nicepay") return (await import("./nicepay.ts")).openNicePayWindow(pay);
+  if (pay.kind !== "portone") throw new Error(`열 결제창이 없음: ${pay.kind}`);
   return openPortOneWindow(pay);
 }
 

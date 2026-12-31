@@ -1,5 +1,6 @@
 // 개발 서버(vite)에 판매 API를 붙인다. 주문은 메모리에 두고, SHOP_USE_DB=1일 때만 DB에 저장한다.
-// 포트원 키가 있으면 테스트 채널, 없으면 가짜 결제창. 포스타트와 패들은 제 키가 있을 때만 나온다.
+// 포트원 키가 있으면 테스트 채널, 없으면 가짜 결제창. 포스타트, 패들, 페이팔(시험용)은 제 키가 있을 때만 나온다.
+// 계좌이체는 진짜 계좌 대신 가짜 계좌를 보여 준다. 새 주문 알림은 보내지 않고 이 창에 적는다.
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, resolve } from "node:path";
@@ -8,22 +9,25 @@ import { getRequestListener } from "@hono/node-server";
 import type { Plugin } from "vite";
 import { createAlertSender } from "./alert.ts";
 import { createShopApp } from "./app.ts";
-import { readAlertUrl, readBusiness, readDb, readMailKey, readNicePayKeys, readPaddleKeys, readPaddleWebhookSecret, readPortOneKeys, readWebhookSecret } from "./config.ts";
+import { readAlertUrl, readBusiness, readDb, readMailKey, readNicePayKeys, readPaddleKeys, readPaddleWebhookSecret, readPayPalKeys, readPortOneKeys, readWebhookSecret } from "./config.ts";
+import { createKeeper } from "./keeper.ts";
 import { createFakeMailSender } from "./mail/fake.ts";
 import { createFakePortOne, fakeChannelKey, FAKE_STORE_ID, type FakeOutcome } from "./fake-portone.ts";
 import { createHostingerSender } from "./mail/hostinger.ts";
 import { createMailroom } from "./mail/mailroom.ts";
-import { createWriter } from "./mail/messages.ts";
+import { createNotice, createWriter } from "./mail/messages.ts";
 import { createMemoryMailRepo } from "./mail/repo.ts";
 import { createNicePayGateway } from "./nicepay.ts";
-import { createMemoryOrderRepo } from "./orders.ts";
+import { BANK, createMemoryOrderRepo, PAYPAL } from "./orders.ts";
 import { createPaddleGateway } from "./paddle.ts";
+import { createPayPalGateway } from "./paypal.ts";
 import { createPortOneLookup } from "./portone.ts";
 import { createSupabaseMailRepo, createSupabaseOrderRepo } from "./supabase-orders.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 /** 테스트로 받아 볼 파일. 공개 저장소에 이미 있는 학습지라 실제로 팔 파일은 아니다. A4와 Letter 모두 이 파일을 준다. */
 const TEST_FILE = resolve(repoRoot, "hangeul_worksheet_1.pdf");
+const TEST_ACCOUNT = { bank: "○○은행", number: "000-0000-0000", holder: "(예금주 이름)" };
 
 export function shopApiPlugin(): Plugin {
   return {
@@ -39,21 +43,26 @@ export function shopApiPlugin(): Plugin {
       const origin = `http://127.0.0.1:${port}`;
       const nicepay = niceKeys ? createNicePayGateway(niceKeys) : undefined;
       const paddle = paddleKeys ? createPaddleGateway(paddleKeys) : undefined;
+      const paypalKeys = readPayPalKeys(process.env, true);
+      const paypal = paypalKeys ? createPayPalGateway({ ...paypalKeys, sandbox: true, site: origin }) : undefined;
       const memoryMails = createMemoryMailRepo();
       const orders = db ? createSupabaseOrderRepo({ ...db, environment: "test" }) : createMemoryOrderRepo(memoryMails);
       const mailKey = readMailKey(process.env);
       const alertUrl = readAlertUrl(process.env);
       const fakeMail = mailKey ? null : createFakeMailSender();
+      const sender = mailKey ? createHostingerSender({ apiKey: mailKey, from: "noreply@haeonkorean.com" }) : fakeMail!.sender;
+      const business = readBusiness(process.env, false);
       const mailroom = createMailroom({
         orders,
         mails: db ? createSupabaseMailRepo({ ...db, environment: "test" }) : memoryMails,
-        sender: mailKey ? createHostingerSender({ apiKey: mailKey, from: "noreply@haeonkorean.com" }) : fakeMail!.sender,
-        write: createWriter({ site: origin, business: readBusiness(process.env, false), cardBy: (order) => (order.channelKey === (keys?.channelKey ?? fakeChannelKey("inicis")) ? "KG이니시스" : "나이스페이먼츠") }),
+        sender,
+        notice: createNotice({ site: origin, business }),
+        write: createWriter({ site: origin, business, account: TEST_ACCOUNT, cardBy: (order) => (order.channelKey === (keys?.channelKey ?? fakeChannelKey("inicis")) ? "KG이니시스" : "나이스페이먼츠") }),
         paddleEmail: paddle?.email,
         // 가짜로 보낼 때는 진짜 알림도 보내지 않는다.
         alert: mailKey && alertUrl ? createAlertSender({ url: alertUrl }) : async ({ title, text }) => server.config.logger.info(`[shop] 관리자 알림(보내지 않음)\n${title}\n${text}`),
       });
-      const sweeping = setInterval(() => void mailroom.sweep().catch((error) => server.config.logger.warn(`[shop] ${error.message}`)), 30_000);
+      const sweeping = setInterval(createKeeper({ orders, mailroom, sender, paypal }), 30_000);
       server.httpServer?.once("close", () => clearInterval(sweeping));
       const app = createShopApp({
         mode: keys ? "test" : "fake",
@@ -67,9 +76,13 @@ export function shopApiPlugin(): Plugin {
             { id: "nice", name: "나이스정보통신", blockedCards: "KB국민카드와 NH농협카드", kind: "portone" as const, key: keys ? keys.niceChannelKey : fakeChannelKey("nice") },
           ]),
           { id: "paddle", name: "패들", blockedCards: "", kind: "paddle" as const, key: paddleKeys?.priceId ?? "" },
-        ].filter((channel) => channel.key),
+          { id: BANK, name: "계좌이체", blockedCards: "", kind: "bank" as const, key: BANK },
+          { id: PAYPAL, name: "페이팔", blockedCards: "", kind: "paypal" as const, key: paypal ? PAYPAL : "" },
+        ].filter((channel) => channel.key && process.env.SHOP_OPEN !== "none"),
         nicepay,
         paddle,
+        paypal,
+        account: TEST_ACCOUNT,
         lookup: keys ? createPortOneLookup(keys) : fake!.lookup,
         orders,
         mailroom,
@@ -95,6 +108,7 @@ export function shopApiPlugin(): Plugin {
       });
       server.config.logger.info(db ? "[shop] 주문을 DB에 저장해요." : "[shop] 주문을 메모리에만 둬요. 서버를 끄면 사라져요.");
       server.config.logger.info(mailKey ? "[shop] 주문 메일을 호스팅어로 진짜 보내요." : `[shop] 주문 메일을 보내지 않아요. 내용은 ${origin}/api/dev/mails 에서 봐요.`);
+      server.config.logger.info(paypal ? "[shop] 페이팔은 시험용(sandbox)으로 결제해요. 돈은 나가지 않아요." : "[shop] 페이팔 시험용 키가 없어 /en/order가 닫혀 있어요.");
       if (niceKeys) server.config.logger.info(niceKeys.secretKey ? "[shop] 포스타트 TEST 상점으로 승인까지 해요. 돈은 나가지 않아요." : "[shop] 포스타트 시크릿 키가 없어 결제창만 열고 승인은 하지 않아요.");
       if (!niceKeys) server.config.logger.info(keys ? "[shop] 포트원 테스트 채널로 결제해요. 카드에서 실제로 출금된 뒤 밤에 자동 취소돼요." : "[shop] 포트원 키가 없어 가짜 결제창으로 돌아요.");
     },

@@ -1,8 +1,8 @@
 // 주문 메일의 상태와 받기 링크. 시험은 메모리, 실제는 Supabase(server/supabase-orders.ts).
 import type { MailStatus } from "../../shared/api.ts";
 
-/** order: 주문 확인. refund: 환불 안내(원화 주문만) */
-export type MailKind = "order" | "refund";
+/** guide: 입금 안내. notice: 새 주문 알림(원장님께). order: 주문 확인과 파일 받는 링크. refund: 환불 안내(원화 주문만) */
+export type MailKind = "guide" | "notice" | "order" | "refund";
 
 export type Mail = {
   orderId: string;
@@ -25,6 +25,10 @@ export type Mail = {
 
 export type MailRepo = {
   find(orderId: string, kind: MailKind): Promise<Mail | null>;
+  /** 이 주문의 모든 메일 */
+  of(orderId: string): Promise<Mail[]>;
+  /** since 뒤에 구매자에게 보내기 시작한 메일 수. 100까지만 센다. */
+  sentSince(since: Date): Promise<number>;
   /** 읽은 뒤로 아무도 바꾸지 않았을 때만 바꾼다. 늦었으면 null. 같은 메일을 두 곳에서 보내지 않게 하는 자물쇠다. */
   change(mail: Mail, to: Partial<Pick<Mail, "status" | "attempts" | "resends" | "triedAt" | "nextAt" | "code" | "alert">>): Promise<Mail | null>;
   /** 지금 다시 봐야 하는 메일과, 아직 알리지 못한 메일 */
@@ -34,7 +38,7 @@ export type MailRepo = {
   findLink(hash: string): Promise<string | null>;
 };
 
-export type MemoryMailRepo = MailRepo & { open(orderId: string, kind: MailKind): void };
+export type MemoryMailRepo = MailRepo & { open(orderId: string, kind: MailKind): void; drop(orderId: string): void };
 
 export function createMemoryMailRepo(): MemoryMailRepo {
   const mails = new Map<string, Mail>();
@@ -48,6 +52,16 @@ export function createMemoryMailRepo(): MemoryMailRepo {
     async find(orderId, kind) {
       const mail = mails.get(key(orderId, kind));
       return mail ? { ...mail } : null;
+    },
+    drop(orderId) {
+      for (const [name, mail] of mails) if (mail.orderId === orderId) mails.delete(name);
+      for (const [hash, id] of links) if (id === orderId) links.delete(hash);
+    },
+    async of(orderId) {
+      return [...mails.values()].filter((mail) => mail.orderId === orderId).map((mail) => ({ ...mail }));
+    },
+    async sentSince(since) {
+      return [...mails.values()].filter((mail) => mail.kind !== "notice" && mail.triedAt && mail.triedAt >= since).length;
     },
     async change(mail, to) {
       const saved = mails.get(key(mail.orderId, mail.kind));

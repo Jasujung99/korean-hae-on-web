@@ -4,7 +4,6 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { products } from "../shared/products.ts";
 
 vi.stubGlobal("__BUSINESS__", { number: "000-00-00000", phone: "000-0000-0000", email: "shop@example.com" });
-vi.stubGlobal("__SHOP_OPEN__", true);
 const { Product } = await import("./Product.tsx");
 const { ProductEn } = await import("./en/Product.tsx");
 const show = () => render(<Product product={products[0]!} />).container;

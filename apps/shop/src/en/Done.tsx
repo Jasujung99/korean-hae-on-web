@@ -1,6 +1,6 @@
 // 해외용 영어 결제 확인과 파일 받기.
 import { useState } from "react";
-import type { OrderView } from "../../shared/api.ts";
+import type { OrderView, PayMethod } from "../../shared/api.ts";
 import { money, paperName, papers, type Paper } from "../../shared/products.ts";
 import { day } from "../../shared/dates.ts";
 import { fileUrl, linkFileUrl } from "../api.ts";
@@ -12,6 +12,8 @@ const PAPER: Record<Paper, { size: string; use: string }> = {
   a4: { size: "210 × 297 mm · PDF, 4.6 MB", use: "The standard size in most countries." },
   letter: { size: "8.5 × 11 in · PDF, 4.6 MB", use: "The standard size in the United States and Canada." },
 };
+
+const METHOD: Record<PayMethod, string> = { card: "Card", bank: "Korean bank transfer", paypal: "PayPal", paddle: "Paddle" };
 
 function MailNoteEn({ id }: { id: string }) {
   const { mail, busy, result, resend } = useMail(id);
@@ -38,6 +40,8 @@ function MailNoteEn({ id }: { id: string }) {
 
 function FilesEn({ order, token }: { order: OrderView; token?: string }) {
   const [got, setGot] = useState<Paper[]>([]);
+  // 패들은 환불을 패들이 정하므로 다르게 적는다.
+  const paddle = order.method === "paddle";
   const paid = order.paidAt ?? order.createdAt;
   return (
     <main className="sh-main">
@@ -47,9 +51,9 @@ function FilesEn({ order, token }: { order: OrderView; token?: string }) {
           <p className="sh-lead">Download the file that fits your printer paper. You can take both.</p>
           <section className="sh-box is-lavender" aria-live="polite">
             {got.length ? (
-              <><p><strong>Your download has started</strong></p><p>A refund for a change of mind is no longer guaranteed. If a file is faulty or not as described, you can still get one.</p></>
+              <><p><strong>Your download has started</strong></p><p>{paddle ? "A refund for a change of mind is no longer guaranteed. If a file is faulty or not as described, you can still get one." : "We can no longer refund a change of mind. If a file is faulty or not as described, you can still get a refund."}</p></>
             ) : (
-              <><p><strong>Before you download</strong></p><p>Once a download starts, a refund for a change of mind isn’t guaranteed.</p></>
+              <><p><strong>Before you download</strong></p><p>{paddle ? "Once a download starts, a refund for a change of mind isn’t guaranteed." : "Once a download starts, we can’t refund a change of mind."}</p></>
             )}
           </section>
           <ul className="sh-files">{papers.map((paper) => (
@@ -61,11 +65,12 @@ function FilesEn({ order, token }: { order: OrderView; token?: string }) {
           ))}</ul>
           {!token && <MailNoteEn id={order.id} />}
           <p>If a file doesn’t open or isn’t as described, email your order number to <Mail />. You can get a refund even after downloading. <a href="/en/refund">Refund policy</a></p>
-          {order.currency === "USD" && <p>Paddle has emailed your receipt. For questions about the payment, go to <PaddleNet />.</p>}
+          {paddle && <p>Paddle has emailed your receipt. For questions about the payment, go to <PaddleNet />.</p>}
+          {order.method === "paypal" && <p>PayPal emails your payment receipt separately.</p>}
         </div>
         <section className="sh-box is-sage sh-summary">
           <h2 className="sh-heading">Your order</h2>
-          <Rows className="is-open" rows={[["Order number", order.id], ["Item", "Hangul Writing Workbook"], ["Total", `${money(order.amount, order.currency)}, tax included`], ["Paid on", day(paid, {}, "en")], ["Download again", `Until ${day(paid, { years: 1 }, "en")}, one year from the day you paid`]]} />
+          <Rows className="is-open" rows={[["Order number", order.id], ["Item", "Hangul Writing Workbook"], ["Total", `${money(order.amount, order.currency)}${paddle ? ", tax included" : ""}`], ["Paid with", METHOD[order.method]], ["Paid on", day(paid, {}, "en")], ["Download again", `Until ${day(paid, { years: 1 }, "en")}, one year from the day you paid`]]} />
         </section>
       </div>
     </main>
@@ -91,6 +96,7 @@ export function DoneEn({ id, message }: { id: string; message?: string }) {
     case "failed":
       return <Message title="Your payment didn’t go through."><p>{message ?? "Please check your card and try again."}</p>{back}</Message>;
     default:
+      if (order?.pending) return <Message title="PayPal is reviewing your payment."><p>This can take a while. When it goes through, we’ll email your download link. Please don’t pay again.</p>{number}{again}</Message>;
       if (message) return <Message title="Your payment didn’t go through."><p>{message}</p>{back}</Message>;
       return <Message title="Your payment isn’t complete yet."><p>If you just paid, please check again in a moment.</p>{number}{again}{back}</Message>;
   }

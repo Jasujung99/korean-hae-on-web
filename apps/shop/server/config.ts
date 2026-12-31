@@ -2,6 +2,7 @@
 // 셋 다 없으면 가짜 결제창으로 돈다. 일부만 있으면 멈추고 빠진 이름을 알려 준다. 값은 어디에도 찍지 않는다.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { BankAccount } from "../shared/api.ts";
 import { businessNames, type Business } from "../shared/business.ts";
 
 const WEBHOOK = { env: "SHOP_PORTONE_WEBHOOK_SECRET", file: "portone_webhook_secret.txt" };
@@ -58,6 +59,23 @@ export function readBusiness(env: Env, required: boolean): Business {
   const missing = businessNames.filter((name) => !found[name]);
   if (required && missing.length) throw new Error(`사업자 정보가 없어요(SHOP_KEYS_DIR의 shop_business.json): ${missing.join(", ")}`);
   return Object.fromEntries(businessNames.map((name) => [name, found[name] ?? "(사업자 정보 파일 없음)"])) as Business;
+}
+
+/** 입금받을 계좌. 저장소와 기록에 적지 않고 비밀값에서만 읽는다. */
+export function readAccount(env: Env): BankAccount {
+  const { bank = "", number = "", holder = "" } = JSON.parse(reader(env)({ env: "SHOP_ACCOUNT", file: "shop_bank_account.json" }) || "{}") as Partial<BankAccount>;
+  if (!bank.trim() || !/^[\d-]{8,20}$/.test(number.trim()) || !holder.trim()) throw new Error("입금받을 계좌(shop_bank_account.json)의 은행, 계좌번호, 예금주를 확인해 주세요.");
+  return { bank: bank.trim(), number: number.trim(), holder: holder.trim() };
+}
+
+/** 페이팔 키. 시험용과 실제 키는 파일이 다르다. 둘 다 없으면 페이팔을 켜지 않는다. */
+export function readPayPalKeys(env: Env, sandbox: boolean): { clientId: string; secret: string } | null {
+  const read = reader(env);
+  const kind = sandbox ? "sandbox" : "live";
+  const keys = { clientId: read({ env: "SHOP_PAYPAL_CLIENT_ID", file: `paypal_${kind}_client_id.txt` }), secret: read({ env: "SHOP_PAYPAL_SECRET", file: `paypal_${kind}_secret.txt` }) };
+  if (!keys.clientId && !keys.secret) return null;
+  if (!keys.clientId || !keys.secret) throw new Error(`페이팔 키가 하나만 있어요: paypal_${kind}_client_id.txt와 paypal_${kind}_secret.txt가 모두 필요해요.`);
+  return keys;
 }
 
 /** 운영 DB라서 SHOP_USE_DB=1을 줄 때만 쓴다. 없으면 메모리에 둔다. */

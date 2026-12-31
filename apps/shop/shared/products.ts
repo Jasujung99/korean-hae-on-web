@@ -7,8 +7,10 @@ export type Product = {
   name: string;
   /** 원 */
   price: number;
-  /** 패들 가격(센트). 패들에 등록한 가격과 같아야 하고, 세금이 포함된 가격이어야 한다. */
+  /** 달러 가격(센트). 패들로 팔 때는 패들에 등록한 가격과 같아야 하고, 세금이 포함된 가격이어야 한다. */
   usdCents: number;
+  /** 페이팔 영수증에 나가는 영어 이름 */
+  nameEn: string;
 };
 
 export const ORDER_NAME_MAX_BYTES = 40;
@@ -19,6 +21,7 @@ export const products: readonly Product[] = [
     name: "한글 쓰기 워크북",
     price: 11900,
     usdCents: 1200,
+    nameEn: "Hangul Writing Workbook",
   },
 ];
 

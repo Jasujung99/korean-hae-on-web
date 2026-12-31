@@ -6,7 +6,6 @@ import { suggestEmail } from "../shared/buyer.ts";
 import { products } from "../shared/products.ts";
 
 vi.stubGlobal("__BUSINESS__", { company: "해움한국어 (해온한국어)", number: "000-00-00000", mailOrder: "신고 후 표시", phone: "000-0000-0000", email: "shop@example.com", ownerEn: "Test Owner" });
-vi.stubGlobal("__SHOP_OPEN__", true);
 const { Checkout } = await import("./Checkout.tsx");
 const { CheckoutEn } = await import("./en/Checkout.tsx");
 const { App } = await import("./App.tsx");
@@ -108,13 +107,13 @@ it.each([
   ["/order", "ko", "입금자 이름", "US$12", "/order", "/en/order"],
   ["/en/order", "en", "PayPal window", "11,900", "/order", "/en/order"],
   ["/en/nothing", "en", "Page not found.", "없는 주소", "/?lang=ko", "/en"],
-])("주소 %s의 말과 가격", (path, lang, shown, hidden, ko, en) => {
+])("주소 %s의 말과 가격", async (path, lang, shown, hidden, ko, en) => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json(view(kg, paddle))));
   window.history.replaceState(null, "", path);
   const { container } = render(<App />);
   expect(document.documentElement.lang).toBe(lang);
+  await vi.waitFor(() => expect(container.querySelector("main")!.textContent).toContain(shown));
   const main = container.querySelector("main")!.textContent!;
-  expect(main).toContain(shown);
   expect(main).not.toContain(hidden);
   expect(container.textContent).not.toMatch(/undefined|\{\{/);
   expect([...container.querySelectorAll(".sh-lang a")].map((link) => link.getAttribute("href"))).toEqual([ko, en]);
@@ -127,17 +126,17 @@ it.each([
   }
 });
 
-it.each([["/order", "주문 준비 중이에요", "/en/order"], ["/en/order", "Orders aren’t open yet", "/order"]])("새 주문 화면 %s은 닫혀 있고 서로 이어진다", (path, label, other) => {
+it.each([["/order", "주문 준비 중이에요", "/en/order"], ["/en/order", "Orders aren’t open yet", "/order"]])("열지 않은 새 주문 화면 %s은 칸과 단추가 막혀 있고 서로 이어진다", async (path, label, other) => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json(view(kg, paddle))));
   window.history.replaceState(null, "", path);
   const { container } = render(<App />);
-  expect(pay(label)!.hasAttribute("disabled")).toBe(true);
+  expect((await screen.findByRole("button", { name: label })).hasAttribute("disabled")).toBe(true);
   for (const input of container.querySelectorAll("input")) expect(input.matches(":disabled")).toBe(true);
   expect(container.querySelector(".sh-switch")!.getAttribute("href")).toBe(other);
   screen.getByRole("note");
 });
 
-const order: OrderView = { id: "haeon-20270104-0123456789abcdef", productId: "hangul-workbook", name: "한글 쓰기 워크북", amount: 11900, currency: "KRW", status: "paid", createdAt: "2027-01-04T01:00:00Z", paidAt: "2027-01-04T01:01:00Z" };
+const order: OrderView = { id: "haeon-20270104-0123456789abcdef", productId: "hangul-workbook", name: "한글 쓰기 워크북", amount: 11900, currency: "KRW", status: "paid", method: "card", createdAt: "2027-01-04T01:00:00Z", paidAt: "2027-01-04T01:01:00Z" };
 /** 주소마다 정한 답을 준다. */
 function open(path: string, answers: Record<string, () => Response>) {
   const send = vi.fn(async (url: string, init?: RequestInit) => (answers[`${init?.method ?? "GET"} ${url}`] ?? (() => Response.json(view(forstart))))());
@@ -163,7 +162,7 @@ it("메일을 못 보내도 결제 화면에서 바로 받고, 다시 보낼 수
 it.each<[string, () => Response, string]>([
   ["/files/tok_1", () => Response.json({ order }), "파일을 받으세요."],
   ["/en/files/tok_1", () => Response.json({ order: { ...order, currency: "USD", amount: 1200 } }), "Your files are ready."],
-  ["/files/tok_1", () => Response.json({ order: { ...order, status: "cancelled" } }), "취소된 결제예요."],
+  ["/files/tok_1", () => Response.json({ order: { ...order, status: "cancelled" } }), "취소된 주문이에요."],
   ["/files/tok_1", () => Response.json({ error: "expired" }, { status: 410 }), "다시 받을 수 있는 기간이 끝났어요."],
   ["/files/tok_1", () => Response.json({ error: "no_link" }, { status: 404 }), "링크를 찾지 못했어요."],
   ["/en/files/tok_1", () => Response.json({ error: "server" }, { status: 500 }), "This page didn’t load."],

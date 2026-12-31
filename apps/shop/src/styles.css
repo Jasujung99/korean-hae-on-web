@@ -232,6 +232,41 @@ a.sh-btn:hover { color: var(--on-olive); }
 .sh-message { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; width: 100%; max-width: 560px; margin: 0 auto; padding: 24px 0; }
 .sh-number { color: var(--ink-muted); font-size: 13px; overflow-wrap: anywhere; }
 
+/* 입금 안내와 원장님의 주문 확인 */
+.sh-intro { display: flex; flex-direction: column; gap: 10px; }
+.sh-intro strong { overflow-wrap: anywhere; }
+.sh-pair { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 40px 64px; }
+.sh-pair > * { flex: 1 1 440px; min-width: 0; }
+.sh-pair > .sh-box { gap: 16px; padding: 26px 28px; }
+.sh-pair > div { display: flex; flex-direction: column; gap: 40px; }
+.sh-pair section:not(.sh-now) { display: flex; flex-direction: column; gap: 14px; }
+.sh-send { border-bottom: 1px solid var(--line-strong); }
+.sh-send > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; padding: 14px 0; border-top: 1px solid var(--line-strong); }
+.sh-send dt { flex: 1 0 100%; font-size: 14px; line-height: 22px; }
+.sh-send :is(dd, strong) { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.sh-page .sh-send strong { font-size: 17px; line-height: 27px; font-weight: 700; }
+.sh-page .sh-send .is-big { display: block; font: 600 26px/36px var(--font-serif); }
+.sh-send .sh-btn { min-height: 44px; padding: 0 18px; font-size: 15px; white-space: nowrap; }
+.sh-page .sh-steps { list-style: none; counter-reset: step; border-top: 1px solid var(--ink); }
+.sh-steps li { position: relative; padding: 16px 0 16px 40px; border-bottom: 1px solid var(--line); counter-increment: step; }
+.sh-steps li::before { content: counter(step); position: absolute; left: 0; font: 600 24px/28px var(--font-latin); color: var(--olive); }
+.sh-steps strong { display: block; }
+.sh-pair.is-owner > div { gap: 24px; }
+.sh-now { display: flex; flex-direction: column; gap: 6px; }
+.sh-now h1 { font: 600 32px/44px var(--font-serif); overflow-wrap: anywhere; }
+.sh-now > p:first-child { font-weight: 700; color: var(--olive); }
+.is-owner .sh-box.is-lavender { padding: 26px 28px; }
+.sh-ask { font-size: 17px; line-height: 27px; font-weight: 700; }
+.sh-page .sh-btns { display: flex; flex-wrap: wrap; gap: 12px; }
+.sh-btns .is-main:only-child { min-width: 240px; }
+.sh-refund { padding-top: 22px; border-top: 1px solid var(--line-strong); }
+.sh-page .sh-refund ol { display: flex; flex-direction: column; gap: 6px; padding-left: 20px; }
+
+/* 페이팔 단추. 모양은 페이팔이 정하고 둥글기만 맞춘다. */
+.sh-paypal:not([hidden]) { display: flex; flex-direction: column; gap: 12px; }
+.sh-paypal > * { width: 100%; --paypal-button-border-radius: 27px; }
+.sh-paying { display: flex; flex-direction: column; gap: 6px; }
+
 /* 규정 문서 */
 .sh-doc { flex-flow: row wrap; align-items: flex-start; gap: 24px 64px; }
 .sh-doc > nav { flex: 0 0 200px; display: flex; flex-direction: column; gap: 0 20px; }
@@ -390,6 +425,10 @@ a.sh-btn:hover { color: var(--on-olive); }
   .is-tables .sh-rows + .sh-rows { border-top: 0; }
   .sh-details > .sh-box, .sh-summary { padding: 20px 18px; }
   .sh-pay { padding: 0; }
+  .sh-pair { gap: 32px; }
+  .sh-pair > .sh-box, .is-owner .sh-box.is-lavender { padding: 20px 18px; }
+  .sh-now h1 { font-size: 27px; line-height: 39px; }
+  .is-owner .sh-btn { flex: 1 1 100%; }
   .sh-files strong { width: 78px; font-size: 28px; }
   .sh-files .sh-btn { flex: 1 1 100%; }
   .sh-doc-body .form dt { width: 120px; }

@@ -16,6 +16,8 @@ export type MailSender = {
   send(letter: Letter): Promise<SendResult>;
   /** since 뒤에 보낸 메일 가운데 본문에 이 글자가 든 것이 보낸 편지함에 있는지. 확인하지 못하면 던진다. */
   wasSent(words: string, since: Date): Promise<boolean>;
+  /** 본문에 이 글자가 든 보낸 메일을 모두 지운다. 주문 기록을 지울 때 함께 부른다. 지우지 못하면 던진다. */
+  forget(words: string): Promise<void>;
 };
 
 const API = "https://api.mail.hostinger.com/api/v1";
@@ -66,6 +68,14 @@ export function createHostingerSender(options: { apiKey: string; /** 보내는 �
     return mailboxId ? null : { status: "failed", code: "NO_MAILBOX", retryAfter: 60 * 60, fix: true };
   }
 
+  async function searchSent(words: string): Promise<Array<{ uid: number; date: string }>> {
+    const problem = await findMailbox();
+    if (problem) throw new Error(`보낸 편지함을 보지 못함: ${problem.code}`);
+    const { status, code, data } = await call(`/mailboxes/${mailboxId}/folders/INBOX.Sent/messages/search?perPage=25`, { body: words });
+    if (status !== 200) throw new Error(`보낸 편지함을 보지 못함: ${code}`);
+    return (data as { data?: Array<{ uid: number; date: string }> }).data ?? [];
+  }
+
   return {
     async send({ to, sender, subject, html, text }) {
       const problem = await findMailbox();
@@ -80,11 +90,13 @@ export function createHostingerSender(options: { apiKey: string; /** 보내는 �
       return refused(answer) ?? { status: "unknown", code: answer.code };
     },
     async wasSent(words, since) {
-      const problem = await findMailbox();
-      if (problem) throw new Error(`보낸 편지함을 보지 못함: ${problem.code}`);
-      const { status, code, data } = await call(`/mailboxes/${mailboxId}/folders/INBOX.Sent/messages/search?perPage=25`, { body: words });
-      if (status !== 200) throw new Error(`보낸 편지함을 보지 못함: ${code}`);
-      return ((data as { data?: Array<{ date: string }> }).data ?? []).some((item) => new Date(item.date) >= since);
+      return (await searchSent(words)).some((item) => new Date(item.date) >= since);
+    },
+    async forget(words) {
+      const uids = (await searchSent(words)).map((item) => item.uid);
+      if (!uids.length) return;
+      const { status, code } = await call(`/mailboxes/${mailboxId}/folders/INBOX.Sent/messages/delete`, { uids });
+      if (status !== 204) throw new Error(`보낸 메일을 지우지 못함: ${code}`);
     },
   };
 }
