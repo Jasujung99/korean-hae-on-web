@@ -42,6 +42,7 @@ async function createKit() {
   let current: CachedRelease = first;
   const snapshotCache: SnapshotCache = {
     get: async () => current,
+    latestRelease: () => contentRepo.latestRelease(),
     invalidate() {
       const audio: ContentSnapshot["audio"] = { ...first.snapshot.audio };
       delete audio[WORD_AUDIO];

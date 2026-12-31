@@ -228,6 +228,23 @@ export type NewContentProposalInput = {
   promptVersion: string;
 };
 
+/** 콘텐츠 화면과 게시 현황이 보는 칸만 담은 음원 줄. 글자·지시문·해시처럼 큰 칸은 없다. */
+export type AudioAssetSummary = Pick<
+  AudioAssetRow,
+  | "id"
+  | "audioId"
+  | "itemId"
+  | "kind"
+  | "voiceKey"
+  | "durationMs"
+  | "status"
+  | "stale"
+  | "source"
+  | "generatedAt"
+  | "reviewedAt"
+  | "createdAt"
+>;
+
 export type ContentRepo = {
   kind: "memory" | "supabase";
 
@@ -250,6 +267,8 @@ export type ContentRepo = {
   listStageZero(groupId?: GroupId): Promise<StageZeroRow[]>;
 
   listAudioAssets(filter?: { audioId?: string; status?: AudioAssetStatus }): Promise<AudioAssetRow[]>;
+  /** 지금 쓰는(초안·승인) 음원만 가볍게. 음원이 수천 줄이라 화면을 그릴 때는 이것을 쓴다. */
+  listActiveAudio(): Promise<AudioAssetSummary[]>;
   getAudioAsset(id: string): Promise<AudioAssetRow | null>;
   insertAudioAsset(input: NewAudioAssetInput): Promise<AudioAssetRow>;
   upsertAudioAssets(inputs: NewAudioAssetInput[], onConflict?: "ignore" | "merge"): Promise<number>;

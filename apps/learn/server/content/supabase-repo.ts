@@ -10,6 +10,7 @@ import {
   type AudioAssetRow,
   type AudioAssetSource,
   type AudioAssetStatus,
+  type AudioAssetSummary,
   type ContentItemRow,
   type ContentItemStatus,
   type ContentItemVersionRow,
@@ -101,30 +102,40 @@ function stageZeroFrom(row: Row): StageZeroRow {
   };
 }
 
-function assetFrom(row: Row): AudioAssetRow {
+/** assetSummaryFrom이 읽는 칸 */
+const ASSET_SUMMARY_COLUMNS =
+  "id,audio_id,item_id,kind,voice_key,duration_ms,status,stale,source,generated_at,reviewed_at,created_at";
+
+function assetSummaryFrom(row: Row): AudioAssetSummary {
   return {
     id: String(row.id),
     audioId: String(row.audio_id),
     itemId: (row.item_id as string | null) ?? null,
     kind: String(row.kind) as AudioAssetKind,
     voiceKey: String(row.voice_key),
+    durationMs: optionalInt(row.duration_ms),
+    status: String(row.status) as AudioAssetStatus,
+    stale: row.stale === true,
+    source: String(row.source) as AudioAssetSource,
+    generatedAt: (row.generated_at as string | null) ?? null,
+    reviewedAt: (row.reviewed_at as string | null) ?? null,
+    createdAt: String(row.created_at),
+  };
+}
+
+function assetFrom(row: Row): AudioAssetRow {
+  return {
+    ...assetSummaryFrom(row),
     storage: row.storage === "local" ? "local" : "r2",
     objectKey: String(row.object_key),
     mime: String(row.mime),
     bytes: Number(row.bytes ?? 0),
-    durationMs: row.duration_ms === null || row.duration_ms === undefined ? null : Number(row.duration_ms),
     sha256: String(row.sha256 ?? ""),
-    status: String(row.status) as AudioAssetStatus,
-    stale: row.stale === true,
-    source: String(row.source) as AudioAssetSource,
     model: String(row.model ?? ""),
     stylePrompt: (row.style_prompt as string | null) ?? null,
     settings: row.settings && typeof row.settings === "object" && !Array.isArray(row.settings) ? (row.settings as Record<string, unknown>) : {},
     text: String(row.text ?? ""),
-    generatedAt: (row.generated_at as string | null) ?? null,
     reviewedBy: (row.reviewed_by as string | null) ?? null,
-    reviewedAt: (row.reviewed_at as string | null) ?? null,
-    createdAt: String(row.created_at),
   };
 }
 
@@ -367,6 +378,13 @@ export function createSupabaseContentRepo(config: DbConfig, fetcher: typeof fetc
       if (filter?.status) clauses.push(`status=eq.${encodeURIComponent(filter.status)}`);
       const rows = await selectAll(`phoneme_audio_assets?${clauses.join("&")}`);
       return rows.map(assetFrom);
+    },
+    async listActiveAudio() {
+      // 순서는 listAudioAssets와 같게 둔다(같은 시각 행이 많아 id까지 정해야 페이지가 겹치지 않는다).
+      const rows = await selectAll(
+        `phoneme_audio_assets?select=${ASSET_SUMMARY_COLUMNS}&status=in.(draft,approved)&order=created_at.desc,id.asc`,
+      );
+      return rows.map(assetSummaryFrom);
     },
     async getAudioAsset(id) {
       if (!/^[0-9a-f-]{36}$/i.test(id)) return null;

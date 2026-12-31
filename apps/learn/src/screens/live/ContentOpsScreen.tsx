@@ -1,6 +1,6 @@
 // 콘텐츠 운영 화면(/teach/content).
 // 단어·예문 추가·수정·숨기기·판 기록과 목소리별 음원 상태·미리듣기를 한 화면에서 다룬다.
-import { createContext, Fragment, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { CONTENT_VOICES } from "../../../content/practice-voices.ts";
 import { READING_HINT, SENTENCE_READING_HINT, parseReading, parseSentenceReading } from "../../../content/sound-reading.ts";
@@ -11,6 +11,7 @@ import type {
   ContentReleaseStatusView,
   ContentStageSection,
   ContentStageZeroRow,
+  ContentTurnsCell,
   ContentVersionRow,
   DraftAudioReviewRow,
   TeacherContentView,
@@ -425,7 +426,6 @@ function PartnerTable({
   readOnly,
   ttsReady,
   generatingKey,
-  reviewBusyId,
   readingsReady,
   onPlay,
   onRequestGenerate,
@@ -439,7 +439,6 @@ function PartnerTable({
   readOnly: boolean;
   ttsReady: boolean;
   generatingKey: string | null;
-  reviewBusyId: string | null;
   readingsReady: boolean;
   onPlay: (url: string, label: string) => void;
   onRequestGenerate: (confirm: ConfirmGen) => void;
@@ -549,7 +548,6 @@ function PartnerTable({
           busy={busy}
           readOnly={readOnly}
           ttsReady={ttsReady}
-          reviewBusyId={reviewBusyId}
           generatingKey={generatingKey}
           confirmGen={null}
           genError={null}
@@ -573,7 +571,6 @@ function StageZeroTable({
   ttsReady,
   generatingKey,
   genError,
-  reviewBusyId,
   readingsReady,
   onPlay,
   onRequestGenerate,
@@ -588,7 +585,6 @@ function StageZeroTable({
   ttsReady: boolean;
   generatingKey: string | null;
   genError: { itemId: string; message: string } | null;
-  reviewBusyId: string | null;
   readingsReady: boolean;
   onPlay: (url: string, label: string) => void;
   onRequestGenerate: (confirm: ConfirmGen) => void;
@@ -708,7 +704,6 @@ function StageZeroTable({
         busy={busy}
         readOnly={readOnly}
         ttsReady={ttsReady}
-        reviewBusyId={reviewBusyId}
         generatingKey={generatingKey}
         confirmGen={null}
         genError={null}
@@ -1493,21 +1488,89 @@ function ContentRow({
   );
 }
 
-/** 승인·제외하지 못한 초안 id */
-const ReviewFailedContext = createContext<string | null>(null);
+/** 승인·제외하지 못해 목록에 되돌아온 초안 id */
+const ReviewFailedContext = createContext<ReadonlySet<string>>(new Set());
 
-/** 같은 칸(낱말·종류·예문·목소리)의 초안인지 보는 열쇠 */
-const draftSlot = (row: DraftAudioReviewRow) =>
-  [row.itemId ?? row.stage0Base ?? row.partnerWord ?? row.word, row.kind, row.exampleIndex ?? 1, row.voiceKey].join(":");
+type DraftDecision = "approved" | "rejected";
 
-type HandledDraft = { row: DraftAudioReviewRow; index: number; result: "승인했어요" | "제외했어요" };
+/** 승인·제외를 마지막으로 누르고 이만큼 쉬면 전체를 한 번 다시 읽는다. */
+const SYNC_AFTER_MS = 2500;
+
+/**
+ * 누른 승인·제외를 서버 자료 위에 얹는다. 누를 때마다 전체를 다시 읽지 않아도 줄이 바로 사라지고 칸 색이 바뀐다.
+ * 서버 자료에서 아직 초안인 것만 바꾸므로, 다시 읽은 자료에 이미 반영돼 있으면 아무 일도 하지 않는다.
+ * '아직 안 나간 것' 수는 여기서 어림하고, 다시 읽을 때 정확해진다.
+ */
+function withDecisions(view: TeacherContentView, decisions: ReadonlyMap<string, DraftDecision>): TeacherContentView {
+  const waiting = [
+    ...(view.stage0DraftAudios ?? []),
+    ...(view.partnerDraftAudios ?? []),
+    ...view.stages.flatMap((stage) => stage.draftAudios),
+  ].filter((row) => decisions.has(row.assetId));
+  if (waiting.length === 0) return view;
+  const decided = new Map(waiting.map((row) => [row.assetId, row] as const));
+
+  const settle = (cell: ContentAudioCell): ContentAudioCell => {
+    const row = cell.assetId ? decided.get(cell.assetId) : undefined;
+    if (!row) return cell;
+    if (decisions.get(row.assetId) === "approved") return { ...cell, state: "approved" };
+    // 제외하면 전에 쓰던 승인본으로 돌아가고, 없었으면 빈 칸이 된다.
+    const playUrl = row.previousPlayUrl ?? null;
+    return { ...cell, state: playUrl ? "approved" : "missing", assetId: null, playUrl, durationMs: null, generatedAt: null, source: null };
+  };
+  const settleTurns = (cell: ContentTurnsCell): ContentTurnsCell => {
+    const row = cell.assetId ? decided.get(cell.assetId) : undefined;
+    if (!row) return cell;
+    if (decisions.get(row.assetId) === "approved") return { ...cell, state: "approved" };
+    const playUrl = row.previousPlayUrl ?? null;
+    return playUrl
+      ? { ready: true, state: "approved", playUrl, assetId: null, durationMs: null }
+      : { ready: false, playUrl: null, assetId: null, durationMs: null };
+  };
+  const each = <T,>(cells: Record<string, T>, change: (cell: T) => T): Record<string, T> =>
+    Object.fromEntries(Object.entries(cells).map(([voice, cell]) => [voice, change(cell)]));
+  const left = (rows: DraftAudioReviewRow[]) => rows.filter((row) => !decided.has(row.assetId));
+
+  const approved = [...decided.keys()].filter((id) => decisions.get(id) === "approved").length;
+  return {
+    ...view,
+    stage0: view.stage0.map((row) => ({ ...row, audio: each(row.audio, settle) })),
+    ...(view.stage0DraftAudios ? { stage0DraftAudios: left(view.stage0DraftAudios) } : {}),
+    ...(view.partners ? { partners: view.partners.map((row) => ({ ...row, audio: each(row.audio, settle) })) } : {}),
+    ...(view.partnerDraftAudios ? { partnerDraftAudios: left(view.partnerDraftAudios) } : {}),
+    stages: view.stages.map((stage) => ({
+      ...stage,
+      draftAudios: left(stage.draftAudios),
+      items: stage.items.map((item) => ({
+        ...item,
+        wordAudio: each(item.wordAudio, settle),
+        exampleAudio: item.exampleAudio ? each(item.exampleAudio, settle) : item.exampleAudio,
+        turnsAudio: item.turnsAudio ? each(item.turnsAudio, settleTurns) : item.turnsAudio,
+        ...(item.extraExamples
+          ? {
+              extraExamples: item.extraExamples.map((row) => ({
+                ...row,
+                audio: each(row.audio, settle),
+                turnsAudio: each(row.turnsAudio, settleTurns),
+              })),
+            }
+          : {}),
+      })),
+    })),
+    release: {
+      ...view.release,
+      draftAudioCount: Math.max(0, view.release.draftAudioCount - decided.size),
+      pendingReviewCount: Math.max(0, view.release.pendingReviewCount - decided.size),
+      unpublishedApprovedCount: view.release.unpublishedApprovedCount + approved,
+    },
+  };
+}
 
 function DraftReviewList({
   drafts,
   busy,
   readOnly,
   ttsReady,
-  reviewBusyId,
   generatingKey,
   confirmGen,
   genError,
@@ -1522,7 +1585,6 @@ function DraftReviewList({
   busy: boolean;
   readOnly: boolean;
   ttsReady: boolean;
-  reviewBusyId: string | null;
   generatingKey: string | null;
   confirmGen: ConfirmGen | null;
   genError: { itemId: string; message: string } | null;
@@ -1533,35 +1595,13 @@ function DraftReviewList({
   onApprove: (assetId: string) => void;
   onReject: (assetId: string) => void;
 }) {
-  const failedId = useContext(ReviewFailedContext);
-  // 승인·제외한 줄은 치울 때까지 자리에 남긴다. 바로 빼면 아래 내용이 한꺼번에 올라온다.
-  const [handled, setHandled] = useState<HandledDraft[]>([]);
-  const waiting = new Set(drafts.map((row) => row.assetId));
-  const slots = new Set(drafts.map(draftSlot));
-  const shown: Array<{ row: DraftAudioReviewRow; result: HandledDraft["result"] | null }> = drafts.map((row) => ({ row, result: null }));
-  for (const { row, index, result } of handled) {
-    // 아직 목록에 있으면 처리되지 않은 것이고, 같은 칸을 다시 만들었으면 새 초안만 보인다.
-    if (waiting.has(row.assetId) || slots.has(draftSlot(row))) continue;
-    shown.splice(Math.min(index, shown.length), 0, { row, result });
-  }
-  const remember = (row: DraftAudioReviewRow, result: HandledDraft["result"]) => {
-    const index = shown.findIndex((entry) => entry.row.assetId === row.assetId);
-    setHandled((prev) => [...prev.filter((entry) => entry.row.assetId !== row.assetId), { row, index, result }].sort((a, b) => a.index - b.index));
-  };
-  if (shown.length === 0) return null;
+  const failedIds = useContext(ReviewFailedContext);
+  if (drafts.length === 0) return null;
   return (
     <div className="co-drafts" role="region" aria-label="음원 초안 검수">
-      <p className="co-drafts-title">
-        <span>음원 초안 검수 · {drafts.length > 0 ? `${drafts.length}건` : "모두 처리했어요"}</span>
-        {shown.length > drafts.length ? (
-          <button type="button" className="tc-ul co-drafts-clear" onClick={() => setHandled([])}>
-            처리한 줄 치우기
-          </button>
-        ) : null}
-      </p>
+      <p className="co-drafts-title">음원 초안 검수 · {drafts.length}건</p>
       <ul className="co-draft-list">
-        {shown.map(({ row, result }) => {
-          const isRowBusy = reviewBusyId === row.assetId;
+        {drafts.map((row) => {
           const isRegenHere =
             confirmGen?.origin === "draft" && confirmGen.draftAssetId === row.assetId;
           const isGenerating = row.stage0Base
@@ -1576,24 +1616,6 @@ function DraftReviewList({
             Boolean(row.itemId || row.partnerWord || row.stage0Base) &&
             (Boolean(row.stage0Base) || row.kind === "word" || row.kind === "sentence" || row.kind === "sentence_turns");
 
-          if (result) {
-            return (
-              <li key={row.assetId} className="co-draft-item is-handled">
-                <div className="co-draft-row">
-                  <span className="co-draft-meta">
-                    <strong>
-                      {row.word}
-                      {kindSuffix}
-                    </strong>{" "}
-                    · {row.voiceLabel}
-                  </span>
-                  <span className="co-draft-result" role="status">
-                    {result}
-                  </span>
-                </div>
-              </li>
-            );
-          }
           return (
             <li key={row.assetId} className="co-draft-item">
               <div className="co-draft-row">
@@ -1628,7 +1650,7 @@ function DraftReviewList({
                   {canRegen ? (
                     <button
                       type="button"
-                      disabled={Boolean(generatingKey) || isRowBusy}
+                      disabled={Boolean(generatingKey)}
                       onClick={() =>
                         onRequestRegenerate({
                           itemId: row.itemId ?? "",
@@ -1650,23 +1672,29 @@ function DraftReviewList({
                   ) : null}
                   {!readOnly ? (
                     <>
-                      <button type="button" disabled={isRowBusy} onClick={() => {
-                        remember(row, "승인했어요");
-                        onApprove(row.assetId);
-                      }}>
-                        {isRowBusy ? "처리 중…" : "승인"}
+                      {/* 누르면 줄이 바로 사라지고 다음 줄이 그 자리로 온다. 두 번 누르기의 두 번째가 다음 줄을 처리하지 않게 한다. */}
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          if (event.detail <= 1) onApprove(row.assetId);
+                        }}
+                      >
+                        승인
                       </button>
-                      <button type="button" className="tc-ul" disabled={isRowBusy} onClick={() => {
-                        remember(row, "제외했어요");
-                        onReject(row.assetId);
-                      }}>
+                      <button
+                        type="button"
+                        className="tc-ul"
+                        onClick={(event) => {
+                          if (event.detail <= 1) onReject(row.assetId);
+                        }}
+                      >
                         제외
                       </button>
                     </>
                   ) : null}
                 </div>
               </div>
-              {failedId === row.assetId ? (
+              {failedIds.has(row.assetId) ? (
                 <p className="acct-error" role="alert">
                   처리하지 못했어요. 다시 시도해 주세요.
                 </p>
@@ -1715,7 +1743,6 @@ function StageAccordion({
   generatingKey,
   confirmGen,
   genError,
-  reviewBusyId,
   onToggle,
   onStartEdit,
   onCancelEdit,
@@ -1743,7 +1770,6 @@ function StageAccordion({
   generatingKey: string | null;
   confirmGen: ConfirmGen | null;
   genError: { itemId: string; message: string } | null;
-  reviewBusyId: string | null;
   onToggle: () => void;
   onStartEdit: (id: string, focus: "word" | "example") => void;
   onCancelEdit: () => void;
@@ -1824,7 +1850,6 @@ function StageAccordion({
             busy={busy}
             readOnly={readOnly}
             ttsReady={ttsReady}
-            reviewBusyId={reviewBusyId}
             generatingKey={generatingKey}
             confirmGen={confirmGen}
             genError={genError}
@@ -1883,15 +1908,17 @@ export function ContentOpsScreen() {
   const [params, setParams] = useSearchParams();
   const group = params.get("group") || "j_ch_jj";
   const stageParam = params.get("stage");
-  const [view, setView] = useState<TeacherContentView | null>(null);
+  /** 서버에서 읽은 그대로. 화면에는 방금 누른 승인·제외를 얹은 view를 쓴다. */
+  const [serverView, setServerView] = useState<TeacherContentView | null>(null);
+  const [decisions, setDecisions] = useState<ReadonlyMap<string, DraftDecision>>(new Map());
+  const view = useMemo(() => (serverView ? withDecisions(serverView, decisions) : null), [serverView, decisions]);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState<{ id: string; focus: "word" | "example" } | null>(null);
   const [historyId, setHistoryId] = useState<string | null>(null);
   const [confirmGen, setConfirmGen] = useState<ConfirmGen | null>(null);
   const [generatingKey, setGeneratingKey] = useState<string | null>(null);
   const [genError, setGenError] = useState<{ itemId: string; message: string } | null>(null);
-  const [reviewBusyId, setReviewBusyId] = useState<string | null>(null);
-  const [reviewFailedId, setReviewFailedId] = useState<string | null>(null);
+  const [reviewFailedIds, setReviewFailedIds] = useState<ReadonlySet<string>>(new Set());
   // 교체 예정 표시는 서버(DB)에 둔다. 다른 기기에서 열어도 이어서 볼 수 있다.
   const [replaceMarks, setReplaceMarks] = useState<ConfirmGen[]>([]);
   const [replaceProgress, setReplaceProgress] = useState<{ done: number; total: number } | null>(null);
@@ -1948,18 +1975,63 @@ export function ContentOpsScreen() {
     return () => window.removeEventListener("haeon:tts-usage-refresh", refresh);
   }, []);
 
+  /** 가장 최근에 시작한 불러오기만 화면에 놓는다. 늦게 온 옛 답이 새 내용을 덮지 않게 한다. */
+  const loadTurn = useRef(0);
+  const loading = useRef(false);
+  const syncTimer = useRef<number | undefined>(undefined);
+  /** 서버 답을 기다리는 승인·제외 수 */
+  const deciding = useRef(0);
+
+  /** quiet: 승인·제외 뒤에 맞춰 보는 것이라, 못 읽어도 쓰던 화면을 그대로 둔다. */
+  const fetchView = useCallback(
+    (quiet: boolean): Promise<void> => {
+      window.clearTimeout(syncTimer.current);
+      const turn = ++loadTurn.current;
+      loading.current = true;
+      if (!quiet) setFailed(false);
+      return teacherApi.content(group).then(
+        (next) => {
+          if (turn !== loadTurn.current) return;
+          loading.current = false;
+          setServerView(next);
+          setFailed(false);
+        },
+        () => {
+          if (turn !== loadTurn.current) return;
+          loading.current = false;
+          if (!quiet) setFailed(true);
+        },
+      );
+    },
+    [group],
+  );
+
   /** 새 내용이 화면에 놓인 뒤에 끝난다. */
-  const load = useCallback((): Promise<void> => {
-    setFailed(false);
-    return teacherApi
-      .content(group)
-      .then(setView)
-      .catch(() => setFailed(true));
-  }, [group]);
+  const load = useCallback((): Promise<void> => fetchView(false), [fetchView]);
 
   useEffect(() => {
     void load();
+    return () => window.clearTimeout(syncTimer.current);
   }, [load]);
+
+  // 승인·제외 답은 묶음을 바꾼 뒤에 올 수도 있다. 그때는 지금 묶음을 읽어야 하므로 최신 함수를 부른다.
+  // 화면을 떠난 뒤에는 읽지 않는다.
+  const fetchLatest = useRef<typeof fetchView | null>(null);
+  useEffect(() => {
+    fetchLatest.current = fetchView;
+    return () => {
+      fetchLatest.current = null;
+    };
+  }, [fetchView]);
+
+  const syncSoon = () => {
+    window.clearTimeout(syncTimer.current);
+    syncTimer.current = window.setTimeout(() => {
+      if (deciding.current > 0) return; // 답이 오면 그때 다시 잡는다.
+      if (loading.current) syncSoon();
+      else void fetchLatest.current?.(true);
+    }, SYNC_AFTER_MS);
+  };
 
   const firstStageKey = view?.stages[0]?.key ?? "";
   const expandedSet = (() => {
@@ -1972,7 +2044,7 @@ export function ContentOpsScreen() {
   })();
 
   const selectGroup = (nextGroup: string) => {
-    setView(null);
+    setServerView(null);
     setEditing(null);
     setHistoryId(null);
     setConfirmGen(null);
@@ -2041,33 +2113,34 @@ export function ContentOpsScreen() {
     }
   };
 
-  const approveDraft = async (assetId: string) => {
-    setReviewBusyId(assetId);
-    setReviewFailedId(null);
+  /** 누른 즉시 줄을 빼고 서버에 보낸다. 저장하지 못하면 줄을 되돌리고 알린다. */
+  const decideDraft = async (assetId: string, decision: DraftDecision) => {
+    window.clearTimeout(syncTimer.current);
+    deciding.current += 1;
+    setDecisions((prev) => new Map(prev).set(assetId, decision));
+    setReviewFailedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(assetId);
+      return next;
+    });
+    setConfirmGen((prev) => (prev?.draftAssetId === assetId ? null : prev));
     try {
-      await teacherApi.approveContentAudio(assetId);
-      setConfirmGen(null);
-      await load();
+      if (decision === "approved") await teacherApi.approveContentAudio(assetId);
+      else await teacherApi.rejectContentAudio(assetId);
     } catch {
-      setReviewFailedId(assetId);
+      setDecisions((prev) => {
+        const next = new Map(prev);
+        next.delete(assetId);
+        return next;
+      });
+      setReviewFailedIds((prev) => new Set(prev).add(assetId));
     } finally {
-      setReviewBusyId(null);
+      deciding.current -= 1;
+      if (deciding.current === 0) syncSoon();
     }
   };
-
-  const rejectDraft = async (assetId: string) => {
-    setReviewBusyId(assetId);
-    setReviewFailedId(null);
-    try {
-      await teacherApi.rejectContentAudio(assetId);
-      setConfirmGen(null);
-      await load();
-    } catch {
-      setReviewFailedId(assetId);
-    } finally {
-      setReviewBusyId(null);
-    }
-  };
+  const approveDraft = (assetId: string) => decideDraft(assetId, "approved");
+  const rejectDraft = (assetId: string) => decideDraft(assetId, "rejected");
 
   const makeReplacement = async (target: ConfirmGen, reload = true) => {
     const error = await confirmGenerate({ ...target, stalePlayUrl: null, origin: "cell" }, reload);
@@ -2119,7 +2192,7 @@ export function ContentOpsScreen() {
   const readingsReady = Boolean(view?.writable && view.readingsReady);
   return (
     <ReplaceContext.Provider value={replaceApi}>
-    <ReviewFailedContext.Provider value={reviewFailedId}>
+    <ReviewFailedContext.Provider value={reviewFailedIds}>
     <div className="tc-page co-page">
       <ScreenTitle title="콘텐츠 운영" />
       <div className="tc-head">
@@ -2169,7 +2242,6 @@ export function ContentOpsScreen() {
             ttsReady={view.ttsReady}
             generatingKey={generatingKey}
             genError={genError}
-            reviewBusyId={reviewBusyId}
             readingsReady={readingsReady}
             onPlay={playUrl}
             onRequestGenerate={(confirm) => {
@@ -2188,7 +2260,6 @@ export function ContentOpsScreen() {
             readOnly={!view.writable}
             ttsReady={view.ttsReady}
             generatingKey={generatingKey}
-            reviewBusyId={reviewBusyId}
             readingsReady={readingsReady}
             onPlay={playUrl}
             onRequestGenerate={(confirm) => {
@@ -2218,7 +2289,6 @@ export function ContentOpsScreen() {
               generatingKey={generatingKey}
               confirmGen={confirmGen}
               genError={genError}
-              reviewBusyId={reviewBusyId}
               onToggle={() => toggleStage(stage.key)}
               onStartEdit={(id, focus) => setEditing({ id, focus })}
               onCancelEdit={() => setEditing(null)}

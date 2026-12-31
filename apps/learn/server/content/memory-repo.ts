@@ -150,6 +150,24 @@ export function createMemoryContentRepo(options: { now?: () => Date } = {}): Con
         .filter((row) => (!filter?.audioId || row.audioId === filter.audioId) && (!filter?.status || row.status === filter.status))
         .map((row) => ({ ...row }));
     },
+    async listActiveAudio() {
+      return assets
+        .filter((row) => row.status === "draft" || row.status === "approved")
+        .map((row) => ({
+          id: row.id,
+          audioId: row.audioId,
+          itemId: row.itemId,
+          kind: row.kind,
+          voiceKey: row.voiceKey,
+          durationMs: row.durationMs,
+          status: row.status,
+          stale: row.stale,
+          source: row.source,
+          generatedAt: row.generatedAt,
+          reviewedAt: row.reviewedAt,
+          createdAt: row.createdAt,
+        }));
+    },
     async getAudioAsset(id) {
       const row = assets.find((item) => item.id === id);
       return row ? { ...row } : null;

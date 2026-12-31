@@ -335,7 +335,6 @@ export function voiceLabelFromKey(voiceKey: string): string {
   return VOICE_TITLE_BY_KEY[voiceKey.toLowerCase()] ?? voiceKey;
 }
 
-/** 승인된 단어와 유효한 approved 음원으로 게시 스냅샷을 만든다. 같은 audio_id가 여럿이면 가장 최근 approved를 고른다. */
 /** 이 단어들이 쓰는 음원의 기본 id(목소리 표시 앞부분). 단어 음원은 다른 묶음의 같은 단어와 함께 쓴다. */
 export function wordAudioBases(
   words: readonly Pick<SnapshotWord, "id" | "entryId" | "word" | "groupId" | "example" | "extraExamples">[],
@@ -353,6 +352,52 @@ export function audioBaseOf(audioId: string): string {
   return audioId.split("--", 1)[0]!;
 }
 
+/** 다음 판에 넣을 음원을 고를 때 보는 칸 */
+export type ReleaseAudioPick = Pick<
+  ReleaseCandidateAsset,
+  "id" | "audioId" | "itemId" | "status" | "stale" | "reviewedAt" | "generatedAt" | "createdAt"
+>;
+
+/**
+ * 지금 게시하면 들어갈 단어·음원·사전 풀이를 고른다.
+ * 게시본 만들기와 '아직 안 나간 것' 세기가 같은 규칙을 쓰게 한곳에 둔다. 셀 때는 음원의 가벼운 칸만 있으면 된다.
+ */
+export function selectReleaseContent<A extends ReleaseAudioPick>(
+  items: readonly ReleaseCandidateItem[],
+  assets: readonly A[],
+  dictApprovals: readonly ReleaseDictApproval[] = [],
+): { items: SnapshotWord[]; audioById: Map<string, A>; dict: Record<string, SnapshotDictEntry> } {
+  const approvedItems: SnapshotWord[] = items
+    .filter((item) => item.status === "approved")
+    .map(({ status: _status, ...rest }) => rest)
+    .sort((a, b) => COURSE_ORDER.indexOf(a.groupId) - COURSE_ORDER.indexOf(b.groupId) || a.sortOrder - b.sortOrder);
+
+  const approvedIds = new Set(approvedItems.map((item) => item.id));
+  const approvedBases = wordAudioBases(approvedItems);
+  const audioById = new Map<string, A>();
+  for (const asset of assets) {
+    if (asset.status !== "approved" || asset.stale) continue;
+    // 숨긴 단어에 연결돼 있어도, 다른 묶음의 승인된 같은 단어가 함께 쓰는 음원이면 남긴다.
+    if (asset.itemId && !approvedIds.has(asset.itemId) && !approvedBases.has(audioBaseOf(asset.audioId))) continue;
+    const prev = audioById.get(asset.audioId);
+    if (!prev || assetSortTime(asset) >= assetSortTime(prev)) {
+      audioById.set(asset.audioId, asset);
+    }
+  }
+
+  // 사전 풀이: 승인된 단어 가운데 승인할 때와 낱말이 같은 것만 넣는다.
+  const approvalByItem = new Map(dictApprovals.map((row) => [row.itemId, row] as const));
+  const dict: Record<string, SnapshotDictEntry> = {};
+  for (const item of approvedItems) {
+    const approval = approvalByItem.get(item.id);
+    if (!approval || approval.word !== item.word || (!approval.card.krdict && !approval.card.stdict)) continue;
+    dict[item.legacyId ?? item.id] = { word: item.word, krdict: approval.card.krdict, stdict: approval.card.stdict };
+  }
+
+  return { items: approvedItems, audioById, dict };
+}
+
+/** 승인된 단어와 유효한 approved 음원으로 게시 스냅샷을 만든다. 같은 audio_id가 여럿이면 가장 최근 approved를 고른다. */
 export function buildReleaseSnapshot(
   items: readonly ReleaseCandidateItem[],
   stage0: readonly SnapshotStageZero[],
@@ -361,30 +406,14 @@ export function buildReleaseSnapshot(
   releasedAt: string,
   dictApprovals: readonly ReleaseDictApproval[] = [],
 ): { snapshot: ContentSnapshot; itemCount: number; audioCount: number; dictCount: number } {
-  const approvedItems: SnapshotWord[] = items
-    .filter((item) => item.status === "approved")
-    .map(({ status: _status, ...rest }) => rest)
-    .sort((a, b) => COURSE_ORDER.indexOf(a.groupId) - COURSE_ORDER.indexOf(b.groupId) || a.sortOrder - b.sortOrder);
+  const picked = selectReleaseContent(items, assets, dictApprovals);
 
   const sortedStage0 = [...stage0].sort(
     (a, b) => COURSE_ORDER.indexOf(a.groupId) - COURSE_ORDER.indexOf(b.groupId) || a.sortOrder - b.sortOrder,
   );
 
-  const approvedIds = new Set(approvedItems.map((item) => item.id));
-  const approvedBases = wordAudioBases(approvedItems);
-  const latestByAudioId = new Map<string, ReleaseCandidateAsset>();
-  for (const asset of assets) {
-    if (asset.status !== "approved" || asset.stale) continue;
-    // 숨긴 단어에 연결돼 있어도, 다른 묶음의 승인된 같은 단어가 함께 쓰는 음원이면 남긴다.
-    if (asset.itemId && !approvedIds.has(asset.itemId) && !approvedBases.has(audioBaseOf(asset.audioId))) continue;
-    const prev = latestByAudioId.get(asset.audioId);
-    if (!prev || assetSortTime(asset) >= assetSortTime(prev)) {
-      latestByAudioId.set(asset.audioId, asset);
-    }
-  }
-
   const audio: Record<string, SnapshotAudioEntry> = {};
-  for (const [audioId, asset] of [...latestByAudioId.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+  for (const [audioId, asset] of [...picked.audioById.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     audio[audioId] = {
       assetId: asset.id,
       audioId,
@@ -403,19 +432,11 @@ export function buildReleaseSnapshot(
     };
   }
 
-  // 사전 풀이: 승인된 단어 가운데 승인할 때와 낱말이 같은 것만 넣는다.
-  const approvalByItem = new Map(dictApprovals.map((row) => [row.itemId, row] as const));
-  const dict: Record<string, SnapshotDictEntry> = {};
-  for (const item of approvedItems) {
-    const approval = approvalByItem.get(item.id);
-    if (!approval || approval.word !== item.word || (!approval.card.krdict && !approval.card.stdict)) continue;
-    dict[item.legacyId ?? item.id] = { word: item.word, krdict: approval.card.krdict, stdict: approval.card.stdict };
-  }
-  const dictCount = Object.keys(dict).length;
+  const dictCount = Object.keys(picked.dict).length;
 
   return {
-    snapshot: { seq, releasedAt, items: approvedItems, stage0: sortedStage0, audio, ...(dictCount > 0 ? { dict } : {}) },
-    itemCount: approvedItems.length,
+    snapshot: { seq, releasedAt, items: picked.items, stage0: sortedStage0, audio, ...(dictCount > 0 ? { dict: picked.dict } : {}) },
+    itemCount: picked.items.length,
     audioCount: Object.keys(audio).length,
     dictCount,
   };
