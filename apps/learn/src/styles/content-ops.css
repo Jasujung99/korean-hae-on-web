@@ -488,21 +488,10 @@
 
 .co-drafts-title {
   margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 var(--space-3);
-  min-height: 32px;
   color: var(--lavender-ink);
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 600;
-}
-
-.co-drafts-clear {
-  min-height: 32px;
-  font-size: 12px;
 }
 
 .co-draft-list {
@@ -544,19 +533,6 @@
 
 .co-draft-actions button {
   min-height: 36px;
-}
-
-.co-draft-item.is-handled {
-  color: var(--ink-muted);
-}
-
-.co-draft-item.is-handled .co-draft-row {
-  min-height: 41px;
-}
-
-.co-draft-result {
-  font-family: var(--font-sans);
-  font-size: 13px;
 }
 
 .co-release-bar {

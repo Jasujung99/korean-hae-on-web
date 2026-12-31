@@ -104,4 +104,28 @@ describe("게시본 캐시", () => {
     await cache.get();
     expect(full).toBe(2);
   });
+
+  it("교사 화면용 최신 게시본도 같은 본문을 나눠 쓰고, 새 판은 기다리지 않고 바로 본다", async () => {
+    const base = await seeded();
+    const { repo, counts } = counting(base);
+    const cache = createSnapshotCache(repo, 60_000, () => 0);
+    const release = await cache.latestRelease();
+    expect(release?.seq).toBe(1);
+    expect((await cache.get()).snapshot).toBe(release!.snapshot);
+    expect(await cache.latestRelease()).toBe(release);
+    expect(counts).toEqual({ full: 1, seq: 1 });
+
+    await base.createRelease({
+      releasedBy: null,
+      note: "새 판",
+      snapshot: { ...release!.snapshot, seq: 2 },
+      itemCount: release!.itemCount,
+      audioCount: release!.audioCount,
+    });
+    // 학습자용 get()은 TTL 안이라 확인하지 않지만, 교사 화면은 판 번호를 늘 확인한다.
+    const next = await cache.latestRelease();
+    expect(next?.seq).toBe(2);
+    expect(counts).toEqual({ full: 2, seq: 2 });
+    expect((await cache.get()).snapshot).toBe(next!.snapshot);
+  });
 });

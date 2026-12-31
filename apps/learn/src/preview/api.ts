@@ -274,10 +274,11 @@ export const teacherApi = {
       asset: { id: string; audioId: string; status: string; durationMs: number | null; playUrl: string };
       usage: TtsUsageView;
     }>(`/api/teacher/content/items/${encodeURIComponent(itemId)}/audio`, body),
+  // 누르면 화면에서 바로 사라지므로, 곧장 페이지를 떠나도 저장되게 keepalive로 보낸다.
   approveContentAudio: (assetId: string) =>
-    postJson<{ asset: { id: string; status: string } }>(`/api/teacher/content/audio/${encodeURIComponent(assetId)}/approve`, {}),
+    postJson<{ asset: { id: string; status: string } }>(`/api/teacher/content/audio/${encodeURIComponent(assetId)}/approve`, {}, true),
   rejectContentAudio: (assetId: string) =>
-    postJson<{ asset: { id: string; status: string } }>(`/api/teacher/content/audio/${encodeURIComponent(assetId)}/reject`, {}),
+    postJson<{ asset: { id: string; status: string } }>(`/api/teacher/content/audio/${encodeURIComponent(assetId)}/reject`, {}, true),
   dictReview: () => getJson<DictReviewView>("/api/teacher/content/dict"),
   approveDict: (itemId: string, input: DictApproveInput) =>
     postJson<{ review: { itemId: string; word: string; decidedAt: string } }>(

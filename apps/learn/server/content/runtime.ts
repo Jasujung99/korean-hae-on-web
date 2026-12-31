@@ -5,7 +5,7 @@ import { snapshotFromReferenceJson, voiceLabelFromKey, type ContentSnapshot, typ
 import type { AudioBody, PreviewAudio } from "../preview/audio.ts";
 import { previewAudioIds } from "../preview/audio-ids.ts";
 import type { AudioObjectStore } from "./audio-store.ts";
-import type { AudioAssetRow, ContentRepo } from "./repo.ts";
+import type { AudioAssetRow, ContentReleaseRow, ContentRepo } from "./repo.ts";
 import { isMissingContentTableError } from "./supabase-repo.ts";
 
 export type CachedRelease = {
@@ -15,6 +15,11 @@ export type CachedRelease = {
 
 export type SnapshotCache = {
   get(): Promise<CachedRelease>;
+  /**
+   * 지금 최신 게시본 줄(교사 화면의 게시 현황용). 판 번호는 부를 때마다 확인하고, 본문은 판이 바뀌었을 때만 새로 받는다.
+   * get()과 같은 본문을 나눠 쓰므로 받은 값을 고치면 안 된다.
+   */
+  latestRelease(): Promise<ContentReleaseRow | null>;
   invalidate(): void;
 };
 
@@ -23,38 +28,45 @@ export function createSnapshotCache(
   ttlMs = 60_000,
   now: () => number = () => Date.now(),
 ): SnapshotCache {
-  /** releaseSeq: 들고 있는 게시본 줄의 판 번호(참고 JSON으로 대신했으면 null) */
-  let cached: { at: number; value: CachedRelease; releaseSeq: number | null } | null = null;
+  /** release: 들고 있는 게시본 줄(참고 JSON으로 대신했으면 null) */
+  let cached: { at: number; value: CachedRelease; release: ContentReleaseRow | null } | null = null;
   let fallbackSnapshot: ContentSnapshot | null = null;
+
+  // 게시본 본문은 2MB가 넘는다. 이미 게시본을 들고 있으면 판 번호만 먼저 보고, 같으면 그대로 다시 쓴다.
+  // 게시본 줄은 만든 뒤 고치지 않으므로 판 번호가 같으면 내용도 같다.
+  const currentRelease = async (): Promise<ContentReleaseRow | null> => {
+    const held = cached?.release;
+    if (held && repo.latestReleaseSeq && (await repo.latestReleaseSeq()) === held.seq) return held;
+    return repo.latestRelease();
+  };
+
+  /** 같은 게시본이면 같은 객체를 돌려준다. 음원 주소 캐시가 이 객체를 열쇠로 쓴다. */
+  const keep = (release: ContentReleaseRow, at: number): CachedRelease => {
+    if (cached?.release === release) cached.at = at;
+    else cached = { at, value: { snapshot: release.snapshot, fromRelease: true }, release };
+    return cached.value;
+  };
 
   return {
     async get() {
       const ts = now();
       if (cached && ts - cached.at < ttlMs) return cached.value;
       try {
-        // 게시본 본문은 2MB가 넘는다. 이미 게시본을 들고 있으면 판 번호만 먼저 보고, 같으면 그대로 다시 쓴다.
-        // 게시본 줄은 만든 뒤 고치지 않으므로 판 번호가 같으면 내용도 같다. 같은 객체를 돌려주면 음원 주소 캐시도 그대로 맞는다.
-        if (cached?.releaseSeq != null && repo.latestReleaseSeq) {
-          const seq = await repo.latestReleaseSeq();
-          if (seq === cached.releaseSeq) {
-            cached.at = ts;
-            return cached.value;
-          }
-        }
-        const release = await repo.latestRelease();
-        if (release) {
-          const value: CachedRelease = { snapshot: release.snapshot, fromRelease: true };
-          cached = { at: ts, value, releaseSeq: release.seq };
-          return value;
-        }
+        const release = await currentRelease();
+        if (release) return keep(release, ts);
       } catch (error) {
         if (cached) return cached.value;
         if (!isMissingContentTableError(error)) throw error;
       }
       if (!fallbackSnapshot) fallbackSnapshot = snapshotFromReferenceJson();
       const value: CachedRelease = { snapshot: fallbackSnapshot, fromRelease: false };
-      cached = { at: ts, value, releaseSeq: null };
+      cached = { at: ts, value, release: null };
       return value;
+    },
+    async latestRelease() {
+      const release = await currentRelease();
+      if (release) keep(release, now());
+      return release;
     },
     invalidate() {
       cached = null;

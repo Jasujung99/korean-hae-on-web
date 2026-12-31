@@ -88,6 +88,11 @@ npm run tts:groups -- --groups s_ss,g_k_kk,b_p_pp,d_t_tt --voices erinome,sulafa
 - 저장한 발음을 읽지 못하면 만들지 않고 멈춘다. 표가 아직 없으면 화면의 칸을 숨기고 예전처럼 글자를 보낸다.
 - 저장 표: `phoneme_sound_readings` (`supabase/migrations/20261221120000_phoneme_sound_readings.sql`). 예문은 음원 이름에 예문 글자의 해시를 붙여 저장한다(`sentenceReadingBase`). 음원 이름 하나에 한 줄이라, 같은 음성을 쓰는 칸은 발음도 함께 바뀐다.
 
+### 초안 승인·제외와 불러오기 (2027-01-01)
+
+- 콘텐츠 운영 화면에서 승인·제외를 누르면 그 줄이 바로 사라진다. 저장하지 못한 줄만 되돌아와 알린다. 누를 때마다 전체를 다시 읽지 않고, 마지막으로 누르고 잠시 뒤 한 번만 읽어 맞춘다.
+- 화면을 그릴 때는 지금 쓰는 음원의 필요한 칸만 읽는다(`listActiveAudio`). 게시본 본문은 판 번호가 바뀌었을 때만 새로 받는다(`SnapshotCache.latestRelease`). 전체 칸이 필요한 내보내기만 `listAudioAssets`를 쓴다.
+
 ### 평평한 낭독 톤 지시
 
 짧은 의사단어를 글자만 보내면 모델이 감탄사처럼 억양을 붙이는 일이 있습니다. 그래서 표본에 톤 지시 `neutral, monotone and flat, read aloud slowly and clearly`를 붙여 비교합니다. 지시는 문서 권고대로 읽을 글자와 따로(`speech_metadata.style`) 보내야 소리로 읽히지 않으므로, 지시가 있는 요청만 Interactions 엔드포인트(`/v1beta/interactions`)를 씁니다. 지시가 없는 요청은 기존 `generateContent`를 그대로 씁니다. 연습 음원(`tts:generate`, `tts:batch`)은 종류별로 나눕니다. 의사단어·단어는 평평한 낭독 지시를 붙이고, 예문은 지시 없이 문장에 어울리게 읽힙니다(`--no-style`이면 모두 지시 없이). 메타 파일(`*.meta.json`)의 `settings.stylePrompt`에 어떤 지시로 만들었는지 남습니다.

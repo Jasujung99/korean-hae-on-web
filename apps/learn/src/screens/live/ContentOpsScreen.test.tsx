@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TeacherContentView, TeacherView, TtsUsageView } from "../../../server/preview/contract.ts";
@@ -361,7 +361,7 @@ describe("teacher navigation and read-only content ops screen", () => {
     });
   });
 
-  it("keeps the comparison section open and the handled line in place after its last draft is approved", async () => {
+  it("removes the line at once when approved, puts it back when saving fails, and keeps the comparison section open", async () => {
     const view = makeContentView("j_ch_jj");
     view.writable = true;
     view.ttsReady = true;
@@ -408,20 +408,135 @@ describe("teacher navigation and read-only content ops screen", () => {
     const region = await screen.findByRole("region", { name: "음원 초안 검수" });
     const details = region.closest("details");
     expect(details).toHaveAttribute("open");
-    // 승인하지 못했으면 '승인했어요'로 바꾸지 않고 그대로 둔다.
+    // 누르면 서버 답을 기다리지 않고 바로 사라진다. 저장하지 못했으면 되돌아와 알린다.
     fireEvent.click(screen.getByRole("button", { name: "승인" }));
+    expect(screen.queryByRole("region", { name: "음원 초안 검수" })).not.toBeInTheDocument();
     expect(await screen.findByText(/처리하지 못했어요/)).toBeInTheDocument();
-    expect(screen.queryByText("승인했어요")).not.toBeInTheDocument();
 
     refuse = false;
     fireEvent.click(screen.getByRole("button", { name: "승인" }));
-    expect(await screen.findByText("승인했어요")).toBeInTheDocument();
-    expect(region).toHaveTextContent("모두 처리했어요");
+    expect(screen.queryByRole("region", { name: "음원 초안 검수" })).not.toBeInTheDocument();
     expect(screen.queryByText(/처리하지 못했어요/)).not.toBeInTheDocument();
     expect(details).toHaveAttribute("open");
-    fireEvent.click(screen.getByRole("button", { name: "처리한 줄 치우기" }));
-    expect(screen.queryByRole("region", { name: "음원 초안 검수" })).not.toBeInTheDocument();
-    expect(details).toHaveAttribute("open");
+  });
+
+  describe("승인·제외를 이어서 누를 때", () => {
+    /** 모자에 초안 네 개: 단어 S·C, 예문 E(승인본 있음), 또박또박 E */
+    function reviewKit() {
+      const view = makeContentView("j_ch_jj");
+      view.writable = true;
+      view.release = { ...view.release, pendingReviewCount: 4, draftAudioCount: 4, unpublishedApprovedCount: 10 };
+      const stage = view.stages[0]!;
+      const item = stage.items[0]!;
+      const draft = (assetId: string) => ({
+        state: "draft" as const, assetId, audioId: assetId, playUrl: `/a/${assetId}`, durationMs: 700, generatedAt: null, source: "ui_single",
+      });
+      item.wordAudio.sulafat = draft("d1");
+      item.wordAudio.charon = draft("d2");
+      item.exampleAudio!.erinome = draft("d3");
+      item.turnsAudio = { erinome: { ready: true, state: "draft", playUrl: "/a/d4", assetId: "d4", durationMs: 900 } };
+      const row = (assetId: string, kind: "word" | "sentence" | "sentence_turns", voiceKey: string, voiceLabel: string, previousPlayUrl: string | null = null) => ({
+        assetId, audioId: assetId, itemId: item.id, word: item.word, kind, voiceKey, voiceLabel,
+        durationMs: 700, generatedAt: new Date().toISOString(), playUrl: `/a/${assetId}`, previousPlayUrl,
+      });
+      stage.draftAudios = [
+        row("d1", "word", "sulafat", "Sulafat"),
+        row("d2", "word", "charon", "Charon"),
+        row("d3", "sentence", "erinome", "Erinome", "/a/old"),
+        row("d4", "sentence_turns", "erinome", "Erinome"),
+      ];
+      const state = { view, reads: 0, saved: [] as string[], failRead: false, refuse: new Set<string>() };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = new URL(typeof input === "string" ? input : input.toString(), "http://127.0.0.1:4174");
+          const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
+          if (url.pathname === "/api/me") return reply({ error: "not_connected" }, 401);
+          if (url.pathname === "/api/teacher/learners") return reply(teacherView);
+          if (url.pathname === "/api/teacher/content/usage") return reply(usageView);
+          if (url.pathname === "/api/teacher/content/replace-marks") return reply({ marks: [] });
+          if (url.pathname === "/api/teacher/content") {
+            state.reads += 1;
+            return state.failRead ? reply({ error: "internal" }, 500) : reply(state.view);
+          }
+          const decided = /^\/api\/teacher\/content\/audio\/(\w+)\/(approve|reject)$/.exec(url.pathname);
+          if (init?.method === "POST" && decided) {
+            if (state.refuse.has(decided[1]!)) return reply({ error: "internal" }, 500);
+            state.saved.push(`${decided[1]} ${decided[2]}`);
+            return reply({ asset: { id: decided[1], status: decided[2] === "approve" ? "approved" : "rejected" } });
+          }
+          return reply({ error: "not_found" }, 404);
+        }),
+      );
+      return state;
+    }
+    const lines = () => screen.queryByRole("region", { name: "음원 초안 검수" })?.querySelectorAll("li") ?? [];
+    const press = (index: number, name: "승인" | "제외", detail = 1) =>
+      fireEvent.click([...lines()[index]!.querySelectorAll("button")].find((button) => button.textContent === name)!, { detail });
+
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    afterEach(() => vi.useRealTimers());
+
+    it("누를 때마다 다시 읽지 않고, 다 누른 뒤 한 번만 읽는다", async () => {
+      const kit = reviewKit();
+      renderTeacher("/teach/content");
+      await screen.findByRole("region", { name: "음원 초안 검수" });
+      expect(kit.reads).toBe(1);
+      vi.useFakeTimers();
+
+      press(0, "승인");
+      expect(lines()).toHaveLength(3);
+      press(0, "승인");
+      press(0, "제외");
+      expect(lines()).toHaveLength(1);
+      // 칸과 개수도 다시 읽기 전에 바뀐다.
+      expect(screen.getByRole("button", { name: /Sulafat 모자.*승인/ })).toBeInTheDocument();
+      expect(screen.getByText(/검수 대기 1 · 승인했지만 아직 안 나간 것 12/)).toBeInTheDocument();
+      await pass(2000);
+      expect(kit.reads).toBe(1);
+
+      press(0, "승인");
+      expect(lines()).toHaveLength(0);
+      expect(kit.reads).toBe(1);
+      kit.view = { ...kit.view, stages: kit.view.stages.map((stage) => ({ ...stage, draftAudios: [] })), release: { ...kit.view.release, pendingReviewCount: 0, unpublishedApprovedCount: 11 } };
+      await pass(3000);
+      expect(kit.saved).toEqual(["d1 approve", "d2 approve", "d3 reject", "d4 approve"]);
+      expect(kit.reads).toBe(2);
+      expect(screen.getByText(/검수 대기 0 · 승인했지만 아직 안 나간 것 11/)).toBeInTheDocument();
+      await pass(10_000);
+      expect(kit.reads).toBe(2);
+    });
+
+    it("두 번 누르기의 두 번째는 올라온 다음 줄을 처리하지 않는다", async () => {
+      const kit = reviewKit();
+      renderTeacher("/teach/content");
+      await screen.findByRole("region", { name: "음원 초안 검수" });
+      press(0, "승인", 1);
+      press(0, "승인", 2);
+      expect(lines()).toHaveLength(3);
+      await vi.waitFor(() => expect(kit.saved).toEqual(["d1 approve"]));
+    });
+
+    it("저장하지 못한 줄만 되돌아오고, 맞춰 읽기에 실패해도 쓰던 화면은 그대로다", async () => {
+      const kit = reviewKit();
+      renderTeacher("/teach/content");
+      await screen.findByRole("region", { name: "음원 초안 검수" });
+      vi.useFakeTimers();
+      kit.refuse = new Set(["d1", "d3"]);
+      kit.failRead = true;
+      press(0, "승인");
+      press(0, "승인");
+      press(0, "승인");
+      expect(lines()).toHaveLength(1);
+      await pass(3000);
+      expect(kit.saved).toEqual(["d2 approve"]);
+      expect(kit.reads).toBe(2);
+      expect(lines()).toHaveLength(3);
+      expect(screen.getAllByText(/처리하지 못했어요/)).toHaveLength(2);
+      expect(screen.queryByText("불러오지 못했어요.")).not.toBeInTheDocument();
+      expect(screen.getByRole("table", { name: /Stage 1-A/ })).toBeInTheDocument();
+    });
   });
 
   it("marks a Stage 0 sound for replacement and makes it", async () => {
@@ -565,6 +680,18 @@ describe("teacher navigation and read-only content ops screen", () => {
         generatedAt: new Date().toISOString(),
         playUrl: "/api/teacher/content/audio/d1",
       },
+      {
+        assetId: "d9",
+        audioId: "w2",
+        itemId: "item-1",
+        word: "모자",
+        kind: "word",
+        voiceKey: "charon",
+        voiceLabel: "Charon",
+        durationMs: 1200,
+        generatedAt: new Date().toISOString(),
+        playUrl: "/api/teacher/content/audio/d1",
+      },
     ];
     let returnQuota409 = false;
     const calls: Array<{ method: string; path: string; body?: unknown }> = [];
@@ -602,8 +729,8 @@ describe("teacher navigation and read-only content ops screen", () => {
         if (method === "POST" && url.pathname === "/api/teacher/content/audio/d1/approve") {
           return new Response(JSON.stringify({ asset: { id: "d1", status: "approved" } }), { status: 200 });
         }
-        if (method === "POST" && url.pathname === "/api/teacher/content/audio/d1/reject") {
-          return new Response(JSON.stringify({ asset: { id: "d1", status: "rejected" } }), { status: 200 });
+        if (method === "POST" && url.pathname === "/api/teacher/content/audio/d9/reject") {
+          return new Response(JSON.stringify({ asset: { id: "d9", status: "rejected" } }), { status: 200 });
         }
         return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
       }),
@@ -628,17 +755,15 @@ describe("teacher navigation and read-only content ops screen", () => {
       const draftRegion = screen.getByRole("region", { name: "음원 초안 검수" });
       expect(draftRegion).toHaveTextContent("1.2초");
       expect(draftRegion).toHaveTextContent("Sulafat");
-      fireEvent.click(screen.getByRole("button", { name: "승인" }));
+      fireEvent.click(screen.getAllByRole("button", { name: "승인" })[0]!);
       await vi.waitFor(() => {
         expect(calls.some((c) => c.method === "POST" && c.path === "/api/teacher/content/audio/d1/approve")).toBe(true);
       });
-      await vi.waitFor(() => {
-        expect(screen.getByRole("button", { name: "제외" })).toBeEnabled();
-      });
+      expect(draftRegion).not.toHaveTextContent("Sulafat");
 
       fireEvent.click(screen.getByRole("button", { name: "제외" }));
       await vi.waitFor(() => {
-        expect(calls.some((c) => c.method === "POST" && c.path === "/api/teacher/content/audio/d1/reject")).toBe(true);
+        expect(calls.some((c) => c.method === "POST" && c.path === "/api/teacher/content/audio/d9/reject")).toBe(true);
       });
     } finally {
       window.removeEventListener("haeon:tts-usage-refresh", onUsageRefresh);
