@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_READING_LENGTH, parseReading, readingUsed } from "./sound-reading.ts";
+import { MAX_READING_LENGTH, parseReading, parseSentenceReading, readingUsed } from "./sound-reading.ts";
 
 describe("실제 발음 다듬기", () => {
   const reading = (raw: unknown, word = "신다") => {
@@ -30,6 +30,23 @@ describe("실제 발음 다듬기", () => {
   it("음성 모델이 쉬거나 지시로 알아들을 수 있는 글자는 받지 않는다", () => {
     for (const raw of ["신따, 신다", "신따/신다", "<long pause>", "신따.", "sinta", "ㅅㅣㄴ따", "ː신따", "가".repeat(MAX_READING_LENGTH + 1), null, 3]) {
       expect(reading(raw)).toBe("거절");
+    }
+  });
+});
+
+describe("예문의 실제 발음 다듬기", () => {
+  const sentence = "여권에 붙일 증명사진을 새로 찍었어요.";
+  it("문장 부호는 그대로 두고, 비우거나 예문과 같으면 예문 그대로 읽는다", () => {
+    expect(parseSentenceReading("여꿔네 부칠 증명사지늘, 새로 찌거써요.", sentence)).toEqual({ ok: true, reading: "여꿔네 부칠 증명사지늘, 새로 찌거써요." });
+    expect(parseSentenceReading(`  ${sentence}\n`, sentence)).toEqual({ ok: true, reading: null });
+    expect(parseSentenceReading("", sentence)).toEqual({ ok: true, reading: null });
+    expect(parseSentenceReading("[눈:이 와요.]", "눈이 와요.")).toEqual({ ok: true, reading: "눈ː이 와요." });
+  });
+
+  it("숫자·로마자·쌍점은 예문에 있는 것만 받는다", () => {
+    expect(parseSentenceReading("A: 3시에 마나요.", "A: 3시에 만나요.")).toEqual({ ok: true, reading: "A: 3시에 마나요." });
+    for (const bad of ["3시에 마나요.", "<long pause> 만나요", "...", "가".repeat(81), null]) {
+      expect(parseSentenceReading(bad, "세 시에 만나요.")).toEqual({ ok: false });
     }
   });
 });

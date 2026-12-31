@@ -371,6 +371,12 @@
   font-weight: 400;
 }
 
+/* 예문 바로 아래에 붙여 어느 예문의 발음인지 보이게 한다 */
+.co-example-reading {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--line-strong);
+}
+
 .co-reading-line {
   display: flex;
   flex-wrap: wrap;

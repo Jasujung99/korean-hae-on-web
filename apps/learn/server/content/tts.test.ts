@@ -691,6 +691,47 @@ describe("실제 발음", () => {
     expect(kit.itemOf(await kit.load("s_ss"), "시간").reading).toBe("시깐");
   });
 
+  it("예문: 예문마다 저장한 발음을 말하듯이·또박또박에 함께 보내고, 예문을 고치거나 순서를 바꿔도 다른 예문에 섞이지 않는다", async () => {
+    const kit = await readingKit();
+    const sigan = kit.itemOf(await kit.load("s_ss"), "시간");
+    const patch = (body: unknown) => kit.sendJson(kit.teacher, "PATCH", `/api/teacher/content/items/${sigan.id}`, body);
+    const row = async () => kit.itemOf(await kit.load("s_ss"), "시간");
+    const make = async (kind: string, exampleIndex: number) => (await kit.post(`items/${sigan.id}/audio`, { kind, voice: "sulafat", exampleIndex })).status;
+    const [one, two, three] = ["시간이 없어요.", "몇 시예요?", "같이 가요."] as const;
+
+    const saved = await patch({ reading: "시간", example: one, extraExamples: [two, three], exampleReadings: ["시가니 업써요.", "", "가치 가요."], reason: "발음" });
+    expect(await saved.json()).toMatchObject({ changedFields: ["example", "extraExamples", "exampleReadings"] });
+    expect((await kit.contentRepo.listItemVersions(sigan.id)).find((ver) => ver.reason === "발음")).toMatchObject({
+      snapshot: { exampleReadings: ["시가니 업써요.", null, "가치 가요."] },
+    });
+    const view = await row();
+    expect([view.reading, view.exampleReading, view.extraExamples?.map((extra) => extra.reading)]).toEqual([undefined, "시가니 업써요.", [undefined, "가치 가요."]]);
+    expect([await make("sentence", 1), await make("sentence_turns", 1), await make("sentence", 2), await make("sentence", 3)]).toEqual([201, 201, 201, 201]);
+    expect(kit.sent).toEqual(["시가니 업써요.", "시가니 업써요.", two, "가치 가요."]);
+    const assetId = (await row()).exampleAudio!.sulafat!.assetId!;
+    expect(await kit.contentRepo.getAudioAsset(assetId)).toMatchObject({ text: one, settings: { reading: "시가니 업써요." } });
+
+    // 순서를 바꾸면 발음이 글자를 따라가고, 1번을 다른 글자로 고치면 옛 발음을 쓰지 않는다.
+    await patch({ example: three, extraExamples: [one, two] });
+    expect([(await row()).exampleReading, (await row()).extraExamples?.map((extra) => extra.reading)]).toEqual(["가치 가요.", ["시가니 업써요.", undefined]]);
+    await patch({ example: "같이 가세요." });
+    expect((await row()).exampleReading).toBeUndefined();
+    await make("sentence", 1);
+    expect(kit.sent.at(-1)).toBe("같이 가세요.");
+  });
+
+  it("예문 발음을 하나라도 쓸 수 없거나 수가 맞지 않으면 아무것도 저장하지 않는다", async () => {
+    const kit = await readingKit();
+    const sigan = kit.itemOf(await kit.load("s_ss"), "시간");
+    const patch = (body: unknown) => kit.sendJson(kit.teacher, "PATCH", `/api/teacher/content/items/${sigan.id}`, body);
+    const bad = await patch({ reading: "시깐", example: "시간이 없어요.", extraExamples: [], exampleReadings: ["<b>업써요"] });
+    expect([bad.status, ((await bad.json()) as { error: string }).error]).toEqual([400, "invalid_reading"]);
+    expect((await patch({ exampleReadings: ["가", "나", "다", "라", "마", "바"] })).status).toBe(400);
+    expect((await patch({ exampleReadings: "가" })).status).toBe(400);
+    expect(await kit.contentRepo.listSoundReadings()).toEqual([]);
+    expect(kit.itemOf(await kit.load("s_ss"), "시간").example).toBe(sigan.example);
+  });
+
   it("두 자음 묶음에 함께 있는 단어는 발음도 함께 쓰고, 한쪽 단어를 고치면 그쪽만 새 글자에서 다시 시작한다", async () => {
     const kit = await readingKit();
     const cleaning = kit.itemOf(await kit.load("s_ss"), "청소");
@@ -727,6 +768,7 @@ describe("실제 발음", () => {
       ["partners/audio", { word: "신다", voice: "erinome" }],
       ["stage0/audio", { audioBase: "pw-아짜", voice: "erinome" }],
       [`items/${moja.id}/audio`, { kind: "word", voice: "erinome" }],
+      [`items/${moja.id}/audio`, { kind: "sentence", voice: "erinome" }],
     ] as const) {
       const res = await kit.post(path, body);
       expect([path, res.status, ((await res.json()) as { error: string }).error]).toEqual([path, 503, "reading_load_failed"]);

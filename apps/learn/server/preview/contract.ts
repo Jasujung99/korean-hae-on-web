@@ -544,6 +544,8 @@ export type ContentItemView = {
   status: "draft" | "approved" | "hidden";
   /** 음성을 만들 때 단어 대신 읽는 글자(예: 신따). 단어 그대로 읽으면 없다 */
   reading?: string;
+  /** 음성을 만들 때 1번 예문 대신 읽는 글. 예문 그대로 읽으면 없다 */
+  exampleReading?: string;
   wordAudio: Record<string, ContentAudioCell>;
   exampleAudio: Record<string, ContentAudioCell> | null;
   turnsAudio: Record<string, ContentTurnsCell> | null;
@@ -573,6 +575,8 @@ export type ContentExampleView = {
   /** 2~5 */
   index: number;
   text: string;
+  /** 음성을 만들 때 예문 대신 읽는 글. 예문 그대로 읽으면 없다 */
+  reading?: string;
   audio: Record<string, ContentAudioCell>;
   turnsAudio: Record<string, ContentTurnsCell>;
 };

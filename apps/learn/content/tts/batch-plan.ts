@@ -33,7 +33,7 @@ export const TURNS_SUFFIX = "--turns";
 export type BatchItem = {
   id: string;
   text: string;
-  /** 글자 대신 보낼 실제 발음(content/sound-reading.ts). 예문에는 쓰지 않는다. */
+  /** 글자 대신 보낼 실제 발음(content/sound-reading.ts) */
   reading?: string | null;
   unitKind: "pseudoword" | "word" | "sentence";
 };
@@ -60,7 +60,7 @@ export function turnsAudioId(voicedId: string): string {
 export function groupContents(group: BatchGroup): GroupContent[] {
   const annotate = (text: string): GroupContent =>
     group.style ? { type: "text", text, annotations: [{ type: "speech_metadata", style: group.style }] } : { type: "text", text };
-  const spoken = group.items.map((item) => (item.unitKind === "sentence" ? item.text : `${item.reading || item.text}.`));
+  const spoken = group.items.map((item) => (item.unitKind === "sentence" ? item.reading || item.text : `${item.reading || item.text}.`));
   const all = group.fillers ? [GROUP_FILLER, ...spoken, GROUP_FILLER] : spoken;
   if (group.method === "per_content_group") return all.map(annotate);
   return [annotate(all.join(" <long pause> "))];
@@ -210,7 +210,7 @@ export function batchPlan(
       // 예문 1~5번 모두(2~5번은 글자 해시 id)
       for (const slot of exampleSlots(word)) {
         const voiced = voicedAudioId(slot.audioBase, voiceKey);
-        const item: BatchItem = { id: kind === "turns" ? turnsAudioId(voiced) : voiced, text: slot.text, unitKind: "sentence" };
+        const item: BatchItem = { id: kind === "turns" ? turnsAudioId(voiced) : voiced, text: slot.text, reading: readings.get(slot.readingBase) ?? null, unitKind: "sentence" };
         if (skip(item) || items.some((other) => other.id === item.id)) continue;
         items.push(item);
       }

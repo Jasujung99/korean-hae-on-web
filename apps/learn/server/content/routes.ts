@@ -62,7 +62,7 @@ import type {
   TtsUsageSummary,
 } from "./repo.ts";
 import type { SnapshotCache } from "./runtime.ts";
-import { loadSoundReadings, readingForGeneration, storeSoundReading } from "./sound-readings.ts";
+import { loadSoundReadings, readingForGeneration, storeSoundReading, storeSoundReadings, type ReadingInput } from "./sound-readings.ts";
 import { isMissingContentTableError } from "./supabase-repo.ts";
 import { generateSingleTts } from "./tts-single.ts";
 
@@ -595,7 +595,7 @@ function buildDbContentView(
             });
           }
         }
-        return { index: slot.index, text: slot.text, audio, turnsAudio: turns };
+        return { index: slot.index, text: slot.text, ...readingOf(slot.readingBase), audio, turnsAudio: turns };
       });
       const firstExample = exampleViews.find((row) => row.index === 1) ?? null;
       const exampleAudio = firstExample?.audio ?? null;
@@ -622,6 +622,7 @@ function buildDbContentView(
         source: item.source,
         status: item.status,
         ...readingOf(wordBase),
+        ...(firstExample?.reading ? { exampleReading: firstExample.reading } : {}),
         wordAudio,
         exampleAudio,
         turnsAudio,
@@ -1052,18 +1053,31 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
 
     // 실제 발음은 음원 이름으로 저장하고, 그 이름에 글자가 들어 있다. 단어를 함께 고쳤으면 새 글자 자리에 둔다.
     let extraSnapshot: Record<string, unknown> | undefined;
-    if ("reading" in body) {
-      const word = typeof parsed.patch.word === "string" ? parsed.patch.word : existing.word;
-      const saved = await storeSoundReading(deps.contentRepo, {
-        audioBase: snapshotWordAudioBase({ ...existing, word }),
-        word,
-        raw: body.reading,
-        updatedBy: c.get("teacherId"),
-      });
+    // 예문 발음(exampleReadings)은 저장한 뒤의 예문 순서(1번, 2~5번)대로 받는다.
+    const next: ContentItemRow = { ...existing, ...parsed.patch };
+    const readingInputs: ReadingInput[] = [];
+    if ("reading" in body) readingInputs.push({ audioBase: snapshotWordAudioBase(next), word: next.word, raw: body.reading });
+    if ("exampleReadings" in body) {
+      const list = body.exampleReadings;
+      const slots = exampleSlots(next);
+      if (!Array.isArray(list) || list.length !== slots.length) return c.json({ error: "invalid_example_readings" }, 400);
+      for (const [index, slot] of slots.entries()) {
+        readingInputs.push({ audioBase: slot.readingBase, word: slot.text, raw: list[index], sentence: true });
+      }
+    }
+    if (readingInputs.length > 0) {
+      const saved = await storeSoundReadings(deps.contentRepo, readingInputs, c.get("teacherId"));
       if (!saved.ok) return c.json({ error: saved.error, message: saved.message }, saved.status);
-      if (saved.changed) {
+      const results = readingInputs.map((input, index) => ({ sentence: input.sentence, ...saved.results[index]! }));
+      const word = results.find((row) => !row.sentence);
+      const sentences = results.filter((row) => row.sentence);
+      if (word?.changed) {
         parsed.changedFields.push("reading");
-        extraSnapshot = { reading: saved.reading };
+        extraSnapshot = { reading: word.reading };
+      }
+      if (sentences.some((row) => row.changed)) {
+        parsed.changedFields.push("exampleReadings");
+        extraSnapshot = { ...extraSnapshot, exampleReadings: sentences.map((row) => row.reading) };
       }
     }
 
@@ -1204,12 +1218,12 @@ export function createContentRoutes(deps: ContentRoutesDeps) {
     }
 
     const base = kind === "word" || !slot ? snapshotWordAudioBase(item) : slot.audioBase;
-    const spoken = kind === "word" ? await readingForGeneration(deps.contentRepo, base) : null;
-    if (spoken && !spoken.ok) return c.json({ error: spoken.error, message: spoken.message }, spoken.status);
+    const spoken = await readingForGeneration(deps.contentRepo, slot?.readingBase ?? base);
+    if (!spoken.ok) return c.json({ error: spoken.error, message: spoken.message }, spoken.status);
 
     const result = await generateSingleTts({
       text,
-      reading: spoken?.reading,
+      reading: spoken.reading,
       kind,
       voiceKey: voice,
       apiKey: deps.ttsApiKey,

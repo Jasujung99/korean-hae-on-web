@@ -82,10 +82,11 @@ npm run tts:groups -- --groups s_ss,g_k_kk,b_p_pp,d_t_tt --voices erinome,sulafa
 ### 실제 발음 (2026-12-21)
 
 - 콘텐츠 운영 화면에서 1~5단계 단어, 비교 낱말, 0단계 소리를 누르면 '실제 발음'을 고칠 수 있다. 처음 값은 단어와 같고, 비우면 단어로 돌아간다.
-- 저장한 발음이 있으면 화면 생성과 `tts:groups`·`tts:practice`가 글자 대신 그것을 보낸다(예: 신다 → 신따). 예문은 글자 그대로 읽는다. 음원의 `text`는 글자 그대로 두고 `settings.reading`에 쓴 발음을 남긴다.
+- 1~5단계 단어를 열면 예문마다 '예문 N 실제 발음'도 있다. 문장 부호는 쓸 수 있고 80자까지다. '말하듯이'와 '또박또박'이 같은 발음을 쓴다. 예문 글자를 고치면 그 예문의 발음은 새 글자에서 다시 시작한다.
+- 저장한 발음이 있으면 화면 생성과 `tts:groups`·`tts:practice`가 글자 대신 그것을 보낸다(예: 신다 → 신따). 음원의 `text`는 글자 그대로 두고 `settings.reading`에 쓴 발음을 남긴다.
 - 발음을 고쳐도 이미 있는 음성은 그대로 둔다. 바꿀 음성은 화면에서 ⟳로 표시해 다시 만든다.
 - 저장한 발음을 읽지 못하면 만들지 않고 멈춘다. 표가 아직 없으면 화면의 칸을 숨기고 예전처럼 글자를 보낸다.
-- 저장 표: `phoneme_sound_readings` (`supabase/migrations/20261221120000_phoneme_sound_readings.sql`). 음원 이름 하나에 한 줄이라, 같은 음성을 쓰는 칸은 발음도 함께 바뀐다.
+- 저장 표: `phoneme_sound_readings` (`supabase/migrations/20261221120000_phoneme_sound_readings.sql`). 예문은 음원 이름에 예문 글자의 해시를 붙여 저장한다(`sentenceReadingBase`). 음원 이름 하나에 한 줄이라, 같은 음성을 쓰는 칸은 발음도 함께 바뀐다.
 
 ### 평평한 낭독 톤 지시
 
