@@ -107,6 +107,7 @@ wrangler pages deploy --branch main
 3. 비밀값: 아래를 `wrangler pages secret put <이름> --project-name haeon-shop`으로 넣는다. 하나라도 빠지면 서버가 시작하지 않는다(페이팔 키 두 개는 둘 다 없어도 된다). 비밀값은 다음 배포부터 쓰인다.
    `SHOP_DB_SECRET_KEY`, `SHOP_MAIL_API_KEY`, `SHOP_ALERT_URL`, `SHOP_BUSINESS`, `SHOP_ACCOUNT`, `SHOP_KEEP_SECRET`(32자 이상), `SHOP_PAYPAL_CLIENT_ID`, `SHOP_PAYPAL_SECRET`
 4. 정리 Worker: `cron/`에서 `wrangler deploy`한 뒤 `wrangler secret put SHOP_KEEP_SECRET`으로 같은 값을 넣는다.
+5. 페이팔 알림: 페이팔 개발자 화면의 Live 앱 `haeon shop`에 웹훅 `https://shop.haeonkorean.com/api/webhooks/paypal`을 등록한다. 이벤트는 `PAYMENT.CAPTURE.`로 시작하는 것 모두. 같은 화면의 `MyApp_Ko_fi`는 Ko-fi가 쓰는 앱이니 건드리지 않는다.
 
 ### 시험용 배포
 
@@ -127,5 +128,5 @@ wrangler pages deploy --branch main
 
 ## 남은 것
 
-- 페이팔: 실제 판매용 키를 넣고, 페이팔 개발자 화면의 Live 앱에 웹훅 `https://shop.haeonkorean.com/api/webhooks/paypal`(이벤트는 `PAYMENT.CAPTURE.`로 시작하는 것 모두)을 등록한 뒤 `SHOP_OPEN`에 `paypal`을 더한다. 실제 계정에서 카드 단추가 나오는지 보고, 소액으로 결제와 환불을 한 번씩 해 본다.
+- 페이팔: 실제 계정으로 결제와 환불을 한 번씩 해 보지 않았다(시험용 환경에서는 카드 결제, 메일, 파일, 환불 알림까지 확인했다).
 - 카드 결제를 다시 붙일 때: 포스타트의 실제 판매용 키(`R2_`)와 주소, 포트원의 실제 결제 채널은 일부러 막아 두었다(`server/config.ts`, `server/nicepay.ts`, `server/judge.ts`). 카드사 심사에는 통신판매업 신고번호가 필요하다.
