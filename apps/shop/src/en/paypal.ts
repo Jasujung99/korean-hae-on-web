@@ -14,7 +14,7 @@ export type PayPalHandlers = {
 type Sdk = {
   findEligibleMethods: (options: { currencyCode: string; amount: string }) => Promise<{ isEligible: (name: string) => boolean }>;
   createPayPalOneTimePaymentSession: (handlers: PayPalHandlers) => PayPalSession;
-  createPayPalGuestOneTimePaymentSession: (handlers: PayPalHandlers & { onWarn: (warning: unknown) => void }) => Promise<PayPalSession>;
+  createPayPalGuestOneTimePaymentSession: (handlers: PayPalHandlers & { onWarn: (warning: unknown) => void }) => PayPalSession | Promise<PayPalSession>;
 };
 type Tag = DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & { class?: string; type?: string };
 declare global {
@@ -48,8 +48,16 @@ export type PayPalSessions = { account: PayPalSession | null; /** 페이팔 계�
 export async function preparePayPal(options: NonNullable<ShopView["paypal"]>, amount: string, handlers: PayPalHandlers): Promise<PayPalSessions> {
   const sdk = await load(options);
   const methods = await sdk.findEligibleMethods({ currencyCode: "USD", amount });
+  /** 하나를 쓸 수 없어도 다른 하나는 보여 준다. 모르는 이름을 물으면 페이팔이 오류를 낸다. */
+  const open = async (name: string, create: () => PayPalSession | Promise<PayPalSession>) => {
+    try {
+      return methods.isEligible(name) ? await create() : null;
+    } catch {
+      return null;
+    }
+  };
   return {
-    account: methods.isEligible("paypal") ? sdk.createPayPalOneTimePaymentSession(handlers) : null,
-    card: await sdk.createPayPalGuestOneTimePaymentSession({ ...handlers, onWarn() {} }).catch(() => null),
+    account: await open("paypal", () => sdk.createPayPalOneTimePaymentSession(handlers)),
+    card: await open("basic_cards", () => sdk.createPayPalGuestOneTimePaymentSession({ ...handlers, onWarn() {} })),
   };
 }

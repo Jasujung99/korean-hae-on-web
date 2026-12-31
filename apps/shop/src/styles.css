@@ -265,6 +265,7 @@ a.sh-btn:hover { color: var(--on-olive); }
 /* 페이팔 단추. 모양은 페이팔이 정하고 둥글기만 맞춘다. */
 .sh-paypal:not([hidden]) { display: flex; flex-direction: column; gap: 12px; }
 .sh-paypal > * { width: 100%; --paypal-button-border-radius: 27px; }
+.sh-paypal > [hidden] { display: none; }
 .sh-paying { display: flex; flex-direction: column; gap: 6px; }
 
 /* 규정 문서 */

@@ -167,8 +167,12 @@ it("페이팔은 이메일과 동의가 있어야 창을 열고, 주문은 서�
   paypal.handlers!.onCancel();
   await screen.findByText("You haven’t paid yet. Press a button to try again.");
 
+  // 카드 양식은 카드 단추 아래에 펼쳐지므로, 카드로 낼 때는 그 자리를 감추지 않는다.
   fireEvent.click(page.container.querySelector("paypal-basic-card-button")!);
   expect(paypal.start).toHaveBeenCalledTimes(2);
+  expect(page.container.querySelector<HTMLElement>(".sh-paypal")!.hidden).toBe(false);
+  expect(screen.queryByRole("heading", { name: "Finish paying in the PayPal window." })).toBeNull();
+  expect(screen.getByRole("checkbox").hasAttribute("disabled")).toBe(true);
   await paypal.handlers!.createOrder();
   page.table[`POST /api/orders/${id}/check`] = json({ order: { ...usd, status: "failed" } });
   await paypal.handlers!.onApprove();
