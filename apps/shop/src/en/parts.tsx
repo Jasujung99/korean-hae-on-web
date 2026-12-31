@@ -11,7 +11,8 @@ export function FooterEn() {
     ["Business", <>Haeum Korean <Ko>{business.company.split(" (")[0]}</Ko></>],
     ["Owner", <>{business.ownerEn} <Ko>{business.owner}</Ko></>],
     ["Business registration no.", business.number],
-    ["Mail-order registration no.", /\d/.test(business.mailOrder) ? business.mailOrder : "Shown after registration"],
+    // 간이과세자는 신고하지 않아도 된다(통신판매업 신고 면제 기준에 대한 고시 제2조).
+    ["Mail-order registration no.", /\d/.test(business.mailOrder) ? business.mailOrder : /면제/.test(business.mailOrder) ? "Exempt (simplified taxpayer)" : "Shown after registration"],
     ["Address", business.addressEn],
     ["Email", business.email],
     ["Phone (within Korea)", business.phone],

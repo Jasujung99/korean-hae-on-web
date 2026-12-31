@@ -6,7 +6,7 @@ import type { GuideView, MailStatus, OrderView, OwnerView, ShopView } from "../s
 import { products } from "../shared/products.ts";
 import type { PayPalHandlers } from "./en/paypal.ts";
 
-vi.stubGlobal("__BUSINESS__", { company: "해움한국어 (해온한국어)", number: "000-00-00000", mailOrder: "신고 후 표시", phone: "000-0000-0000", email: "shop@example.com", ownerEn: "Test Owner" });
+vi.stubGlobal("__BUSINESS__", { company: "해움한국어 (해온한국어)", number: "000-00-00000", mailOrder: "신고 면제(간이과세자)", phone: "000-0000-0000", email: "shop@example.com", ownerEn: "Test Owner" });
 const paypal = { handlers: null as PayPalHandlers | null, start: vi.fn(async () => {}), card: true };
 vi.mock("./en/paypal.ts", () => ({
   preparePayPal: async (_options: unknown, _amount: string, handlers: PayPalHandlers) => {
@@ -76,6 +76,19 @@ it("계좌이체로 주문하면 입금 안내로 가고, 입금이 확인되면
   await screen.findByRole("heading", { level: 1, name: /입금을 확인했어요/ });
   expect(window.location.pathname).toBe("/done");
   screen.getByText("입금 확인한 날");
+});
+
+it("계좌이체만 열려 있으면 페이팔로 보내지 않고, 영어 주문은 아직 받지 않는다고 알린다", async () => {
+  const bankOnly = { "GET /api/shop": json({ ...shop, channels: [shop.channels[0]], paypal: undefined }) };
+  const korean = open("/order", bankOnly);
+  await screen.findByRole("button", { name: "주문하고 계좌번호 받기" });
+  expect(screen.queryByRole("link", { name: /PayPal로 결제하기/ })).toBeNull();
+  expect(korean.container.querySelector("footer")!.textContent).toContain("통신판매업 신고번호신고 면제(간이과세자)");
+  cleanup();
+  const english = open("/en/order", bankOnly);
+  expect((await screen.findByRole("button", { name: "Orders aren’t open yet" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByRole("link", { name: /Pay by Korean bank transfer/ }).getAttribute("href")).toBe("/order");
+  expect(english.container.querySelector("footer")!.textContent).toContain("Exempt (simplified taxpayer)");
 });
 
 it("계좌번호는 숫자만 복사하고, 메일을 못 보냈으면 적어 두라고 한다", async () => {

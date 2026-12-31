@@ -71,7 +71,8 @@ export function Order({ product, shop, onOrdered }: { product: Product; /** 없�
           <section>
             <Small ko="결제 방법" en="Payment" />
             <p><strong>계좌이체</strong>로 결제해요. 주문하면 보낼 계좌와 금액을 보여 드리고 메일로도 보내요. 입금을 확인한 뒤 파일 받는 링크를 메일로 보내드려요. 보통 하루 안, 늦어도 3영업일 안에 보내요.</p>
-            <a className="sh-switch" href="/en/order"><b>PayPal로 결제하기</b> <En>Pay with PayPal</En></a>
+            {/* 계좌이체만 열려 있으면 닫힌 화면으로 보내지 않는다. */}
+            {(!shop || shop.paypal) && <a className="sh-switch" href="/en/order"><b>PayPal로 결제하기</b> <En>Pay with PayPal</En></a>}
           </section>
           <section>
             <Small ko="구매자 정보" en="Your details" />

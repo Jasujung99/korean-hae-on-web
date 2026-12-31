@@ -2,7 +2,7 @@
   "name": "@haeon/shop",
   "private": true,
   "version": "0.1.0",
-  "description": "해온 자료 판매(shop.haeonkorean.com). 공개 주소의 결제는 닫혀 있고, 내 컴퓨터에서 테스트 결제만 확인한다.",
+  "description": "해온 자료 판매(shop.haeonkorean.com). 국내는 계좌이체, 국외는 페이팔.",
   "type": "module",
   "engines": {
     "node": ">=22"

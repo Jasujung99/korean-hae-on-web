@@ -10,10 +10,23 @@ compatibility_flags = ["nodejs_compat"]
 SHOP_ENV = "live"
 SHOP_SITE = "https://shop.haeonkorean.com"
 SHOP_DB_URL = "https://cryirvqcpgcdmaupyllq.supabase.co"
-# 주문을 받는 방법. "bank", "bank,paypal". 비우면 주문을 받지 않는다(이미 받은 주문은 그대로 처리한다).
-SHOP_OPEN = ""
+# 주문을 받는 방법. "bank", "bank,paypal". "none"이면 주문을 받지 않는다(이미 받은 주문은 그대로 처리한다).
+SHOP_OPEN = "none"
 
 # 파는 PDF. 공개하지 않는 버킷이고 서버만 읽는다.
 [[r2_buckets]]
 binding = "SHOP_FILES"
 bucket_name = "haeon-shop-files"
+
+# 시험용 배포: wrangler pages deploy --branch test → https://test.haeon-shop.pages.dev
+# 위의 값을 물려받지 않아 모두 다시 적는다. 비밀값도 --env preview로 따로 둔다.
+# 페이팔 시험용 계정은 누구나 만들 수 있으므로, 버킷에는 파는 PDF가 아니라 견본을 둔다. 시험이 끝나면 이 배포를 지운다.
+[env.preview.vars]
+SHOP_ENV = "test"
+SHOP_SITE = "https://test.haeon-shop.pages.dev"
+SHOP_DB_URL = "https://cryirvqcpgcdmaupyllq.supabase.co"
+SHOP_OPEN = "bank,paypal"
+
+[[env.preview.r2_buckets]]
+binding = "SHOP_FILES"
+bucket_name = "haeon-shop-files-test"
