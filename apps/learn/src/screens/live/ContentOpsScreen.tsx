@@ -76,6 +76,20 @@ function replaceKey(target: ConfirmGen): string {
   return `${target.itemId}:${target.kind}:${target.exampleIndex ?? 1}:${target.voiceKey}`;
 }
 
+/** 예문 하나의 음성 한 벌: 말하듯이·또박또박 × 세 목소리 */
+const EXAMPLE_KINDS = ["sentence", "sentence_turns"] as const;
+const EXAMPLE_SET_SIZE = EXAMPLE_KINDS.length * CONTENT_VOICES.length;
+
+/**
+ * 글자가 바뀌어 음성을 새로 만들어야 하는 예문 번호(저장한 뒤의 번호).
+ * 1번과 2~5번은 음원 이름 짓는 법이 달라서, 서로 자리를 옮긴 예문도 새로 만든다. 2~5번끼리 순서만 바꾼 것은 음성을 그대로 쓴다.
+ */
+function changedExamples(item: ContentItemView, example: string, extras: readonly string[]): number[] {
+  const oldExtras = new Set((item.extraExamples ?? []).map((row) => row.text));
+  const first = example && example !== item.example.trim() ? [1] : [];
+  return [...first, ...extras.flatMap((text, index) => (oldExtras.has(text) ? [] : [index + 2]))];
+}
+
 /** 서버에 보내는 표시 칸 */
 function markBody(target: ConfirmGen) {
   const untabled = target.stage0Base ?? target.partnerWord;
@@ -96,6 +110,10 @@ type ReplaceApi = {
   isMarked: (target: ConfirmGen) => boolean;
   toggle: (target: ConfirmGen) => void;
   makeNow: (target: ConfirmGen) => void;
+  /** 예문을 고친 뒤 그 예문들의 음성을 한 벌씩 이어서 만든다 */
+  makeExamples: (item: Pick<ContentItemView, "id" | "word">, exampleIndexes: readonly number[]) => void;
+  /** 오늘 남은 한도. 아직 모르면 null */
+  remaining: number | null;
   making: boolean;
 };
 
@@ -104,6 +122,8 @@ const ReplaceContext = createContext<ReplaceApi>({
   isMarked: () => false,
   toggle: () => undefined,
   makeNow: () => undefined,
+  makeExamples: () => undefined,
+  remaining: null,
   making: false,
 });
 
@@ -759,6 +779,10 @@ function InlineEditPanel({
         <textarea rows={1} value={exampleReadings[index] ?? ""} onChange={(event) => setExampleReading(index, event.target.value)} />
       </label>
     ) : null;
+  const replace = useContext(ReplaceContext);
+  const extraList = extras.map((text) => text.trim()).filter(Boolean);
+  const changed = replace.enabled ? changedExamples(item, example.trim(), extraList) : [];
+  const [makeAudio, setMakeAudio] = useState(true);
   const [related, setRelated] = useState(item.related);
   const [note, setNote] = useState(item.note);
   const [reason, setReason] = useState("");
@@ -775,7 +799,6 @@ function InlineEditPanel({
       setError(READING_HINT);
       return;
     }
-    const extraList = extras.map((text) => text.trim()).filter(Boolean);
     if (extraList.length > 0 && !example.trim()) {
       setError("예문 1을 먼저 써 주세요.");
       return;
@@ -810,6 +833,7 @@ function InlineEditPanel({
         reason: reason.trim(),
       });
       onSaved();
+      if (makeAudio && changed.length > 0) replace.makeExamples({ id: item.id, word: word.trim() }, changed);
     } catch (failure) {
       setError(saveErrorMessage(failure));
     } finally {
@@ -935,6 +959,15 @@ function InlineEditPanel({
             <p className="acct-error" role="alert">
               {error}
             </p>
+          ) : null}
+          {changed.length > 0 ? (
+            <label className="acct-check">
+              <input type="checkbox" checked={makeAudio} onChange={(event) => setMakeAudio(event.target.checked)} />
+              <span>
+                저장하면 바뀐 예문 음성 {changed.length * EXAMPLE_SET_SIZE}개 만들기
+                {replace.remaining !== null ? ` · 오늘 남은 한도 ${replace.remaining}건` : ""}
+              </span>
+            </label>
           ) : null}
           <div className="co-edit-actions">
             <button type="submit" disabled={busy}>
@@ -1923,6 +1956,11 @@ export function ContentOpsScreen() {
   const [replaceMarks, setReplaceMarks] = useState<ConfirmGen[]>([]);
   const [replaceProgress, setReplaceProgress] = useState<{ done: number; total: number } | null>(null);
   const [replaceError, setReplaceError] = useState<string | null>(null);
+  /** 예문을 고친 뒤 이어서 만들 음성. 만드는 동안 다른 예문을 고치면 뒤에 붙는다. */
+  const exampleQueue = useRef<ConfirmGen[]>([]);
+  const [exampleProgress, setExampleProgress] = useState<{ word: string; done: number; total: number } | null>(null);
+  const exampleDone = useRef(0);
+  const exampleRunning = useRef(false);
   const [remaining, setRemaining] = useState<number | null>(null);
 
   const loadMarks = useCallback(() => {
@@ -2161,8 +2199,51 @@ export function ContentOpsScreen() {
       if (!ok) break;
       setReplaceProgress({ done: index + 1, total: queue.length });
     }
-    await load();
+    await fetchLatest.current?.(false);
     setReplaceProgress(null);
+  };
+
+  const makeExamples: ReplaceApi["makeExamples"] = (item, exampleIndexes) => {
+    const added = exampleIndexes.flatMap((exampleIndex) =>
+      EXAMPLE_KINDS.flatMap((kind) =>
+        CONTENT_VOICES.map(
+          (voice): ConfirmGen => ({
+            itemId: item.id, word: item.word, kind, exampleIndex, voiceKey: voice.key, voiceName: voice.voice, stalePlayUrl: null, origin: "cell",
+          }),
+        ),
+      ),
+    );
+    // 만들기 전에 같은 예문을 또 고쳤으면 한 번만 만든다. 서버가 저장된 새 글자를 읽는다.
+    const keys = new Set(added.map(replaceKey));
+    exampleQueue.current = [...exampleQueue.current.filter((row) => !keys.has(replaceKey(row))), ...added];
+    setReplaceError(null);
+    if (!exampleRunning.current) void runExampleQueue();
+  };
+
+  const runExampleQueue = async () => {
+    exampleRunning.current = true;
+    exampleDone.current = 0;
+    for (let target = exampleQueue.current.shift(); target; target = exampleQueue.current.shift()) {
+      setExampleProgress({ word: target.word, done: exampleDone.current, total: exampleDone.current + 1 + exampleQueue.current.length });
+      const error = await confirmGenerate(target, false);
+      if (error) {
+        // 못 만든 것부터 교체 예정으로 남긴다. 한도가 다시 열리면 [모두 만들기]로 이어서 만든다.
+        const left = [target, ...exampleQueue.current];
+        exampleQueue.current = [];
+        const keys = new Set(left.map(replaceKey));
+        setReplaceMarks((prev) => [...prev.filter((row) => !keys.has(replaceKey(row))), ...left]);
+        setReplaceError(`${target.word} ${target.voiceName}: ${error}`);
+        await Promise.all(left.map((row) => teacherApi.addReplaceMark(markBody(row)).catch(() => undefined)));
+        break;
+      }
+      unmark(target);
+      exampleDone.current += 1;
+    }
+    exampleRunning.current = false;
+    // 표시를 저장하는 사이에 새로 들어온 것이 있으면 이어서 만든다.
+    if (exampleQueue.current.length > 0) return void runExampleQueue();
+    await fetchLatest.current?.(false);
+    if (!exampleRunning.current) setExampleProgress(null);
   };
 
   const replaceApi: ReplaceApi = {
@@ -2183,7 +2264,9 @@ export function ContentOpsScreen() {
       setReplaceError(null);
       void makeReplacement(target);
     },
-    making: Boolean(generatingKey) || replaceProgress !== null,
+    makeExamples,
+    remaining,
+    making: Boolean(generatingKey) || replaceProgress !== null || exampleProgress !== null,
   };
 
   const busy = practice.playing !== null;
@@ -2330,6 +2413,14 @@ export function ContentOpsScreen() {
           {view.writable ? <ReleaseBar release={view.release} onPublished={load} /> : null}
 
           {/* 맨 끝에 두고 화면 아래에 붙인다. 표 위에 끼워 넣으면 표시할 때마다 본문이 밀린다. */}
+          {replaceApi.enabled && exampleProgress ? (
+            <div className="co-replace-bar" role="status" aria-label="예문 음성 만들기">
+              <span>
+                <strong>{exampleProgress.word}</strong> 예문 음성 만드는 중 {exampleProgress.done}/{exampleProgress.total}…
+              </span>
+              <small className="co-sub">다 만들면 초안 검수에 나와요. 그때까지 이 창을 닫지 마세요.</small>
+            </div>
+          ) : null}
           {replaceApi.enabled && (replaceMarks.length > 0 || replaceError) ? (
             <div className="co-replace-bar" role="region" aria-label="교체 예정 음성">
               <div className="co-replace-summary">
@@ -2354,7 +2445,7 @@ export function ContentOpsScreen() {
                 <span className="co-replace-actions">
                   <button
                     type="button"
-                    disabled={Boolean(generatingKey) || (remaining !== null && remaining < 1)}
+                    disabled={replaceApi.making || (remaining !== null && remaining < 1)}
                     onClick={() => void makeAllReplacements()}
                   >
                     모두 만들기 ({replaceMarks.length}건)

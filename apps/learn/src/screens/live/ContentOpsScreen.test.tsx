@@ -1038,3 +1038,98 @@ describe("실제 발음 칸", () => {
     expect(saves[0]!.body).not.toHaveProperty("exampleReadings");
   });
 });
+
+describe("예문을 고친 뒤 음성 한 벌 만들기", () => {
+  function openKit(failAt = 0) {
+    const view = makeContentView("j_ch_jj");
+    view.writable = true;
+    view.ttsReady = true;
+    view.readingsReady = true;
+    const item = view.stages[0]!.items[0]!;
+    item.extraExamples = ["모자가 커요.", "모자를 샀어요."].map((text, i) => ({ index: i + 2, text, audio: {}, turnsAudio: {} }));
+    const kit = { made: [] as string[], marked: [] as string[], patches: 0, reads: 0 };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const { pathname } = new URL(String(input), "http://127.0.0.1:4174");
+        const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
+        const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+        const line = `${body.exampleIndex} ${body.kind} ${body.voice ?? body.voiceKey}`;
+        if (init?.method === "PATCH") {
+          kit.patches += 1;
+          return reply({});
+        }
+        if (init?.method === "POST" && pathname === "/api/teacher/content/items/item-1/audio") {
+          if (kit.made.length + 1 === failAt) return reply({ error: "daily_quota_exceeded", message: "오늘 한도를 다 썼어요." }, 409);
+          kit.made.push(line);
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          return reply({ asset: {}, usage: usageView }, 201);
+        }
+        if (init?.method === "POST" && pathname === "/api/teacher/content/replace-marks") {
+          kit.marked.push(line);
+          return reply({ ok: true });
+        }
+        if (pathname === "/api/teacher/learners") return reply(teacherView);
+        if (pathname === "/api/teacher/content/usage") return reply(usageView);
+        if (pathname === "/api/teacher/content/replace-marks") return reply({ marks: [] });
+        if (pathname === "/api/teacher/content") {
+          kit.reads += 1;
+          return reply(view);
+        }
+        return reply({ error: "not_found" }, 404);
+      }),
+    );
+    renderTeacher("/teach/content");
+    return kit;
+  }
+  const open = async () => fireEvent.click(await screen.findByRole("button", { name: "모자" }));
+  const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const save = () => fireEvent.click(screen.getByRole("button", { name: "저장" }));
+  const check = () => screen.queryByRole("checkbox", { name: /바뀐 예문 음성/ });
+  const set = (index: number) =>
+    ["sentence", "sentence_turns"].flatMap((kind) => ["erinome", "sulafat", "charon"].map((voice) => `${index} ${kind} ${voice}`));
+
+  it("바뀐 예문만 두 가지 읽기 × 세 목소리를 차례로 만들고 마지막에 한 번 다시 읽는다", async () => {
+    const kit = openKit();
+    await open();
+    expect(check()).toBeNull();
+    type("예문 1 (대표, 직접 작성)", "모자를 써요.");
+    expect(check()).toBeChecked();
+    expect(screen.getByText(/음성 6개 만들기 · 오늘 남은 한도 88건/)).toBeInTheDocument();
+    type("예문 4", "모자를 벗어요.");
+    expect(screen.getByText(/음성 12개 만들기/)).toBeInTheDocument();
+    save();
+    expect(await screen.findByRole("status", { name: "예문 음성 만들기" })).toHaveTextContent("/12");
+    await vi.waitFor(() => expect(screen.queryByRole("status", { name: "예문 음성 만들기" })).toBeNull());
+    expect(kit.made).toEqual([...set(1), ...set(4)]);
+    expect(kit.marked).toEqual([]);
+    expect(kit.reads).toBe(3); // 처음, 저장한 뒤, 다 만든 뒤
+  });
+
+  it("체크를 끄거나, 발음만 고치거나, 2~5번 순서만 바꾸면 만들지 않는다", async () => {
+    const kit = openKit();
+    await open();
+    type("예문 1 실제 발음", "예무니에요.");
+    expect(check()).toBeNull();
+    type("예문 2", "모자를 샀어요.");
+    type("예문 3", "모자가 커요.");
+    expect(check()).toBeNull();
+    type("예문 1 (대표, 직접 작성)", "모자를 써요.");
+    fireEvent.click(check()!);
+    save();
+    await vi.waitFor(() => expect(kit.reads).toBe(2));
+    expect(kit.patches).toBe(1);
+    expect(kit.made).toEqual([]);
+  });
+
+  it("중간에 실패하면 멈추고 남은 것을 교체 예정으로 표시한다", async () => {
+    const kit = openKit(3);
+    await open();
+    type("예문 1 (대표, 직접 작성)", "모자를 써요.");
+    save();
+    expect(await screen.findByRole("button", { name: "모두 만들기 (4건)" })).toBeInTheDocument();
+    await vi.waitFor(() => expect(kit.marked).toEqual(set(1).slice(2)));
+    expect(kit.made).toEqual(set(1).slice(0, 2));
+    expect(screen.getByText("모자 Charon: 오늘 한도를 다 썼어요.")).toBeInTheDocument();
+  });
+});
